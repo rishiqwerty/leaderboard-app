@@ -37,7 +37,7 @@ class AppDatabase extends _$AppDatabase {
   factory AppDatabase.inMemory() => AppDatabase(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -47,7 +47,10 @@ class AppDatabase extends _$AppDatabase {
           await _seedDefaultGames();
         },
         onUpgrade: (Migrator m, int from, int to) async {
-          // Schema v1 is the initial baseline. Future upgrades go here step-by-step.
+          if (from < 2) {
+            await m.alterTable(TableMigration(matches));
+            await _createIndexes();
+          }
         },
         beforeOpen: (OpeningDetails details) async {
           await customStatement('PRAGMA foreign_keys = ON');

@@ -118,6 +118,11 @@ abstract class GameModule<TDetails> {
 
   /// Formats a concise scoreboard summary (e.g. "2 - 1").
   String formatScoreSummary(TDetails details);
+
+  /// Returns `(winnerScore, margin)` for tie-breaking best knockout winners across matches
+  /// (used for Best-Winner Playoff formats). Defaults to `(0, 0)`.
+  (int score, int margin) winnerScoreAndMargin(dynamic details, int winnerSlot) =>
+      (0, 0);
 }
 
 /// Static registry of built-in game modules (no dynamic plugin loader).

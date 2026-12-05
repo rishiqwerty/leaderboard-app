@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart';
 
+import 'package:uuid/uuid.dart';
+
 import '../../../domain/games/game_module.dart';
 import '../../../domain/models/competition.dart';
 import '../../../domain/models/game_definition.dart';
@@ -10,14 +12,21 @@ import '../../../domain/models/player.dart';
 import '../../../domain/models/standings.dart';
 import '../../../domain/models/validation_result.dart';
 import '../../../domain/repositories/match_repository.dart';
+import '../../../domain/services/knockout_progression_planner.dart';
 import '../app_database.dart';
 import '../game_details_adapter.dart';
 
 class DriftMatchRepository implements MatchRepository {
-  DriftMatchRepository(this._db, this._detailsRegistry);
+  DriftMatchRepository(
+    this._db,
+    this._detailsRegistry, [
+    this._progressionPlanner = const KnockoutProgressionPlanner(),
+  ]);
 
   final AppDatabase _db;
   final LocalGameDetailsRegistry _detailsRegistry;
+  final KnockoutProgressionPlanner _progressionPlanner;
+  static const _uuid = Uuid();
 
   @override
   Stream<List<MatchRecord>> watchCompetitionMatches(String competitionId) {
@@ -25,9 +34,78 @@ class DriftMatchRepository implements MatchRepository {
       ..where((t) => t.competitionId.equals(competitionId))
       ..orderBy([
         (t) => OrderingTerm.asc(t.roundNumber),
+        (t) => OrderingTerm.asc(t.bracketSlot),
         (t) => OrderingTerm.desc(t.updatedAt),
       ]);
     return query.watch().map((rows) => rows.map(_mapMatch).toList());
+  }
+
+  @override
+  Stream<List<MatchWithDetails<dynamic>>> watchCompetitionMatchBundles(
+    String competitionId,
+  ) {
+    return watchCompetitionMatches(competitionId).asyncMap((matches) async {
+      if (matches.isEmpty) return const [];
+      final comp = await _requireCompetition(competitionId);
+      return _hydrateMatchBundles(comp.gameId, matches);
+    });
+  }
+
+  @override
+  Stream<List<MatchWithDetails<dynamic>>> watchRecentMatchBundles({
+    int limit = 5,
+  }) {
+    final query = _db.select(_db.matches)
+      ..where(
+        (t) =>
+            t.status.equals(MatchStatus.inProgress.value) |
+            t.status.equals(MatchStatus.completed.value),
+      )
+      ..orderBy([(t) => OrderingTerm.desc(t.updatedAt)])
+      ..limit(limit);
+    return query.watch().asyncMap((rows) async {
+      if (rows.isEmpty) return const [];
+      final matches = rows.map(_mapMatch).toList();
+      final compIds = matches.map((m) => m.competitionId).toSet().toList();
+      final comps = await (_db.select(_db.competitions)
+            ..where((t) => t.id.isIn(compIds)))
+          .get();
+      final gameByComp = {for (final c in comps) c.id: c.gameId};
+
+      final result = <MatchWithDetails<dynamic>>[];
+      for (final match in matches) {
+        final gameId = gameByComp[match.competitionId];
+        if (gameId == null) continue;
+        final hydrated = await _hydrateMatchBundles(gameId, [match]);
+        if (hydrated.isNotEmpty) result.add(hydrated.first);
+      }
+      return result;
+    });
+  }
+
+  Future<List<MatchWithDetails<dynamic>>> _hydrateMatchBundles(
+    String gameId,
+    List<MatchRecord> matches,
+  ) async {
+    final ids = matches.map((m) => m.id).toList();
+    final mpRows = await (_db.select(_db.matchParticipants)
+          ..where((t) => t.matchId.isIn(ids))
+          ..orderBy([(t) => OrderingTerm.asc(t.slot)]))
+        .get();
+    final mpMap = <String, List<MatchParticipant>>{};
+    for (final r in mpRows) {
+      mpMap.putIfAbsent(r.matchId, () => []).add(_mapMatchParticipant(r));
+    }
+    final adapter = _detailsRegistry.requireByGameId(gameId);
+    final detailsMap = await adapter.loadDetailsForMatches(_db, ids);
+    return [
+      for (final m in matches)
+        MatchWithDetails<dynamic>(
+          match: m,
+          participants: mpMap[m.id] ?? const [],
+          details: detailsMap[m.id],
+        ),
+    ];
   }
 
   @override
@@ -388,6 +466,62 @@ class DriftMatchRepository implements MatchRepository {
               rebuiltAt: Value(row.rebuiltAt.millisecondsSinceEpoch),
             ),
           );
+    }
+
+    // Reconcile knockout bracket slots whenever standings or match results change.
+    if (comp.format.hasKnockoutBracket) {
+      final allMatchesRows = await (_db.select(_db.matches)
+            ..where((t) => t.competitionId.equals(comp.id)))
+          .get();
+      final allMatches = allMatchesRows.map(_mapMatch).toList();
+      final allIds = allMatches.map((m) => m.id).toList();
+
+      final allMpRows = allIds.isEmpty
+          ? const <MatchParticipantRow>[]
+          : await (_db.select(_db.matchParticipants)
+                ..where((t) => t.matchId.isIn(allIds)))
+              .get();
+      final allMpMap = <String, List<MatchParticipant>>{};
+      for (final r in allMpRows) {
+        allMpMap.putIfAbsent(r.matchId, () => []).add(_mapMatchParticipant(r));
+      }
+      final allDetailsMap = await adapter.loadDetailsForMatches(_db, allIds);
+
+      final slotUpdates = _progressionPlanner.planUpdates(
+        competition: comp,
+        matches: allMatches,
+        participantsByMatch: allMpMap,
+        detailsByMatch: allDetailsMap,
+        competitionParticipants: profiles,
+        currentStandings: standings,
+        gameModule: gameModule,
+      );
+
+      for (final upd in slotUpdates) {
+        await (_db.delete(_db.matchParticipants)
+              ..where((t) => t.matchId.equals(upd.matchId)))
+            .go();
+        if (upd.slot1ParticipantId != null) {
+          await _db.into(_db.matchParticipants).insert(
+                MatchParticipantsCompanion(
+                  id: Value(_uuid.v4()),
+                  matchId: Value(upd.matchId),
+                  competitionParticipantId: Value(upd.slot1ParticipantId!),
+                  slot: const Value(1),
+                ),
+              );
+        }
+        if (upd.slot2ParticipantId != null) {
+          await _db.into(_db.matchParticipants).insert(
+                MatchParticipantsCompanion(
+                  id: Value(_uuid.v4()),
+                  matchId: Value(upd.matchId),
+                  competitionParticipantId: Value(upd.slot2ParticipantId!),
+                  slot: const Value(2),
+                ),
+              );
+        }
+      }
     }
   }
 

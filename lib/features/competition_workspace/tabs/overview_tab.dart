@@ -1,0 +1,725 @@
+import 'package:flutter/material.dart';
+import 'package:material_symbols_icons/symbols.dart';
+
+import '../../../domain/games/game_module.dart';
+import '../../../domain/models/competition.dart';
+import '../../../domain/models/match_record.dart';
+import '../../../domain/models/standings.dart';
+import '../../../games/football/football_models.dart';
+import '../../../ui/theme/varsity_cobalt_tokens.dart';
+import '../../../ui/widgets/participant_avatar.dart';
+import '../../../ui/widgets/status_pill.dart';
+
+class OverviewTab extends StatelessWidget {
+  const OverviewTab({
+    super.key,
+    required this.competition,
+    required this.profiles,
+    required this.standings,
+    required this.matches,
+    required this.onViewFullTable,
+    required this.onViewBracket,
+    required this.onOpenMatch,
+  });
+
+  final Competition competition;
+  final List<ParticipantProfile> profiles;
+  final List<StandingRow> standings;
+  final List<MatchWithDetails<dynamic>> matches;
+  final VoidCallback onViewFullTable;
+  final VoidCallback onViewBracket;
+  final ValueChanged<String?> onOpenMatch;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final profileById = {for (final p in profiles) p.participant.id: p};
+    final standingById = {
+      for (final s in standings) s.competitionParticipantId: s,
+    };
+
+    final playable = matches
+        .where(
+          (m) =>
+              m.match.status != MatchStatus.cancelled &&
+              m.match.status != MatchStatus.voided,
+        )
+        .toList();
+    final completedCount = playable
+        .where((m) => m.match.status == MatchStatus.completed)
+        .length;
+
+    final liveMatch = playable
+        .where((m) =>
+            m.match.status == MatchStatus.inProgress &&
+            m.participants.length == 2)
+        .firstOrNull;
+
+    final upcoming = playable
+        .where((m) =>
+            m.match.status == MatchStatus.scheduled &&
+            m.participants.length == 2)
+        .take(3)
+        .toList();
+
+    final currentStageLabel = _currentStageLabel(playable);
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(
+        VarsityCobaltSpacing.pageMargin,
+        VarsityCobaltSpacing.gutterLg,
+        VarsityCobaltSpacing.pageMargin,
+        VarsityCobaltSpacing.gutterXl,
+      ),
+      children: [
+        // Tournament Summary Strip (Teams, Played, Stage)
+        Row(
+          children: [
+            Expanded(
+              child: _SummaryStripCard(
+                label: 'PLAYERS',
+                value: '${profiles.length}',
+                isHighlighted: false,
+              ),
+            ),
+            const SizedBox(width: VarsityCobaltSpacing.gutterSm),
+            Expanded(
+              child: _SummaryStripCard(
+                label: 'PLAYED',
+                value: '$completedCount/${playable.length}',
+                isHighlighted: false,
+              ),
+            ),
+            const SizedBox(width: VarsityCobaltSpacing.gutterSm),
+            Expanded(
+              child: _SummaryStripCard(
+                label: 'STAGE',
+                value: currentStageLabel,
+                isHighlighted: true,
+              ),
+            ),
+          ],
+        ),
+
+        // Live Match Spotlight
+        if (liveMatch != null) ...[
+          const SizedBox(height: VarsityCobaltSpacing.section),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: scheme.secondary,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: VarsityCobaltSpacing.gutterXs),
+                  Text('Live on pitch', style: textTheme.titleMedium),
+                ],
+              ),
+              StatusPill(
+                label: _liveBadgeText(liveMatch.details),
+                tone: StatusPillTone.success,
+                uppercase: true,
+              ),
+            ],
+          ),
+          const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+          _LiveSpotlightCard(
+            bundle: liveMatch,
+            profileById: profileById,
+            standingById: standingById,
+            onUpdateScore: () => onOpenMatch(liveMatch.match.id),
+          ),
+        ],
+
+        // Top 4 Standings Preview (when competition has standings table)
+        if (competition.format.hasStandingsTable && standings.isNotEmpty) ...[
+          const SizedBox(height: VarsityCobaltSpacing.section),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Text(
+                  'Points table',
+                  style: textTheme.titleMedium,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              InkWell(
+                onTap: onViewFullTable,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Full table',
+                      style: VarsityCobaltTypography.labelSm.copyWith(
+                        color: scheme.primary,
+                      ),
+                    ),
+                    Icon(Symbols.chevron_right, size: 16, color: scheme.primary),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+          _TopFourTableCard(
+            rows: standings.take(4).toList(),
+            profileById: profileById,
+          ),
+        ],
+
+        // Up Next Today
+        const SizedBox(height: VarsityCobaltSpacing.section),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(
+              child: Text(
+                'Up next',
+                style: textTheme.titleMedium,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            if (competition.format.hasKnockoutBracket)
+              InkWell(
+                onTap: onViewBracket,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'View bracket',
+                      style: VarsityCobaltTypography.labelSm.copyWith(
+                        color: scheme.primary,
+                      ),
+                    ),
+                    Icon(Symbols.chevron_right, size: 16, color: scheme.primary),
+                  ],
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+        if (upcoming.isEmpty)
+          Container(
+            padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterLg),
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerLowest,
+              borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
+              border: Border.all(color: scheme.outlineVariant),
+            ),
+            child: Text(
+              completedCount == playable.length && playable.isNotEmpty
+                  ? 'All scheduled matches are completed.'
+                  : 'No ready fixtures yet.',
+              style: textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+          )
+        else
+          ...upcoming.map((bundle) {
+            final p1 = _nameForSlot(bundle, 1, profileById);
+            final p2 = _nameForSlot(bundle, 2, profileById);
+            return Padding(
+              padding: const EdgeInsets.only(bottom: VarsityCobaltSpacing.gutterSm),
+              child: InkWell(
+                onTap: () => onOpenMatch(bundle.match.id),
+                borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
+                child: Container(
+                  padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterMd),
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerLowest,
+                    borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
+                    border: Border.all(color: scheme.outlineVariant),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: scheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(
+                            VarsityCobaltRadii.standard,
+                          ),
+                        ),
+                        child: Icon(
+                          Symbols.schedule,
+                          size: 18,
+                          color: scheme.primary,
+                        ),
+                      ),
+                      const SizedBox(width: VarsityCobaltSpacing.gutterMd),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '$p1 vs $p2',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: textTheme.titleMedium,
+                            ),
+                            Text(
+                              bundle.match.matchLabel ?? bundle.match.stage.label,
+                              style: textTheme.bodySmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      StatusPill(
+                        label: 'Score',
+                        tone: StatusPillTone.primary,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          }),
+      ],
+    );
+  }
+
+  String _currentStageLabel(List<MatchWithDetails<dynamic>> playable) {
+    final pending =
+        playable.where((m) => m.match.status != MatchStatus.completed).toList();
+    if (pending.isEmpty) return 'Done';
+    final next = pending.first.match;
+    return switch (next.stage) {
+      MatchStage.league || MatchStage.group => 'MD ${next.roundNumber}',
+      MatchStage.playIn => 'Play-In',
+      MatchStage.roundOf16 => 'R16',
+      MatchStage.quarterFinal => 'QF',
+      MatchStage.semiFinal => 'SF',
+      MatchStage.finalRound => 'Final',
+    };
+  }
+
+  String _liveBadgeText(dynamic details) {
+    if (details is FootballMatchDetails && details.minuteMark != null) {
+      return "LIVE · ${details.minuteMark}'";
+    }
+    return 'LIVE';
+  }
+
+  String _nameForSlot(
+    MatchWithDetails<dynamic> bundle,
+    int slot,
+    Map<String, ParticipantProfile> profileById,
+  ) {
+    final mp = bundle.participants.where((p) => p.slot == slot).firstOrNull;
+    if (mp == null) return 'TBD';
+    return profileById[mp.competitionParticipantId]?.displayName ?? 'Player';
+  }
+}
+
+class _SummaryStripCard extends StatelessWidget {
+  const _SummaryStripCard({
+    required this.label,
+    required this.value,
+    required this.isHighlighted,
+  });
+
+  final String label;
+  final String value;
+  final bool isHighlighted;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterMd),
+      decoration: BoxDecoration(
+        color: isHighlighted
+            ? scheme.primaryContainer
+            : scheme.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
+        border: isHighlighted ? null : Border.all(color: scheme.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: VarsityCobaltTypography.labelSm.copyWith(
+              color: isHighlighted
+                  ? scheme.onPrimaryContainer
+                  : scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: VarsityCobaltSpacing.gutterXs),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: VarsityCobaltTypography.headlineMd.copyWith(
+              fontFamily: isHighlighted
+                  ? VarsityCobaltTypography.displayFont
+                  : VarsityCobaltTypography.monoFont,
+              color: isHighlighted ? scheme.onPrimary : scheme.onSurface,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LiveSpotlightCard extends StatelessWidget {
+  const _LiveSpotlightCard({
+    required this.bundle,
+    required this.profileById,
+    required this.standingById,
+    required this.onUpdateScore,
+  });
+
+  final MatchWithDetails<dynamic> bundle;
+  final Map<String, ParticipantProfile> profileById;
+  final Map<String, StandingRow> standingById;
+  final VoidCallback onUpdateScore;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final details = bundle.details is FootballMatchDetails
+        ? bundle.details as FootballMatchDetails
+        : null;
+    final mp1 = bundle.participants.firstWhere((p) => p.slot == 1);
+    final mp2 = bundle.participants.firstWhere((p) => p.slot == 2);
+    final p1 = profileById[mp1.competitionParticipantId];
+    final p2 = profileById[mp2.competitionParticipantId];
+    final s1 = standingById[mp1.competitionParticipantId];
+    final s2 = standingById[mp2.competitionParticipantId];
+
+    return Container(
+      padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterLg),
+      decoration: BoxDecoration(
+        color: scheme.primary,
+        borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
+      ),
+      child: Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                (bundle.match.matchLabel ?? bundle.match.stage.label)
+                    .toUpperCase(),
+                style: VarsityCobaltTypography.labelSm.copyWith(
+                  color: scheme.onPrimaryContainer,
+                ),
+              ),
+              Text(
+                details?.periodLabel ?? 'In Progress',
+                style: VarsityCobaltTypography.monoSm.copyWith(
+                  color: scheme.secondaryContainer,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: VarsityCobaltSpacing.gutterMd),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  children: [
+                    if (p1 != null)
+                      ParticipantAvatar(
+                        shortCode: p1.player.shortCode,
+                        colorKey: p1.player.badgeColorKey,
+                        size: 40,
+                      ),
+                    const SizedBox(height: VarsityCobaltSpacing.gutterXs),
+                    Text(
+                      p1?.displayName ?? 'Player 1',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: VarsityCobaltTypography.titleMd.copyWith(
+                        color: scheme.onPrimary,
+                      ),
+                    ),
+                    if (s1 != null)
+                      Text(
+                        '#${s1.rank} · ${s1.points.toInt()} pts',
+                        style: VarsityCobaltTypography.bodySm.copyWith(
+                          color: scheme.onPrimaryContainer,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: VarsityCobaltSpacing.gutterSm,
+                ),
+                child: Row(
+                  children: [
+                    Text(
+                      '${details?.side1Goals ?? 0}',
+                      style: VarsityCobaltTypography.scoreLgMobile.copyWith(
+                        color: scheme.onPrimary,
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: Text(
+                        ':',
+                        style: VarsityCobaltTypography.headlineMd.copyWith(
+                          color: scheme.onPrimaryContainer,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      '${details?.side2Goals ?? 0}',
+                      style: VarsityCobaltTypography.scoreLgMobile.copyWith(
+                        color: scheme.onPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: Column(
+                  children: [
+                    if (p2 != null)
+                      ParticipantAvatar(
+                        shortCode: p2.player.shortCode,
+                        colorKey: p2.player.badgeColorKey,
+                        size: 40,
+                      ),
+                    const SizedBox(height: VarsityCobaltSpacing.gutterXs),
+                    Text(
+                      p2?.displayName ?? 'Player 2',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: VarsityCobaltTypography.titleMd.copyWith(
+                        color: scheme.onPrimary,
+                      ),
+                    ),
+                    if (s2 != null)
+                      Text(
+                        '#${s2.rank} · ${s2.points.toInt()} pts',
+                        style: VarsityCobaltTypography.bodySm.copyWith(
+                          color: scheme.onPrimaryContainer,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: VarsityCobaltSpacing.gutterMd),
+          Container(
+            padding: const EdgeInsets.only(top: VarsityCobaltSpacing.gutterSm),
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: scheme.primaryContainer)),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                FilledButton(
+                  onPressed: onUpdateScore,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: scheme.secondaryContainer,
+                    foregroundColor: scheme.onSecondaryContainer,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: VarsityCobaltSpacing.gutterMd,
+                      vertical: VarsityCobaltSpacing.gutterSm,
+                    ),
+                  ),
+                  child: const Text('Update Score'),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TopFourTableCard extends StatelessWidget {
+  const _TopFourTableCard({
+    required this.rows,
+    required this.profileById,
+  });
+
+  final List<StandingRow> rows;
+  final Map<String, ParticipantProfile> profileById;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: VarsityCobaltSpacing.gutterMd,
+              vertical: VarsityCobaltSpacing.gutterSm,
+            ),
+            color: scheme.surfaceContainerLow,
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 28,
+                  child: Text(
+                    '#',
+                    style: VarsityCobaltTypography.labelSm.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Text(
+                    'PLAYER',
+                    style: VarsityCobaltTypography.labelSm.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                _HeaderCell('MP', scheme.onSurfaceVariant),
+                _HeaderCell('GD', scheme.onSurfaceVariant),
+                _HeaderCell('PTS', scheme.onSurface),
+              ],
+            ),
+          ),
+          ...rows.map((row) {
+            final profile = profileById[row.competitionParticipantId];
+            final gd = (row.gameStats['gd'] ?? 0).toInt();
+            final gdText = gd > 0 ? '+$gd' : '$gd';
+            final gdColor = gd > 0
+                ? scheme.secondary
+                : (gd < 0 ? scheme.error : scheme.onSurfaceVariant);
+
+            return Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: VarsityCobaltSpacing.gutterMd,
+                vertical: VarsityCobaltSpacing.gutterMd,
+              ),
+              decoration: BoxDecoration(
+                border: Border(top: BorderSide(color: scheme.surfaceContainer)),
+              ),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 28,
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Container(
+                        width: 22,
+                        height: 22,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: scheme.secondaryContainer,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Text(
+                          '${row.rank}',
+                          style: VarsityCobaltTypography.monoSm.copyWith(
+                            color: scheme.onSecondaryContainer,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Row(
+                      children: [
+                        if (profile != null) ...[
+                          ParticipantAvatar(
+                            shortCode: profile.player.shortCode,
+                            colorKey: profile.player.badgeColorKey,
+                            size: 24,
+                          ),
+                          const SizedBox(width: VarsityCobaltSpacing.gutterSm),
+                        ],
+                        Expanded(
+                          child: Text(
+                            profile?.displayName ?? 'Player',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: VarsityCobaltTypography.bodyMd.copyWith(
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  _StatCell('${row.played}', scheme.onSurfaceVariant),
+                  _StatCell(gdText, gdColor),
+                  _StatCell(
+                    row.points == row.points.roundToDouble()
+                        ? '${row.points.toInt()}'
+                        : row.points.toStringAsFixed(1),
+                    scheme.onSurface,
+                    bold: true,
+                  ),
+                ],
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+}
+
+class _HeaderCell extends StatelessWidget {
+  const _HeaderCell(this.text, this.color);
+
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 36,
+      child: Text(
+        text,
+        textAlign: TextAlign.right,
+        style: VarsityCobaltTypography.labelSm.copyWith(color: color),
+      ),
+    );
+  }
+}
+
+class _StatCell extends StatelessWidget {
+  const _StatCell(this.text, this.color, {this.bold = false});
+
+  final String text;
+  final Color color;
+  final bool bold;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 36,
+      child: Text(
+        text,
+        textAlign: TextAlign.right,
+        style: (bold
+                ? VarsityCobaltTypography.monoMd
+                : VarsityCobaltTypography.monoSm)
+            .copyWith(color: color),
+      ),
+    );
+  }
+}

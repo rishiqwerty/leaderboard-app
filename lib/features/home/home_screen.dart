@@ -5,13 +5,18 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../../app/providers.dart';
 import '../../app/router.dart';
+import '../../domain/games/game_module.dart';
 import '../../domain/models/game_definition.dart';
+import '../../domain/models/match_record.dart';
+import '../../domain/models/player.dart';
+import '../../domain/repositories/competition_repository.dart';
+import '../../games/football/football_models.dart';
 import '../../ui/theme/varsity_cobalt_tokens.dart';
 import '../../ui/widgets/glass_app_bar.dart';
+import '../../ui/widgets/participant_avatar.dart';
 import '../../ui/widgets/status_pill.dart';
 
-/// Phase 2 shared platform hub linking Game Catalogue, Tournaments, Players, and Settings/Backup.
-/// Phase 4 enriches this screen with the full `home_sports_recent_games` live match card.
+/// Home Hub matching `docs/design/home_sports_recent_games/code.html`.
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
@@ -21,10 +26,12 @@ class HomeScreen extends ConsumerWidget {
     final textTheme = Theme.of(context).textTheme;
     final gamesAsync = ref.watch(gamesCatalogueProvider);
     final statsAsync = ref.watch(allCompetitionStatsProvider);
-    final playersAsync = ref.watch(activePlayersProvider);
+    final recentAsync = ref.watch(recentMatchBundlesProvider);
 
-    final stats = statsAsync.asData?.value ?? const [];
-    final playerCount = playersAsync.asData?.value.length ?? 0;
+    final stats = statsAsync.asData?.value ?? const <CompetitionOverviewStats>[];
+    final recentMatches =
+        recentAsync.asData?.value ?? const <MatchWithDetails<dynamic>>[];
+    final statsByCompId = {for (final s in stats) s.competition.id: s};
 
     return Scaffold(
       appBar: GlassAppBar(
@@ -73,75 +80,112 @@ class HomeScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.all(VarsityCobaltSpacing.pageMargin),
         children: [
-          // Active tournaments quick section
+          // Recent Games Section
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Expanded(
                 child: Text(
-                  'Your tournaments',
+                  'Recent games',
                   style: textTheme.titleMedium,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              TextButton(
-                onPressed: () => context.push(AppRoutes.competitions),
-                child: const Text('Manage all'),
+              Text(
+                recentMatches.isNotEmpty ? 'Jump back in' : 'Get started',
+                style: VarsityCobaltTypography.labelSm.copyWith(
+                  color: scheme.primary,
+                ),
               ),
             ],
           ),
           const SizedBox(height: VarsityCobaltSpacing.gutterSm),
-          if (stats.isEmpty)
-            Container(
-              padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterLg),
-              decoration: BoxDecoration(
-                color: scheme.primary,
-                borderRadius: BorderRadius.circular(VarsityCobaltRadii.lg),
+
+          if (recentMatches.isEmpty) ...[
+            _StarterOrActiveTournamentCard(
+              stats: stats,
+              onCreateTournament: () => context.push(AppRoutes.createCompetition),
+              onOpenCompetition: (id) =>
+                  context.push(AppRoutes.competitionDetail(id)),
+            ),
+          ] else ...[
+            _FeaturedRecentMatchCard(
+              bundle: recentMatches.first,
+              competitionName:
+                  statsByCompId[recentMatches.first.match.competitionId]
+                          ?.competition
+                          .name ??
+                      'Tournament',
+              onOpenTournament: () => context.push(
+                AppRoutes.competitionDetail(
+                  recentMatches.first.match.competitionId,
+                ),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Start your first tournament',
-                    style: textTheme.headlineMedium?.copyWith(
-                      color: scheme.onPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: VarsityCobaltSpacing.gutterXs),
-                  Text(
-                    'Create an EA SPORTS FC 27 league, group cup, or knockout bracket offline.',
-                    style: textTheme.bodySmall?.copyWith(
-                      color: scheme.onPrimaryContainer,
-                    ),
-                  ),
-                  const SizedBox(height: VarsityCobaltSpacing.gutterMd),
-                  FilledButton.icon(
-                    onPressed: () => context.push(AppRoutes.createCompetition),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: scheme.secondaryContainer,
-                      foregroundColor: scheme.onSecondaryContainer,
-                    ),
-                    icon: const Icon(Symbols.add, size: 18),
-                    label: const Text('Create Tournament'),
-                  ),
-                ],
+              onEnterScore: () => context.push(
+                AppRoutes.competitionDetail(
+                  recentMatches.first.match.competitionId,
+                  tab: 2,
+                  matchId: recentMatches.first.match.id,
+                ),
               ),
-            )
-          else
+            ),
+            if (recentMatches.length > 1) ...[
+              const SizedBox(height: VarsityCobaltSpacing.gutterMd),
+              _CompactRecentMatchRow(
+                bundle: recentMatches[1],
+                competitionName:
+                    statsByCompId[recentMatches[1].match.competitionId]
+                            ?.competition
+                            .name ??
+                        'Tournament',
+                onTap: () => context.push(
+                  AppRoutes.competitionDetail(
+                    recentMatches[1].match.competitionId,
+                  ),
+                ),
+              ),
+            ],
+          ],
+
+          // Active Tournaments Quick Links
+          if (stats.isNotEmpty) ...[
+            const SizedBox(height: VarsityCobaltSpacing.section),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    'Your tournaments',
+                    style: textTheme.titleMedium,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => context.push(AppRoutes.competitions),
+                  child: const Text('Manage all'),
+                ),
+              ],
+            ),
+            const SizedBox(height: VarsityCobaltSpacing.gutterXs),
             ...stats.take(3).map(
                   (item) => Padding(
-                    padding: const EdgeInsets.only(bottom: VarsityCobaltSpacing.gutterSm),
+                    padding: const EdgeInsets.only(
+                      bottom: VarsityCobaltSpacing.gutterSm,
+                    ),
                     child: InkWell(
                       onTap: () => context.push(
-                        '${AppRoutes.competitions}?gameId=${item.competition.gameId}',
+                        AppRoutes.competitionDetail(item.competition.id),
                       ),
                       borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
                       child: Container(
-                        padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterMd),
+                        padding:
+                            const EdgeInsets.all(VarsityCobaltSpacing.gutterMd),
                         decoration: BoxDecoration(
                           color: scheme.surfaceContainerLowest,
-                          borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
+                          borderRadius:
+                              BorderRadius.circular(VarsityCobaltRadii.md),
                           border: Border.all(color: scheme.outlineVariant),
                         ),
                         child: Row(
@@ -153,6 +197,8 @@ class HomeScreen extends ConsumerWidget {
                                   Text(
                                     item.competition.name,
                                     style: textTheme.titleMedium,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
@@ -175,10 +221,11 @@ class HomeScreen extends ConsumerWidget {
                     ),
                   ),
                 ),
+          ],
 
           const SizedBox(height: VarsityCobaltSpacing.section),
 
-          // Platform Directory ("Choose a sport")
+          // All Sports Directory ("Choose a sport")
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -190,12 +237,18 @@ class HomeScreen extends ConsumerWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              const SizedBox(width: VarsityCobaltSpacing.gutterSm),
-              Text(
-                '$playerCount local players',
-                style: textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
+              gamesAsync.maybeWhen(
+                data: (games) {
+                  final activeCount = games.where((g) => g.isActive).length;
+                  final soonCount = games.length - activeCount;
+                  return Text(
+                    '$activeCount active · $soonCount soon',
+                    style: textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  );
+                },
+                orElse: () => const SizedBox.shrink(),
               ),
             ],
           ),
@@ -203,24 +256,315 @@ class HomeScreen extends ConsumerWidget {
           gamesAsync.when(
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (e, _) => Text('Could not load sports: $e'),
-            data: (games) => Column(
-              children: games.map((game) {
-                final compCount = stats
-                    .where((s) => s.competition.gameId == game.id)
-                    .length;
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: VarsityCobaltSpacing.gutterMd),
-                  child: _GameDirectoryCard(
-                    game: game,
-                    competitionCount: compCount,
-                    onTap: game.isActive
-                        ? () => context.push(
-                              '${AppRoutes.competitions}?gameId=${game.id}',
-                            )
-                        : null,
+            data: (games) {
+              final football =
+                  games.where((g) => g.isActive).toList();
+              final upcoming =
+                  games.where((g) => !g.isActive).toList();
+
+              return Column(
+                children: [
+                  ...football.map((game) {
+                    final compStats = stats
+                        .where((s) => s.competition.gameId == game.id)
+                        .toList();
+                    final totalPlayers = compStats.fold<int>(
+                      0,
+                      (sum, item) => sum + item.participantCount,
+                    );
+                    return Padding(
+                      padding: const EdgeInsets.only(
+                        bottom: VarsityCobaltSpacing.gutterMd,
+                      ),
+                      child: _ActiveSportCard(
+                        game: game,
+                        summaryText:
+                            '${compStats.length} tournaments · $totalPlayers players',
+                        onTap: () => context.push(
+                          '${AppRoutes.competitions}?gameId=${game.id}',
+                        ),
+                      ),
+                    );
+                  }),
+                  if (upcoming.length >= 2)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _ComingSoonCompactCard(game: upcoming[0]),
+                        ),
+                        const SizedBox(width: VarsityCobaltSpacing.gutterMd),
+                        Expanded(
+                          child: _ComingSoonCompactCard(game: upcoming[1]),
+                        ),
+                      ],
+                    ),
+                  if (upcoming.length > 2) ...[
+                    const SizedBox(height: VarsityCobaltSpacing.gutterMd),
+                    ...upcoming.skip(2).map(
+                          (g) => Padding(
+                            padding: const EdgeInsets.only(
+                              bottom: VarsityCobaltSpacing.gutterSm,
+                            ),
+                            child: _ComingSoonWideCard(game: g),
+                          ),
+                        ),
+                  ],
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StarterOrActiveTournamentCard extends StatelessWidget {
+  const _StarterOrActiveTournamentCard({
+    required this.stats,
+    required this.onCreateTournament,
+    required this.onOpenCompetition,
+  });
+
+  final List<CompetitionOverviewStats> stats;
+  final VoidCallback onCreateTournament;
+  final ValueChanged<String> onOpenCompetition;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final latest = stats.firstOrNull;
+
+    return Material(
+      color: scheme.primary,
+      borderRadius: BorderRadius.circular(VarsityCobaltRadii.lg),
+      child: InkWell(
+        onTap: latest == null
+            ? onCreateTournament
+            : () => onOpenCompetition(latest.competition.id),
+        borderRadius: BorderRadius.circular(VarsityCobaltRadii.lg),
+        child: Padding(
+          padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterLg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                latest == null
+                    ? 'Start your first tournament'
+                    : latest.competition.name,
+                style: textTheme.headlineMedium?.copyWith(color: scheme.onPrimary),
+              ),
+              const SizedBox(height: VarsityCobaltSpacing.gutterXs),
+              Text(
+                latest == null
+                    ? 'Create an EA SPORTS FC 27 league, group cup, or knockout bracket offline.'
+                    : '${latest.competition.format.label} · ${latest.participantCount} players · ${latest.completedMatches}/${latest.totalMatches} matches played',
+                style: textTheme.bodySmall?.copyWith(
+                  color: scheme.onPrimaryContainer,
+                ),
+              ),
+              const SizedBox(height: VarsityCobaltSpacing.gutterMd),
+              FilledButton.icon(
+                onPressed: latest == null
+                    ? onCreateTournament
+                    : () => onOpenCompetition(latest.competition.id),
+                style: FilledButton.styleFrom(
+                  backgroundColor: scheme.secondaryContainer,
+                  foregroundColor: scheme.onSecondaryContainer,
+                ),
+                icon: Icon(
+                  latest == null ? Symbols.add : Symbols.arrow_forward,
+                  size: 18,
+                ),
+                label: Text(
+                  latest == null ? 'Create Tournament' : 'Open Tournament',
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FeaturedRecentMatchCard extends ConsumerWidget {
+  const _FeaturedRecentMatchCard({
+    required this.bundle,
+    required this.competitionName,
+    required this.onOpenTournament,
+    required this.onEnterScore,
+  });
+
+  final MatchWithDetails<dynamic> bundle;
+  final String competitionName;
+  final VoidCallback onOpenTournament;
+  final VoidCallback onEnterScore;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    final profilesAsync =
+        ref.watch(competitionParticipantsProvider(bundle.match.competitionId));
+    final profileById = {
+      for (final p in (profilesAsync.asData?.value ?? const <ParticipantProfile>[]))
+        p.participant.id: p,
+    };
+
+    final details = bundle.details is FootballMatchDetails
+        ? bundle.details as FootballMatchDetails
+        : null;
+    final mp1 = bundle.participants.where((p) => p.slot == 1).firstOrNull;
+    final mp2 = bundle.participants.where((p) => p.slot == 2).firstOrNull;
+    final p1 = mp1 == null ? null : profileById[mp1.competitionParticipantId];
+    final p2 = mp2 == null ? null : profileById[mp2.competitionParticipantId];
+
+    final isLive = bundle.match.status == MatchStatus.inProgress;
+
+    return Container(
+      padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterLg),
+      decoration: BoxDecoration(
+        color: scheme.primary,
+        borderRadius: BorderRadius.circular(VarsityCobaltRadii.lg),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Icon(
+                Symbols.sports_soccer,
+                size: 16,
+                color: scheme.secondaryContainer,
+              ),
+              const SizedBox(width: VarsityCobaltSpacing.gutterXs),
+              Expanded(
+                child: Text(
+                  '$competitionName · Football'.toUpperCase(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: VarsityCobaltTypography.labelSm.copyWith(
+                    color: scheme.onPrimaryContainer,
                   ),
-                );
-              }).toList(),
+                ),
+              ),
+              const SizedBox(width: VarsityCobaltSpacing.gutterSm),
+              StatusPill(
+                label: isLive ? 'LIVE' : 'FT',
+                tone: StatusPillTone.success,
+                uppercase: true,
+              ),
+            ],
+          ),
+          const SizedBox(height: VarsityCobaltSpacing.gutterMd),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  children: [
+                    ParticipantAvatar(
+                      shortCode: p1?.player.shortCode ?? 'P1',
+                      colorKey: p1?.player.badgeColorKey ?? BadgeColorKey.secondary,
+                    ),
+                    const SizedBox(height: VarsityCobaltSpacing.gutterXs),
+                    Text(
+                      p1?.displayName ?? 'Player 1',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: VarsityCobaltTypography.titleMd.copyWith(
+                        color: scheme.onPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: VarsityCobaltSpacing.gutterSm,
+                ),
+                child: Row(
+                  children: [
+                    Text(
+                      '${details?.side1Goals ?? 0}',
+                      style: VarsityCobaltTypography.scoreLgMobile.copyWith(
+                        color: scheme.onPrimary,
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: Text(
+                        ':',
+                        style: VarsityCobaltTypography.headlineMd.copyWith(
+                          color: scheme.onPrimaryContainer,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      '${details?.side2Goals ?? 0}',
+                      style: VarsityCobaltTypography.scoreLgMobile.copyWith(
+                        color: scheme.onPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: Column(
+                  children: [
+                    ParticipantAvatar(
+                      shortCode: p2?.player.shortCode ?? 'P2',
+                      colorKey: p2?.player.badgeColorKey ?? BadgeColorKey.tertiary,
+                    ),
+                    const SizedBox(height: VarsityCobaltSpacing.gutterXs),
+                    Text(
+                      p2?.displayName ?? 'Player 2',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: VarsityCobaltTypography.titleMd.copyWith(
+                        color: scheme.onPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: VarsityCobaltSpacing.gutterMd),
+          Container(
+            padding: const EdgeInsets.only(top: VarsityCobaltSpacing.gutterSm),
+            decoration: BoxDecoration(
+              border: Border(
+                top: BorderSide(color: scheme.onPrimary.withValues(alpha: 0.15)),
+              ),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: onOpenTournament,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: scheme.onPrimary,
+                      side: BorderSide(
+                        color: scheme.onPrimary.withValues(alpha: 0.25),
+                      ),
+                      backgroundColor: scheme.onPrimary.withValues(alpha: 0.12),
+                    ),
+                    child: const Text('Tournament'),
+                  ),
+                ),
+                const SizedBox(width: VarsityCobaltSpacing.gutterSm),
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: onEnterScore,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: scheme.secondaryContainer,
+                      foregroundColor: scheme.onSecondaryContainer,
+                    ),
+                    icon: const Icon(Symbols.arrow_forward, size: 16),
+                    label: const Text('Enter Score'),
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -229,67 +573,144 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
-class _GameDirectoryCard extends StatelessWidget {
-  const _GameDirectoryCard({
+class _CompactRecentMatchRow extends ConsumerWidget {
+  const _CompactRecentMatchRow({
+    required this.bundle,
+    required this.competitionName,
+    required this.onTap,
+  });
+
+  final MatchWithDetails<dynamic> bundle;
+  final String competitionName;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    final profilesAsync =
+        ref.watch(competitionParticipantsProvider(bundle.match.competitionId));
+    final profileById = {
+      for (final p in (profilesAsync.asData?.value ?? const <ParticipantProfile>[]))
+        p.participant.id: p,
+    };
+    final details = bundle.details is FootballMatchDetails
+        ? bundle.details as FootballMatchDetails
+        : null;
+    final mp1 = bundle.participants.where((p) => p.slot == 1).firstOrNull;
+    final mp2 = bundle.participants.where((p) => p.slot == 2).firstOrNull;
+    final p1 = mp1 == null ? 'P1' : (profileById[mp1.competitionParticipantId]?.displayName ?? 'P1');
+    final p2 = mp2 == null ? 'P2' : (profileById[mp2.competitionParticipantId]?.displayName ?? 'P2');
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
+      child: Container(
+        padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterMd),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerLowest,
+          borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
+          border: Border.all(color: scheme.outlineVariant),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHighest,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Symbols.sports_soccer,
+                size: 18,
+                color: scheme.primary,
+              ),
+            ),
+            const SizedBox(width: VarsityCobaltSpacing.gutterMd),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '$p1 vs $p2',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  Text(
+                    '$competitionName · ${bundle.match.status == MatchStatus.inProgress ? 'Live' : 'Full Time'}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: VarsityCobaltSpacing.gutterSm),
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: VarsityCobaltSpacing.gutterSm,
+                vertical: 4,
+              ),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainer,
+                borderRadius: BorderRadius.circular(VarsityCobaltRadii.full),
+              ),
+              child: Text(
+                '${details?.side1Goals ?? 0} - ${details?.side2Goals ?? 0}',
+                style: VarsityCobaltTypography.monoSm,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ActiveSportCard extends StatelessWidget {
+  const _ActiveSportCard({
     required this.game,
-    required this.competitionCount,
-    this.onTap,
+    required this.summaryText,
+    required this.onTap,
   });
 
   final GameDefinition game;
-  final int competitionCount;
-  final VoidCallback? onTap;
+  final String summaryText;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final iconData = switch (game.iconKey) {
-      'sports_soccer' => Symbols.sports_soccer,
-      'sports_basketball' => Symbols.sports_basketball,
-      'sports_tennis' => Symbols.sports_tennis,
-      'sports_cricket' => Symbols.sports_cricket,
-      _ => Symbols.sports_esports,
-    };
 
     return Material(
       color: scheme.surfaceContainerLowest,
-      borderRadius: BorderRadius.circular(
-        game.isActive ? VarsityCobaltRadii.lg : VarsityCobaltRadii.md,
-      ),
+      borderRadius: BorderRadius.circular(VarsityCobaltRadii.lg),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(
-          game.isActive ? VarsityCobaltRadii.lg : VarsityCobaltRadii.md,
-        ),
+        borderRadius: BorderRadius.circular(VarsityCobaltRadii.lg),
         child: Container(
           padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterLg),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(
-              game.isActive ? VarsityCobaltRadii.lg : VarsityCobaltRadii.md,
-            ),
-            border: Border.all(
-              color: game.isActive
-                  ? scheme.primary.withValues(alpha: 0.4)
-                  : scheme.outlineVariant,
-            ),
+            borderRadius: BorderRadius.circular(VarsityCobaltRadii.lg),
+            border: Border.all(color: scheme.primary.withValues(alpha: 0.4)),
           ),
           child: Row(
             children: [
               Container(
-                width: 44,
-                height: 44,
+                width: 48,
+                height: 48,
                 decoration: BoxDecoration(
-                  color: game.isActive
-                      ? scheme.primary
-                      : scheme.surfaceContainerHighest,
+                  color: scheme.primary,
                   borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
                 ),
                 child: Icon(
-                  iconData,
-                  color: game.isActive
-                      ? scheme.onPrimary
-                      : scheme.onSurfaceVariant,
+                  Symbols.sports_soccer,
+                  size: 24,
+                  color: scheme.onPrimary,
                 ),
               ),
               const SizedBox(width: VarsityCobaltSpacing.gutterMd),
@@ -302,26 +723,22 @@ class _GameDirectoryCard extends StatelessWidget {
                         Flexible(
                           child: Text(
                             game.name,
-                            style: textTheme.titleMedium,
+                            style: textTheme.headlineMedium,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
                         const SizedBox(width: VarsityCobaltSpacing.gutterSm),
-                        StatusPill(
-                          label: game.isActive ? 'Live' : 'Soon',
-                          tone: game.isActive
-                              ? StatusPillTone.success
-                              : StatusPillTone.neutral,
-                          uppercase: game.isActive,
+                        const StatusPill(
+                          label: 'Live',
+                          tone: StatusPillTone.success,
+                          uppercase: true,
                         ),
                       ],
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      game.isActive
-                          ? '${game.subtitle} · $competitionCount tournaments'
-                          : game.subtitle,
+                      summaryText,
                       style: textTheme.bodySmall?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),
@@ -329,11 +746,137 @@ class _GameDirectoryCard extends StatelessWidget {
                   ],
                 ),
               ),
-              if (game.isActive)
-                Icon(Symbols.arrow_forward, color: scheme.primary),
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: scheme.primary,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Symbols.arrow_forward,
+                  size: 20,
+                  color: scheme.onPrimary,
+                ),
+              ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _ComingSoonCompactCard extends StatelessWidget {
+  const _ComingSoonCompactCard({required this.game});
+
+  final GameDefinition game;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final icon = game.iconKey == 'sports_basketball'
+        ? Symbols.sports_basketball
+        : Symbols.sports_tennis;
+
+    return Container(
+      padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterMd),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLowest.withValues(alpha: 0.8),
+        borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerHighest,
+                  borderRadius:
+                      BorderRadius.circular(VarsityCobaltRadii.standard),
+                ),
+                child: Icon(icon, size: 20, color: scheme.onSurfaceVariant),
+              ),
+              const StatusPill(label: 'Soon'),
+            ],
+          ),
+          const SizedBox(height: VarsityCobaltSpacing.gutterMd),
+          Text(
+            game.name,
+            style: textTheme.titleMedium,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 2),
+          Text(
+            game.subtitle,
+            style: textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ComingSoonWideCard extends StatelessWidget {
+  const _ComingSoonWideCard({required this.game});
+
+  final GameDefinition game;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
+    return Container(
+      padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterMd),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLowest.withValues(alpha: 0.8),
+        borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: scheme.secondaryContainer.withValues(alpha: 0.4),
+              borderRadius: BorderRadius.circular(VarsityCobaltRadii.standard),
+            ),
+            child: Icon(
+              Symbols.sports_cricket,
+              size: 20,
+              color: scheme.secondary,
+            ),
+          ),
+          const SizedBox(width: VarsityCobaltSpacing.gutterMd),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(game.name, style: textTheme.titleMedium),
+                Text(
+                  game.subtitle,
+                  style: textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const StatusPill(label: 'Soon'),
+        ],
       ),
     );
   }

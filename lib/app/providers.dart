@@ -11,8 +11,10 @@ import '../data/local/repositories/drift_player_repository.dart';
 import '../data/local/repositories/drift_settings_repository.dart';
 import '../domain/games/game_module.dart';
 import '../domain/models/app_settings.dart';
+import '../domain/models/competition.dart';
 import '../domain/models/game_definition.dart';
 import '../domain/models/player.dart';
+import '../domain/models/standings.dart';
 import '../domain/repositories/backup_repository.dart';
 import '../domain/repositories/competition_repository.dart';
 import '../domain/repositories/game_repository.dart';
@@ -99,4 +101,32 @@ final allCompetitionStatsProvider =
   return ref.watch(competitionRepositoryProvider).watchCompetitionStats(
         includeArchived: false,
       );
+});
+
+final competitionByIdProvider =
+    FutureProvider.family<Competition?, String>((ref, competitionId) {
+  return ref.watch(competitionRepositoryProvider).findById(competitionId);
+});
+
+final competitionParticipantsProvider =
+    StreamProvider.family<List<ParticipantProfile>, String>((ref, competitionId) {
+  return ref.watch(competitionRepositoryProvider).watchParticipants(competitionId);
+});
+
+final competitionStandingsProvider =
+    StreamProvider.family<List<StandingRow>, String>((ref, competitionId) {
+  return ref.watch(competitionRepositoryProvider).watchStandings(competitionId);
+});
+
+final competitionMatchBundlesProvider =
+    StreamProvider.family<List<MatchWithDetails<dynamic>>, String>(
+        (ref, competitionId) {
+  return ref
+      .watch(matchRepositoryProvider)
+      .watchCompetitionMatchBundles(competitionId);
+});
+
+final recentMatchBundlesProvider =
+    StreamProvider<List<MatchWithDetails<dynamic>>>((ref) {
+  return ref.watch(matchRepositoryProvider).watchRecentMatchBundles(limit: 5);
 });

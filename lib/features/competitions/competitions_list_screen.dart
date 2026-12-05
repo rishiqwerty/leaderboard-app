@@ -167,6 +167,9 @@ class _CompetitionsListScreenState
                         ),
                       ),
                       child: ListTile(
+                        onTap: () => context.push(
+                          AppRoutes.competitionDetail(comp.id),
+                        ),
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: VarsityCobaltSpacing.gutterLg,
                           vertical: VarsityCobaltSpacing.gutterSm,

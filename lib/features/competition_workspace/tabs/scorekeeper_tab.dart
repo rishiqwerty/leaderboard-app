@@ -1,0 +1,902 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/symbols.dart';
+
+import '../../../app/providers.dart';
+import '../../../domain/games/game_module.dart';
+import '../../../domain/models/competition.dart';
+import '../../../domain/models/match_record.dart';
+import '../../../domain/models/validation_result.dart';
+import '../../../games/football/football_models.dart';
+import '../../../ui/theme/varsity_cobalt_tokens.dart';
+import '../../../ui/widgets/participant_avatar.dart';
+import '../../../ui/widgets/status_pill.dart';
+
+class ScorekeeperTab extends ConsumerStatefulWidget {
+  const ScorekeeperTab({
+    super.key,
+    required this.competition,
+    required this.profiles,
+    required this.matches,
+    required this.selectedMatchId,
+    required this.onSelectMatch,
+  });
+
+  final Competition competition;
+  final List<ParticipantProfile> profiles;
+  final List<MatchWithDetails<dynamic>> matches;
+  final String? selectedMatchId;
+  final ValueChanged<String> onSelectMatch;
+
+  @override
+  ConsumerState<ScorekeeperTab> createState() => _ScorekeeperTabState();
+}
+
+class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
+  String? _loadedMatchId;
+  int _homeGoals = 0;
+  int _awayGoals = 0;
+  int _homePens = 0;
+  int _awayPens = 0;
+  bool _usePenalties = false;
+  bool _isLive = false;
+  final _notesCtrl = TextEditingController();
+  bool _isSaving = false;
+  String? _toastMessage;
+  String? _errorMessage;
+
+  @override
+  void dispose() {
+    _notesCtrl.dispose();
+    super.dispose();
+  }
+
+  MatchWithDetails<dynamic>? _resolveActiveMatch() {
+    final ready = widget.matches
+        .where((m) =>
+            m.participants.length == 2 &&
+            m.match.status != MatchStatus.cancelled)
+        .toList();
+    if (ready.isEmpty) return null;
+
+    if (widget.selectedMatchId != null) {
+      final exact =
+          ready.where((m) => m.match.id == widget.selectedMatchId).firstOrNull;
+      if (exact != null) return exact;
+    }
+
+    return ready.where((m) => m.match.status == MatchStatus.inProgress).firstOrNull ??
+        ready.where((m) => m.match.status == MatchStatus.scheduled).firstOrNull ??
+        ready.first;
+  }
+
+  void _syncFromBundle(MatchWithDetails<dynamic>? bundle) {
+    if (bundle == null) return;
+    if (_loadedMatchId == bundle.match.id) return;
+    _loadedMatchId = bundle.match.id;
+
+    final details = bundle.details is FootballMatchDetails
+        ? bundle.details as FootballMatchDetails
+        : null;
+    _homeGoals = details?.side1Goals ?? 0;
+    _awayGoals = details?.side2Goals ?? 0;
+    _homePens = details?.penaltiesSide1 ?? 0;
+    _awayPens = details?.penaltiesSide2 ?? 0;
+    _usePenalties = details?.penaltiesSide1 != null &&
+        details?.penaltiesSide2 != null;
+    _isLive = bundle.match.status == MatchStatus.inProgress;
+    _notesCtrl.text = bundle.match.notes ?? '';
+    _errorMessage = null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final profileById = {
+      for (final p in widget.profiles) p.participant.id: p,
+    };
+
+    final active = _resolveActiveMatch();
+    _syncFromBundle(active);
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(
+        VarsityCobaltSpacing.pageMargin,
+        VarsityCobaltSpacing.gutterLg,
+        VarsityCobaltSpacing.pageMargin,
+        VarsityCobaltSpacing.gutterXl,
+      ),
+      children: [
+        if (active != null) ...[
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('Scorekeeper', style: textTheme.titleMedium),
+              Row(
+                children: [
+                  StatusPill(
+                    label: _statusBadgeLabel(active.match.status),
+                    tone: active.match.status == MatchStatus.inProgress ||
+                            active.match.status == MatchStatus.completed
+                        ? StatusPillTone.success
+                        : (active.match.status == MatchStatus.voided
+                            ? StatusPillTone.error
+                            : StatusPillTone.neutral),
+                    uppercase: true,
+                  ),
+                  PopupMenuButton<String>(
+                    onSelected: (action) => _handleMatchAction(active, action),
+                    itemBuilder: (_) => [
+                      if (active.match.status != MatchStatus.voided)
+                        const PopupMenuItem(
+                          value: 'void',
+                          child: Text('Void match'),
+                        ),
+                      if (active.match.status != MatchStatus.cancelled)
+                        const PopupMenuItem(
+                          value: 'cancel',
+                          child: Text('Cancel match'),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+          _buildScorekeeperCard(context, active, profileById, scheme, textTheme),
+          const SizedBox(height: VarsityCobaltSpacing.section),
+        ],
+
+        // Fixtures List (exclude automatic Round-1 Bye placeholders)
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text('Fixtures', style: textTheme.titleMedium),
+            Text(
+              'Tap to score',
+              style: textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+          ],
+        ),
+        const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+        Builder(
+          builder: (context) {
+            final byeCount = widget.matches
+                .where((m) =>
+                    m.match.status == MatchStatus.cancelled &&
+                    m.match.notes == 'Bye')
+                .length;
+            final visibleMatches = widget.matches
+                .where((m) =>
+                    !(m.match.status == MatchStatus.cancelled &&
+                        m.match.notes == 'Bye'))
+                .toList();
+
+            if (visibleMatches.isEmpty) {
+              return Container(
+                padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterLg),
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerLowest,
+                  borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
+                  border: Border.all(color: scheme.outlineVariant),
+                ),
+                child: const Text('No fixtures scheduled yet.'),
+              );
+            }
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (byeCount > 0) ...[
+                  Container(
+                    margin: const EdgeInsets.only(
+                      bottom: VarsityCobaltSpacing.gutterSm,
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: VarsityCobaltSpacing.gutterMd,
+                      vertical: VarsityCobaltSpacing.gutterSm,
+                    ),
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainerLow,
+                      borderRadius: BorderRadius.circular(
+                        VarsityCobaltRadii.standard,
+                      ),
+                    ),
+                    child: Text(
+                      '$byeCount top seed${byeCount == 1 ? '' : 's'} received a Round-1 bye (view in Bracket).',
+                      style: textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+                ...visibleMatches.map((bundle) {
+                  final isSelected = active?.match.id == bundle.match.id;
+                  final details = bundle.details is FootballMatchDetails
+                      ? bundle.details as FootballMatchDetails
+                      : null;
+                  final mp1 =
+                      bundle.participants.where((p) => p.slot == 1).firstOrNull;
+                  final mp2 =
+                      bundle.participants.where((p) => p.slot == 2).firstOrNull;
+                  final name1 = mp1 == null
+                      ? 'TBD'
+                      : (profileById[mp1.competitionParticipantId]?.displayName ??
+                          'Player 1');
+                  final name2 = mp2 == null
+                      ? 'TBD'
+                      : (profileById[mp2.competitionParticipantId]?.displayName ??
+                          'Player 2');
+                  final ready = bundle.participants.length == 2 &&
+                      bundle.match.status != MatchStatus.cancelled;
+
+                  return Padding(
+                    padding: const EdgeInsets.only(
+                      bottom: VarsityCobaltSpacing.gutterSm,
+                    ),
+                    child: InkWell(
+                      onTap: ready
+                          ? () {
+                              setState(() {
+                                _loadedMatchId = null;
+                                _toastMessage = null;
+                              });
+                              widget.onSelectMatch(bundle.match.id);
+                            }
+                          : null,
+                      borderRadius:
+                          BorderRadius.circular(VarsityCobaltRadii.md),
+                      child: Container(
+                        padding:
+                            const EdgeInsets.all(VarsityCobaltSpacing.gutterMd),
+                        decoration: BoxDecoration(
+                          color: scheme.surfaceContainerLowest,
+                          borderRadius:
+                              BorderRadius.circular(VarsityCobaltRadii.md),
+                          border: Border.all(
+                            color: isSelected
+                                ? scheme.primary
+                                : scheme.outlineVariant,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '$name1 vs $name2',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: textTheme.titleMedium,
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    '${bundle.match.matchLabel ?? bundle.match.stage.label} · ${_statusBadgeLabel(bundle.match.status)}',
+                                    style: textTheme.bodySmall?.copyWith(
+                                      color: bundle.match.status ==
+                                              MatchStatus.inProgress
+                                          ? scheme.secondary
+                                          : (bundle.match.status ==
+                                                  MatchStatus.voided
+                                              ? scheme.error
+                                              : scheme.onSurfaceVariant),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: VarsityCobaltSpacing.gutterSm),
+                            Text(
+                              bundle.participants.length == 2
+                                  ? '${details?.side1Goals ?? 0} - ${details?.side2Goals ?? 0}'
+                                  : '-',
+                              style: VarsityCobaltTypography.monoMd.copyWith(
+                                color: bundle.match.status ==
+                                            MatchStatus.completed ||
+                                        bundle.match.status ==
+                                            MatchStatus.inProgress
+                                    ? scheme.onSurface
+                                    : scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildScorekeeperCard(
+    BuildContext context,
+    MatchWithDetails<dynamic> bundle,
+    Map<String, ParticipantProfile> profileById,
+    ColorScheme scheme,
+    TextTheme textTheme,
+  ) {
+    final mp1 = bundle.participants.firstWhere((p) => p.slot == 1);
+    final mp2 = bundle.participants.firstWhere((p) => p.slot == 2);
+    final p1 = profileById[mp1.competitionParticipantId];
+    final p2 = profileById[mp2.competitionParticipantId];
+
+    final showPenaltySection =
+        bundle.match.stage.isKnockout && _homeGoals == _awayGoals;
+
+    return Container(
+      padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterLg),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  (bundle.match.matchLabel ?? bundle.match.stage.label)
+                      .toUpperCase(),
+                  style: VarsityCobaltTypography.labelSm.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              Row(
+                children: [
+                  _StatusToggleBtn(
+                    label: 'Live',
+                    selected: _isLive,
+                    onTap: () => setState(() => _isLive = true),
+                  ),
+                  const SizedBox(width: 4),
+                  _StatusToggleBtn(
+                    label: 'FT',
+                    selected: !_isLive,
+                    onTap: () => setState(() => _isLive = false),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: VarsityCobaltSpacing.gutterLg),
+
+          // Two-team Stepper Grid
+          Row(
+            children: [
+              Expanded(
+                child: _StepperBox(
+                  profile: p1,
+                  fallbackName: 'Player 1',
+                  score: _homeGoals,
+                  highlighted: true,
+                  onMinus: () {
+                    if (_homeGoals > 0) setState(() => _homeGoals--);
+                  },
+                  onPlus: () => setState(() => _homeGoals++),
+                ),
+              ),
+              const SizedBox(width: VarsityCobaltSpacing.gutterMd),
+              Expanded(
+                child: _StepperBox(
+                  profile: p2,
+                  fallbackName: 'Player 2',
+                  score: _awayGoals,
+                  highlighted: false,
+                  onMinus: () {
+                    if (_awayGoals > 0) setState(() => _awayGoals--);
+                  },
+                  onPlus: () => setState(() => _awayGoals++),
+                ),
+              ),
+            ],
+          ),
+
+          if (showPenaltySection) ...[
+            const SizedBox(height: VarsityCobaltSpacing.gutterMd),
+            Container(
+              padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterMd),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(VarsityCobaltRadii.standard),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Knockout tie — Penalties',
+                        style: VarsityCobaltTypography.labelSm.copyWith(
+                          color: scheme.primary,
+                        ),
+                      ),
+                      Switch.adaptive(
+                        value: _usePenalties,
+                        onChanged: (v) => setState(() => _usePenalties = v),
+                      ),
+                    ],
+                  ),
+                  if (_usePenalties) ...[
+                    const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      children: [
+                        _CompactCounter(
+                          label: p1?.player.shortCode ?? 'P1',
+                          value: _homePens,
+                          onMinus: () {
+                            if (_homePens > 0) setState(() => _homePens--);
+                          },
+                          onPlus: () => setState(() => _homePens++),
+                        ),
+                        _CompactCounter(
+                          label: p2?.player.shortCode ?? 'P2',
+                          value: _awayPens,
+                          onMinus: () {
+                            if (_awayPens > 0) setState(() => _awayPens--);
+                          },
+                          onPlus: () => setState(() => _awayPens++),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+
+          const SizedBox(height: VarsityCobaltSpacing.gutterMd),
+          TextField(
+            controller: _notesCtrl,
+            decoration: const InputDecoration(
+              labelText: 'Match notes (optional)',
+              border: OutlineInputBorder(),
+              isDense: true,
+            ),
+          ),
+
+          if (_errorMessage != null) ...[
+            const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+            Container(
+              padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterSm),
+              decoration: BoxDecoration(
+                color: scheme.errorContainer,
+                borderRadius: BorderRadius.circular(VarsityCobaltRadii.standard),
+              ),
+              child: Text(
+                _errorMessage!,
+                style: textTheme.bodySmall?.copyWith(color: scheme.onErrorContainer),
+              ),
+            ),
+          ],
+
+          const SizedBox(height: VarsityCobaltSpacing.gutterMd),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton(
+                  onPressed: _isSaving ? null : () => _saveResult(bundle),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Text(
+                      _isSaving
+                          ? 'Saving...'
+                          : (_isLive ? 'Save Live Score' : 'Save Result'),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: VarsityCobaltSpacing.gutterSm),
+              OutlinedButton(
+                onPressed: _isSaving ? null : () => _confirmReset(bundle),
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 12),
+                  child: Text('Reset'),
+                ),
+              ),
+            ],
+          ),
+
+          if (_toastMessage != null) ...[
+            const SizedBox(height: VarsityCobaltSpacing.gutterMd),
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: VarsityCobaltSpacing.gutterMd,
+                vertical: VarsityCobaltSpacing.gutterSm,
+              ),
+              decoration: BoxDecoration(
+                color: scheme.secondaryContainer,
+                borderRadius: BorderRadius.circular(VarsityCobaltRadii.standard),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Symbols.check_circle,
+                    size: 16,
+                    color: scheme.onSecondaryContainer,
+                  ),
+                  const SizedBox(width: VarsityCobaltSpacing.gutterXs),
+                  Expanded(
+                    child: Text(
+                      _toastMessage!,
+                      style: textTheme.bodySmall?.copyWith(
+                        color: scheme.onSecondaryContainer,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _saveResult(MatchWithDetails<dynamic> bundle) async {
+    setState(() {
+      _isSaving = true;
+      _errorMessage = null;
+      _toastMessage = null;
+    });
+
+    try {
+      final now = DateTime.now().toUtc();
+      final nextStatus = _isLive ? MatchStatus.inProgress : MatchStatus.completed;
+      final module =
+          ref.read(gameRegistryProvider).requireById(widget.competition.gameId);
+
+      final updatedMatch = MatchRecord(
+        id: bundle.match.id,
+        competitionId: bundle.match.competitionId,
+        stage: bundle.match.stage,
+        roundNumber: bundle.match.roundNumber,
+        matchLabel: bundle.match.matchLabel,
+        venueLabel: bundle.match.venueLabel,
+        bracketSlot: bundle.match.bracketSlot,
+        feederMatch1Id: bundle.match.feederMatch1Id,
+        feederMatch2Id: bundle.match.feederMatch2Id,
+        status: nextStatus,
+        scheduledAt: bundle.match.scheduledAt,
+        playedAt: nextStatus == MatchStatus.completed
+            ? (bundle.match.playedAt ?? now)
+            : null,
+        notes: _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim(),
+        version: bundle.match.version,
+        createdAt: bundle.match.createdAt,
+        updatedAt: now,
+      );
+
+      final details = FootballMatchDetails(
+        matchId: bundle.match.id,
+        side1Goals: _homeGoals,
+        side2Goals: _awayGoals,
+        periodLabel: _isLive ? 'Live' : 'FT',
+        penaltiesSide1:
+            bundle.match.stage.isKnockout && _usePenalties ? _homePens : null,
+        penaltiesSide2:
+            bundle.match.stage.isKnockout && _usePenalties ? _awayPens : null,
+        updatedAt: now,
+      );
+
+      await ref.read(matchRepositoryProvider).saveMatchWithDetails(
+            match: updatedMatch,
+            participants: bundle.participants,
+            details: details,
+            gameModule: module,
+            expectedVersion: bundle.match.version,
+          );
+
+      widget.onSelectMatch(bundle.match.id);
+      setState(() {
+        _toastMessage = _isLive
+            ? 'Live score saved.'
+            : 'Score saved and points table updated.';
+      });
+    } on DomainValidationException catch (e) {
+      setState(() => _errorMessage = e.message);
+    } on ConcurrencyException catch (e) {
+      setState(() => _errorMessage = e.message);
+    } catch (e) {
+      setState(() => _errorMessage = 'Could not save score: $e');
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  Future<void> _confirmReset(MatchWithDetails<dynamic> bundle) async {
+    if (bundle.match.status == MatchStatus.completed) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogCtx) => AlertDialog(
+          title: const Text('Reset scorekeeper?'),
+          content: const Text(
+            'This clears the displayed goals to 0 - 0. Tap Save Result afterward to apply.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogCtx).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogCtx).pop(true),
+              child: const Text('Reset'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+    }
+
+    setState(() {
+      _homeGoals = 0;
+      _awayGoals = 0;
+      _homePens = 0;
+      _awayPens = 0;
+      _usePenalties = false;
+      _errorMessage = null;
+      _toastMessage = null;
+    });
+  }
+
+  Future<void> _handleMatchAction(
+    MatchWithDetails<dynamic> bundle,
+    String action,
+  ) async {
+    final nextStatus =
+        action == 'void' ? MatchStatus.voided : MatchStatus.cancelled;
+    final label = action == 'void' ? 'Void' : 'Cancel';
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: Text('$label match?'),
+        content: Text(
+          'Marking this match as ${nextStatus.value} will exclude it from standings and recalculate the table.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(false),
+            child: const Text('Back'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(true),
+            child: Text('$label Match'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    try {
+      final module =
+          ref.read(gameRegistryProvider).requireById(widget.competition.gameId);
+      await ref.read(matchRepositoryProvider).transitionMatchStatus(
+            matchId: bundle.match.id,
+            nextStatus: nextStatus,
+            gameModule: module,
+          );
+      setState(() {
+        _loadedMatchId = null;
+        _toastMessage = 'Match marked as ${nextStatus.value}.';
+      });
+    } on DomainValidationException catch (e) {
+      setState(() => _errorMessage = e.message);
+    }
+  }
+
+  String _statusBadgeLabel(MatchStatus status) {
+    return switch (status) {
+      MatchStatus.scheduled => 'Scheduled',
+      MatchStatus.inProgress => 'LIVE',
+      MatchStatus.completed => 'FT',
+      MatchStatus.cancelled => 'Cancelled',
+      MatchStatus.voided => 'Voided',
+    };
+  }
+}
+
+class _StatusToggleBtn extends StatelessWidget {
+  const _StatusToggleBtn({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(VarsityCobaltRadii.sm),
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: VarsityCobaltSpacing.gutterSm,
+          vertical: VarsityCobaltSpacing.gutterXs,
+        ),
+        decoration: BoxDecoration(
+          color: selected ? scheme.primary : scheme.surfaceContainer,
+          borderRadius: BorderRadius.circular(VarsityCobaltRadii.sm),
+        ),
+        child: Text(
+          label,
+          style: VarsityCobaltTypography.labelSm.copyWith(
+            color: selected ? scheme.onPrimary : scheme.onSurfaceVariant,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StepperBox extends StatelessWidget {
+  const _StepperBox({
+    required this.profile,
+    required this.fallbackName,
+    required this.score,
+    required this.highlighted,
+    required this.onMinus,
+    required this.onPlus,
+  });
+
+  final ParticipantProfile? profile;
+  final String fallbackName;
+  final int score;
+  final bool highlighted;
+  final VoidCallback onMinus;
+  final VoidCallback onPlus;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterMd),
+      decoration: BoxDecoration(
+        color: highlighted
+            ? scheme.surfaceContainerHighest.withValues(alpha: 0.7)
+            : scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
+      ),
+      child: Column(
+        children: [
+          if (profile != null)
+            ParticipantAvatar(
+              shortCode: profile!.player.shortCode,
+              colorKey: profile!.player.badgeColorKey,
+              size: 36,
+            ),
+          const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+          Text(
+            profile?.displayName ?? fallbackName,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: VarsityCobaltTypography.titleMd,
+          ),
+          const SizedBox(height: VarsityCobaltSpacing.gutterXs),
+          Text(
+            '$score',
+            style: VarsityCobaltTypography.scoreLgMobile.copyWith(
+              color: highlighted ? scheme.primary : scheme.onSurface,
+            ),
+          ),
+          const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              _StepperButton(
+                icon: Symbols.remove,
+                tooltip: 'Decrease goals',
+                filled: false,
+                onTap: onMinus,
+              ),
+              const SizedBox(width: VarsityCobaltSpacing.gutterSm),
+              _StepperButton(
+                icon: Symbols.add,
+                tooltip: 'Increase goals',
+                filled: true,
+                onTap: onPlus,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StepperButton extends StatelessWidget {
+  const _StepperButton({
+    required this.icon,
+    required this.tooltip,
+    required this.filled,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final bool filled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: filled ? scheme.primary : scheme.surfaceContainerLowest,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(VarsityCobaltRadii.standard),
+          side: filled
+              ? BorderSide.none
+              : BorderSide(color: scheme.outlineVariant),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(VarsityCobaltRadii.standard),
+          child: SizedBox(
+            width: 40,
+            height: 40,
+            child: Icon(
+              icon,
+              size: 20,
+              color: filled ? scheme.onPrimary : scheme.onSurface,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CompactCounter extends StatelessWidget {
+  const _CompactCounter({
+    required this.label,
+    required this.value,
+    required this.onMinus,
+    required this.onPlus,
+  });
+
+  final String label;
+  final int value;
+  final VoidCallback onMinus;
+  final VoidCallback onPlus;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text('$label: ', style: VarsityCobaltTypography.labelSm),
+        IconButton(
+          onPressed: onMinus,
+          icon: const Icon(Symbols.remove, size: 16),
+          visualDensity: VisualDensity.compact,
+        ),
+        Text('$value', style: VarsityCobaltTypography.monoMd),
+        IconButton(
+          onPressed: onPlus,
+          icon: const Icon(Symbols.add, size: 16),
+          visualDensity: VisualDensity.compact,
+        ),
+      ],
+    );
+  }
+}

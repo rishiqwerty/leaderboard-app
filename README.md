@@ -7,9 +7,10 @@ A local-first mobile application for managing players, competitions, match resul
 ## Current project status
 
 - **Phase 0 (Discovery & Design Audit)**: Completed and approved.
-- **Phase 1 (Architecture & Local Foundation)**: Completed — Flutter app bootstrapped with Varsity Cobalt theme & bundled fonts, pure-Dart domain core & `GameModule` contract, Football (`football_fc27`) scoring/standings module, Drift SQLite database (v1), repositories, local JSON backup/restore, and foundational tests.
-- **Phase 2 (Shared Local Platform)**: Completed — `ScheduleGenerator` (`league`, `groups_knockout`, `knockout`), Platform Home Hub, Players Directory, Competitions List, Create Tournament (with inline player entry & rules config), and Settings / Local JSON Backup Export & Restore.
-- **Next**: Phase 3 & 4 — Football match scorekeeper, knockout bracket progression, and full visual integration of the supplied `tournament_overview`, `points_table_leaderboard`, `knockout_bracket_chart`, `match_score_entry`, and `home_sports_recent_games` designs.
+- **Phase 1 (Architecture & Local Foundation)**: Completed — Flutter app bootstrapped with Varsity Cobalt theme & bundled fonts, pure-Dart domain core & `GameModule` contract, Football (`football_fc27`) scoring/standings module, Drift SQLite database (migrated to v2), repositories, local JSON backup/restore, and foundational tests.
+- **Phase 2 (Shared Local Platform)**: Completed — `ScheduleGenerator` (`league`, `groups_knockout`, `knockout`), Platform Home Hub, Players Directory, Competitions List, Create Tournament (with inline player entry, rules config, and 9-player knockout options), and Settings / Local JSON Backup Export & Restore.
+- **Phase 3 & 4 (Football Module & UI Integration)**: Completed — `KnockoutProgressionPlanner` (including 9-player Play-In & Best-QF-Winner vs Extra Player modes), 4-tab Competition Workspace (`Overview`, `Table`, `Matches`, `Bracket`), and full `Home` screen aligned with `docs/design/`.
+- **Next**: Phase 5 & 6 — Dark-mode/device visual walkthrough and release APK/App Bundle verification.
 
 ## Current product scope
 

@@ -1,6 +1,6 @@
 # Local Database Design
 
-> Status: **Accepted (Phase 1)** — Approved by product owner. Schema v1 implemented in Drift.
+> Status: **Accepted (Phase 3/4)** — Schema v2 implemented in Drift with v1→v2 migration.
 
 ## Scope
 
@@ -89,7 +89,7 @@ Unique constraint: `UNIQUE(competition_id, player_id)`.
 |---|---|---|---|
 | `id` | TEXT | PRIMARY KEY | UUIDv4 |
 | `competition_id` | TEXT | NOT NULL REFERENCES `competitions(id)` ON DELETE CASCADE | Owning competition |
-| `stage` | TEXT | NOT NULL CHECK (`stage IN ('league','group','quarter_final','semi_final','final')`) | Stage in competition |
+| `stage` | TEXT | NOT NULL CHECK (`stage IN ('league','group','play_in','round_of_16','quarter_final','semi_final','final')`) | Stage in competition |
 | `round_number` | INTEGER | NOT NULL DEFAULT 1 | Matchday or knockout round index |
 | `match_label` | TEXT | NULLABLE | e.g. `'Matchday 4'`, `'QF 1'` |
 | `venue_label` | TEXT | NULLABLE | e.g. `'Pitch 1'` |
@@ -173,7 +173,8 @@ Unique constraints:
 
 ## Migrations & data retention
 
-- **Migrations**: Managed via Drift's `schemaVersion` and `MigrationStrategy(onCreate, onUpgrade)`. Every schema change increments `schemaVersion` and includes automated migration tests from prior versions.
+- **Migrations**: Managed via Drift's `schemaVersion` (`2`) and `MigrationStrategy(onCreate, onUpgrade)`.
+  - `v1 → v2`: Uses `TableMigration(matches)` to expand `matches.stage` CHECK constraint to include `'play_in'` and `'round_of_16'` while preserving all existing matches and dependent child rows. Tested in `database_foundation_test.dart`.
 - **Deletion vs. archiving**:
   - Deleting a player who has participated in any competition is blocked by `ON DELETE RESTRICT`; the UI offers **Archive Player** (`is_archived = 1`), preserving all historical matches and standings.
   - Deleting a competition with completed matches requires explicit confirmation or defaults to **Archive** (`status = 'archived'`).

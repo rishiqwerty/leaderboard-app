@@ -4,6 +4,14 @@ import '../models/match_record.dart';
 abstract interface class MatchRepository {
   Stream<List<MatchRecord>> watchCompetitionMatches(String competitionId);
 
+  Stream<List<MatchWithDetails<dynamic>>> watchCompetitionMatchBundles(
+    String competitionId,
+  );
+
+  Stream<List<MatchWithDetails<dynamic>>> watchRecentMatchBundles({
+    int limit = 5,
+  });
+
   Future<List<MatchRecord>> listCompetitionMatches(String competitionId);
 
   Future<List<MatchRecord>> listRecentMatches({int limit = 5});

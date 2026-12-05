@@ -2,6 +2,8 @@
 enum MatchStage {
   league('league', 'League'),
   group('group', 'Group Stage'),
+  playIn('play_in', 'Play-In'),
+  roundOf16('round_of_16', 'Round of 16'),
   quarterFinal('quarter_final', 'Quarter-Finals'),
   semiFinal('semi_final', 'Semi-Finals'),
   finalRound('final', 'Final');
@@ -11,6 +13,8 @@ enum MatchStage {
   final String label;
 
   bool get isKnockout =>
+      this == MatchStage.playIn ||
+      this == MatchStage.roundOf16 ||
       this == MatchStage.quarterFinal ||
       this == MatchStage.semiFinal ||
       this == MatchStage.finalRound;

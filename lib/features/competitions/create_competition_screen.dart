@@ -8,6 +8,7 @@ import '../../domain/models/competition.dart';
 import '../../domain/models/game_definition.dart';
 import '../../domain/models/player.dart';
 import '../../domain/models/validation_result.dart';
+import '../../domain/services/schedule_generator.dart';
 import '../../games/football/football_models.dart';
 import '../../games/football/football_module.dart';
 import '../../ui/theme/varsity_cobalt_tokens.dart';
@@ -50,6 +51,11 @@ class _CreateCompetitionScreenState
 
   String _selectedGameId = FootballModule.gameSlug;
   CompetitionFormat _format = CompetitionFormat.league;
+  KnockoutNineStrategy _nineStrategy = KnockoutNineStrategy.playInForEighth;
+  String? _playInPlayer1Id;
+  String? _playInPlayer2Id;
+  String? _extraPlayerId;
+  bool _hasConfirmedOddChoice = false;
   BadgeColorKey _inlineColor = BadgeColorKey.primary;
   final List<_DraftParticipant> _participants = [];
   bool _isSaving = false;
@@ -186,10 +192,23 @@ class _CreateCompetitionScreenState
                 .toList(),
             selected: {_format},
             onSelectionChanged: (sel) {
-              setState(() => _format = sel.first);
+              setState(() {
+                _format = sel.first;
+                _hasConfirmedOddChoice = false;
+              });
             },
           ),
           const SizedBox(height: VarsityCobaltSpacing.gutterLg),
+
+          if (_format == CompetitionFormat.knockout &&
+              (_participants.length == 5 || _participants.length == 9)) ...[
+            _buildOddKnockoutCard(context),
+            const SizedBox(height: VarsityCobaltSpacing.gutterLg),
+          ] else if (_format == CompetitionFormat.knockout &&
+              _isNonPowerOfTwo(_participants.length)) ...[
+            _buildGeneralOddKnockoutBanner(context),
+            const SizedBox(height: VarsityCobaltSpacing.gutterLg),
+          ],
 
           // Scoring Config (when standings table applies)
           if (_format.hasStandingsTable) ...[
@@ -358,6 +377,7 @@ class _CreateCompetitionScreenState
                                       _participants.length.isEven ? 'A' : 'B',
                                 ),
                               );
+                              _hasConfirmedOddChoice = false;
                             });
                           },
                         );
@@ -377,11 +397,11 @@ class _CreateCompetitionScreenState
               final item = entry.value;
               return Padding(
                 padding: const EdgeInsets.only(bottom: VarsityCobaltSpacing.gutterSm),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: scheme.surfaceContainerLowest,
+                child: Material(
+                  color: scheme.surfaceContainerLowest,
+                  shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
-                    border: Border.all(color: scheme.outlineVariant),
+                    side: BorderSide(color: scheme.outlineVariant),
                   ),
                   child: ListTile(
                     leading: ParticipantAvatar(
@@ -413,7 +433,10 @@ class _CreateCompetitionScreenState
                           icon: const Icon(Symbols.close, size: 18),
                           tooltip: 'Remove',
                           onPressed: () {
-                            setState(() => _participants.removeAt(idx));
+                            setState(() {
+                              _participants.removeAt(idx);
+                              _hasConfirmedOddChoice = false;
+                            });
                           },
                         ),
                       ],
@@ -478,6 +501,7 @@ class _CreateCompetitionScreenState
       );
       _inlinePlayerCtrl.clear();
       _inlineAliasCtrl.clear();
+      _hasConfirmedOddChoice = false;
       _inlineColor = BadgeColorKey.values[
           (_inlineColor.index + 1) % BadgeColorKey.values.length];
     });
@@ -492,6 +516,13 @@ class _CreateCompetitionScreenState
     if (_participants.length < 2) {
       setState(() => _errorMessage = 'Add at least 2 players to start.');
       return;
+    }
+
+    if (_format == CompetitionFormat.knockout &&
+        (_participants.length == 5 || _participants.length == 9) &&
+        !_hasConfirmedOddChoice) {
+      final proceed = await _promptOddKnockoutDecision(context);
+      if (!proceed || !mounted) return;
     }
 
     final winPts = double.tryParse(_winPtsCtrl.text.trim()) ?? 3;
@@ -516,18 +547,6 @@ class _CreateCompetitionScreenState
         lossPoints: lossPts,
       ).toJson();
 
-      final competition = Competition(
-        id: compId,
-        gameId: _selectedGameId,
-        name: name,
-        format: _format,
-        status: CompetitionStatus.active,
-        qualificationCutoff: _format.hasStandingsTable ? cutoff : null,
-        scoringConfigJson: scoringConfig,
-        createdAt: now,
-        updatedAt: now,
-      );
-
       final compParticipants = <CompetitionParticipant>[
         for (var i = 0; i < _participants.length; i++)
           CompetitionParticipant(
@@ -543,6 +562,40 @@ class _CreateCompetitionScreenState
             joinedAt: now,
           ),
       ];
+
+      if (_format == CompetitionFormat.knockout &&
+          (compParticipants.length == 5 || compParticipants.length == 9)) {
+        final cpByPlayerId = {
+          for (final cp in compParticipants) cp.playerId: cp.id,
+        };
+        final p1Id = _playInPlayer1Id ??
+            _participants[_participants.length - 2].player.id;
+        final p2Id = _playInPlayer2Id ?? _participants.last.player.id;
+        final extraId = _extraPlayerId ?? _participants.last.player.id;
+        if (_nineStrategy == KnockoutNineStrategy.playInForEighth && p1Id == p2Id) {
+          throw const DomainValidationException(
+            'Select two different players for the Play-In match.',
+          );
+        }
+        scoringConfig['knockoutConfig'] = KnockoutBracketConfig(
+          nineStrategy: _nineStrategy,
+          playInParticipant1Id: cpByPlayerId[p1Id],
+          playInParticipant2Id: cpByPlayerId[p2Id],
+          extraParticipantId: cpByPlayerId[extraId],
+        ).toJson();
+      }
+
+      final competition = Competition(
+        id: compId,
+        gameId: _selectedGameId,
+        name: name,
+        format: _format,
+        status: CompetitionStatus.active,
+        qualificationCutoff: _format.hasStandingsTable ? cutoff : null,
+        scoringConfigJson: scoringConfig,
+        createdAt: now,
+        updatedAt: now,
+      );
 
       final generated = ref.read(scheduleGeneratorProvider).generate(
             competition: competition,
@@ -583,5 +636,424 @@ class _CreateCompetitionScreenState
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
+  }
+
+  bool _isNonPowerOfTwo(int n) {
+    if (n < 3) return false;
+    return (n & (n - 1)) != 0;
+  }
+
+  Future<bool> _promptOddKnockoutDecision(BuildContext context) async {
+    final count = _participants.length;
+    final targetSlot = count == 5 ? '#4' : '#8';
+    final baseRound = count == 5 ? 'Semis (4 players)' : 'Quarters (8 players)';
+    var modalStrategy = _nineStrategy;
+    var modalP1 = _playInPlayer1Id != null &&
+            _participants.any((d) => d.player.id == _playInPlayer1Id)
+        ? _playInPlayer1Id!
+        : _participants[count - 2].player.id;
+    var modalP2 = _playInPlayer2Id != null &&
+            _participants.any((d) => d.player.id == _playInPlayer2Id)
+        ? _playInPlayer2Id!
+        : _participants.last.player.id;
+    var modalExtra = _extraPlayerId != null &&
+            _participants.any((d) => d.player.id == _extraPlayerId)
+        ? _extraPlayerId!
+        : _participants.last.player.id;
+
+    final result = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetCtx) {
+        return StatefulBuilder(
+          builder: (sheetCtx, setSheetState) {
+            return Padding(
+              padding: EdgeInsets.fromLTRB(
+                VarsityCobaltSpacing.pageMargin,
+                VarsityCobaltSpacing.gutterSm,
+                VarsityCobaltSpacing.pageMargin,
+                MediaQuery.of(sheetCtx).viewInsets.bottom +
+                    VarsityCobaltSpacing.gutterXl,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      '$count players in Knockout — choose how to proceed',
+                      style: Theme.of(sheetCtx).textTheme.headlineMedium,
+                    ),
+                    const SizedBox(height: VarsityCobaltSpacing.gutterXs),
+                    Text(
+                      'Pick one of these 3 ways to handle the extra player without awkward byes:',
+                      style: Theme.of(sheetCtx).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: VarsityCobaltSpacing.gutterMd),
+                    OutlinedButton.icon(
+                      onPressed: () => Navigator.of(sheetCtx).pop('league'),
+                      icon: const Icon(Symbols.swap_horiz, size: 18),
+                      label: const Text('1. Change to League Mode (Round-Robin)'),
+                    ),
+                    const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+                    RadioGroup<KnockoutNineStrategy>(
+                      groupValue: modalStrategy,
+                      onChanged: (v) {
+                        if (v != null) setSheetState(() => modalStrategy = v);
+                      },
+                      child: Column(
+                        children: [
+                          RadioListTile<KnockoutNineStrategy>(
+                            contentPadding: EdgeInsets.zero,
+                            value: KnockoutNineStrategy.playInForEighth,
+                            title: Text('2. Play-In match to decide $targetSlot'),
+                            subtitle: Text(
+                              'Pick 2 players for an extra match before $baseRound.',
+                            ),
+                          ),
+                          if (modalStrategy ==
+                              KnockoutNineStrategy.playInForEighth)
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: DropdownButtonFormField<String>(
+                                    isExpanded: true,
+                                    initialValue: modalP1,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Play-In 1',
+                                      border: OutlineInputBorder(),
+                                    ),
+                                    items: _participants
+                                        .map(
+                                          (d) => DropdownMenuItem(
+                                            value: d.player.id,
+                                            child: Text(
+                                              d.player.displayName,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                        )
+                                        .toList(),
+                                    onChanged: (v) {
+                                      if (v != null) {
+                                        setSheetState(() => modalP1 = v);
+                                      }
+                                    },
+                                  ),
+                                ),
+                                const SizedBox(
+                                  width: VarsityCobaltSpacing.gutterSm,
+                                ),
+                                Expanded(
+                                  child: DropdownButtonFormField<String>(
+                                    isExpanded: true,
+                                    initialValue: modalP2,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Play-In 2',
+                                      border: OutlineInputBorder(),
+                                    ),
+                                    items: _participants
+                                        .map(
+                                          (d) => DropdownMenuItem(
+                                            value: d.player.id,
+                                            child: Text(
+                                              d.player.displayName,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                        )
+                                        .toList(),
+                                    onChanged: (v) {
+                                      if (v != null) {
+                                        setSheetState(() => modalP2 = v);
+                                      }
+                                    },
+                                  ),
+                                ),
+                              ],
+                            ),
+                          RadioListTile<KnockoutNineStrategy>(
+                            contentPadding: EdgeInsets.zero,
+                            value: KnockoutNineStrategy.bestWinnerVsExtra,
+                            title: const Text(
+                              '3. Knockout + Top-Scoring Winner vs Extra',
+                            ),
+                            subtitle: Text(
+                              '$baseRound play normally; the winner with most goals faces the Extra Player.',
+                            ),
+                          ),
+                          if (modalStrategy ==
+                              KnockoutNineStrategy.bestWinnerVsExtra)
+                            DropdownButtonFormField<String>(
+                              isExpanded: true,
+                              initialValue: modalExtra,
+                              decoration: const InputDecoration(
+                                labelText: 'Extra Player',
+                                border: OutlineInputBorder(),
+                              ),
+                              items: _participants
+                                  .map(
+                                    (d) => DropdownMenuItem(
+                                      value: d.player.id,
+                                      child: Text(
+                                        d.player.displayName,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                              onChanged: (v) {
+                                if (v != null) {
+                                  setSheetState(() => modalExtra = v);
+                                }
+                              },
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: VarsityCobaltSpacing.gutterLg),
+                    FilledButton(
+                      onPressed: () {
+                        if (modalStrategy ==
+                                KnockoutNineStrategy.playInForEighth &&
+                            modalP1 == modalP2) {
+                          return;
+                        }
+                        Navigator.of(sheetCtx).pop('confirm');
+                      },
+                      child: const Text('Use Selected Knockout Format'),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    if (result == 'league') {
+      setState(() {
+        _format = CompetitionFormat.league;
+        _hasConfirmedOddChoice = true;
+      });
+      return true;
+    }
+    if (result == 'confirm') {
+      setState(() {
+        _nineStrategy = modalStrategy;
+        _playInPlayer1Id = modalP1;
+        _playInPlayer2Id = modalP2;
+        _extraPlayerId = modalExtra;
+        _hasConfirmedOddChoice = true;
+      });
+      return true;
+    }
+    return false;
+  }
+
+  Widget _buildGeneralOddKnockoutBanner(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final count = _participants.length;
+    return Material(
+      color: scheme.surfaceContainerLowest,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
+        side: BorderSide(color: scheme.primary),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterMd),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              '$count players in Knockout — top seeds receive Round-1 byes, or switch to League mode.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+            OutlinedButton.icon(
+              onPressed: () =>
+                  setState(() => _format = CompetitionFormat.league),
+              icon: const Icon(Symbols.swap_horiz, size: 18),
+              label: const Text('Change to League Mode (Round-Robin)'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildOddKnockoutCard(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final count = _participants.length;
+    final targetSlot = count == 5 ? '#4' : '#8';
+    final baseRound = count == 5 ? 'Semis' : 'Quarters';
+    final p1 = _playInPlayer1Id != null &&
+            _participants.any((d) => d.player.id == _playInPlayer1Id)
+        ? _playInPlayer1Id!
+        : _participants[count - 2].player.id;
+    final p2 = _playInPlayer2Id != null &&
+            _participants.any((d) => d.player.id == _playInPlayer2Id)
+        ? _playInPlayer2Id!
+        : _participants.last.player.id;
+    final extra = _extraPlayerId != null &&
+            _participants.any((d) => d.player.id == _extraPlayerId)
+        ? _extraPlayerId!
+        : _participants.last.player.id;
+
+    return Material(
+      color: scheme.surfaceContainerLowest,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
+        side: BorderSide(color: scheme.primary),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterLg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(Symbols.info, size: 18, color: scheme.primary),
+                const SizedBox(width: VarsityCobaltSpacing.gutterSm),
+                Expanded(
+                  child: Text(
+                    '$count players in Knockout — choose how to proceed',
+                    style: textTheme.titleMedium?.copyWith(color: scheme.primary),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+            OutlinedButton.icon(
+              onPressed: () {
+                setState(() {
+                  _format = CompetitionFormat.league;
+                  _hasConfirmedOddChoice = true;
+                });
+              },
+              icon: const Icon(Symbols.swap_horiz, size: 18),
+              label: const Text('Change to League Mode (Round-Robin)'),
+            ),
+            const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+            RadioGroup<KnockoutNineStrategy>(
+              groupValue: _nineStrategy,
+              onChanged: (v) {
+                if (v != null) {
+                  setState(() {
+                    _nineStrategy = v;
+                    _hasConfirmedOddChoice = true;
+                  });
+                }
+              },
+              child: Column(
+                children: [
+                  RadioListTile<KnockoutNineStrategy>(
+                    contentPadding: EdgeInsets.zero,
+                    value: KnockoutNineStrategy.playInForEighth,
+                    title: Text('Play-In match to decide $targetSlot'),
+                    subtitle: Text(
+                      'Pick 2 players for an extra match before $baseRound.',
+                    ),
+                  ),
+                  if (_nineStrategy == KnockoutNineStrategy.playInForEighth) ...[
+                    Row(
+                      children: [
+                        Expanded(
+                          child: DropdownButtonFormField<String>(
+                            isExpanded: true,
+                            initialValue: p1,
+                            decoration: const InputDecoration(
+                              labelText: 'Play-In 1',
+                              border: OutlineInputBorder(),
+                            ),
+                            items: _participants
+                                .map(
+                                  (d) => DropdownMenuItem(
+                                    value: d.player.id,
+                                    child: Text(
+                                      d.player.displayName,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                )
+                                .toList(),
+                            onChanged: (v) => setState(() {
+                              _playInPlayer1Id = v;
+                              _hasConfirmedOddChoice = true;
+                            }),
+                          ),
+                        ),
+                        const SizedBox(width: VarsityCobaltSpacing.gutterSm),
+                        Expanded(
+                          child: DropdownButtonFormField<String>(
+                            isExpanded: true,
+                            initialValue: p2,
+                            decoration: const InputDecoration(
+                              labelText: 'Play-In 2',
+                              border: OutlineInputBorder(),
+                            ),
+                            items: _participants
+                                .map(
+                                  (d) => DropdownMenuItem(
+                                    value: d.player.id,
+                                    child: Text(
+                                      d.player.displayName,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                )
+                                .toList(),
+                            onChanged: (v) => setState(() {
+                              _playInPlayer2Id = v;
+                              _hasConfirmedOddChoice = true;
+                            }),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+                  ],
+                  RadioListTile<KnockoutNineStrategy>(
+                    contentPadding: EdgeInsets.zero,
+                    value: KnockoutNineStrategy.bestWinnerVsExtra,
+                    title: const Text('Knockout + Top-Scoring Winner vs Extra'),
+                    subtitle: Text(
+                      '$baseRound play normally; the winner with most goals faces the Extra Player.',
+                    ),
+                  ),
+                  if (_nineStrategy == KnockoutNineStrategy.bestWinnerVsExtra)
+                    DropdownButtonFormField<String>(
+                      isExpanded: true,
+                      initialValue: extra,
+                      decoration: const InputDecoration(
+                        labelText: 'Extra Player (joins next round)',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: _participants
+                          .map(
+                            (d) => DropdownMenuItem(
+                              value: d.player.id,
+                              child: Text(
+                                d.player.displayName,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (v) => setState(() {
+                        _extraPlayerId = v;
+                        _hasConfirmedOddChoice = true;
+                      }),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

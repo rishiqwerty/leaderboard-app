@@ -274,6 +274,15 @@ class FootballModule extends GameModule<FootballMatchDetails> {
   @override
   String formatScoreSummary(FootballMatchDetails details) =>
       '${details.side1Goals} - ${details.side2Goals}';
+
+  @override
+  (int score, int margin) winnerScoreAndMargin(dynamic details, int winnerSlot) {
+    if (details is! FootballMatchDetails) return (0, 0);
+    if (winnerSlot == 1) {
+      return (details.side1Goals, details.side1Goals - details.side2Goals);
+    }
+    return (details.side2Goals, details.side2Goals - details.side1Goals);
+  }
 }
 
 class _FootballAccumulator {

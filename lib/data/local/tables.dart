@@ -93,6 +93,8 @@ class Matches extends Table {
         stage.isIn([
           'league',
           'group',
+          'play_in',
+          'round_of_16',
           'quarter_final',
           'semi_final',
           'final',

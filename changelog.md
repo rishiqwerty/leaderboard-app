@@ -5,6 +5,15 @@ All notable project changes should be recorded here in reverse chronological ord
 ## Unreleased
 
 ### Added
+- **Phase 3 & 4 — Football Match Lifecycle, 9-Player Knockout Modes & Full UI Integration**:
+  - Added Drift schema `v2` migration (`TableMigration(matches)`) expanding `matches.stage` to support `play_in` and `round_of_16` with an automated `v1 → v2` migration test.
+  - Implemented 9-player Knockout strategies in `ScheduleGenerator` and `CreateCompetitionScreen`: (1) Change to League mode, (2) Play-In match to decide #8 before Quarter-Finals, and (3) 8-player Quarter-Finals where the highest-scoring QF winner faces the Extra Player in a Wildcard match before Semi-Finals.
+  - Implemented `KnockoutProgressionPlanner` (`lib/domain/services/knockout_progression_planner.dart`) wired into `DriftMatchRepository` transactions for automatic winner advancement, Groups+KO seeding, and downstream edit/void protection.
+  - Built 4-tab `CompetitionWorkspaceScreen` (`OverviewTab`, `PointsTableTab`, `ScorekeeperTab`, `KnockoutBracketTab`) and upgraded `HomeScreen` with `Recent games` live/completed cards matching `docs/design/`.
+  - Added manual point adjustments with mandatory audit reason and full participant stats modal (`L`, `GF`, `GA`, `GD`, `Win %`).
+  - Added `knockout_progression_test.dart`, `v1 → v2` migration test, and `phase3_phase4_screens_test.dart`.
+
+### Added (Earlier)
 - **Phase 2 — Shared Local Platform & Management Screens**:
   - Added pure-Dart `ScheduleGenerator` (`lib/domain/services/schedule_generator.dart`) supporting round-robin `league`, `groups_knockout`, and seeded `knockout` brackets with automatic round-1 bye advancement.
   - Extended `CompetitionRepository` / `DriftCompetitionRepository` to atomically create competitions, inline new players, participants, generated matches, initial game details, and zeroed standings snapshots in one SQLite transaction.
@@ -29,8 +38,11 @@ All notable project changes should be recorded here in reverse chronological ord
 - Updated `architecture.md`, `database.md`, `docs/design-audit.md`, `PROGRESS.md`, and `README.md` with Phase 1 and Phase 2 deliverables and setup commands.
 
 ### Fixed
+- Placed the 5- and 9-player Knockout 3-option card directly below the format selector in `CreateCompetitionScreen` and added a mandatory confirmation bottom sheet on submit so users always see and confirm their choice (Change to League / Play-In / Best-Winner vs Extra).
+- Generalized Play-In & Best-Winner Knockout scheduling and progression to support both 5-player and 9-player brackets.
+- Filtered automatic Round-1 Bye placeholders out of `ScorekeeperTab` fixtures, rendered bye advancements cleanly as `AUTO-ADVANCES` in `KnockoutBracketTab`, and kept the just-saved match selected in `ScorekeeperTab` after saving.
 - Wrapped `HomeScreen` header rows and `CreateCompetitionScreen` sport `DropdownButtonFormField` with overflow guards (`Expanded`/`Flexible`, `isExpanded: true`) to prevent 390px mobile viewport overflows.
 
 ### Tests
 - `flutter analyze`: 0 issues found.
-- `flutter test`: 18/18 tests passed (`schedule_generator_test.dart`, `football_module_test.dart`, `database_foundation_test.dart`, `phase2_screens_test.dart`, `widget_test.dart`).
+- `flutter test`: 24/24 tests passed (`schedule_generator_test.dart`, `knockout_progression_test.dart`, `football_module_test.dart`, `database_foundation_test.dart`, `phase2_screens_test.dart`, `phase3_phase4_screens_test.dart`, `widget_test.dart`).

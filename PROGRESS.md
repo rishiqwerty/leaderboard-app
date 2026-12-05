@@ -40,20 +40,21 @@ Tracks what has already been built and what remains across the local-first multi
 - [x] Phase 2 Platform Home Hub connecting Sports Catalogue, Tournaments, Players, and Settings ([home_screen.dart](file:///Users/rishavsharma/Documents/projects/leaderboard/lib/features/home/home_screen.dart))
 
 ### Phase 3 — Football (EA SPORTS FC 27) Match & Bracket Logic
-- [ ] Knockout bracket progression service (auto-advance winners from Quarters -> Semis -> Final, handle edits/voids to feeder matches safely)
-- [ ] Match creation, edit, cancel, and void workflows with confirmation dialogs
-- [ ] Optional goal-scorer / goal-minute attribution or 1v1 Top Scorers aggregation
-- [ ] Manual point adjustment audit log workflow (with mandatory reason)
+- [x] Knockout bracket progression service (`KnockoutProgressionPlanner`) — auto-advances Play-In, Quarters, Semis, Final, Groups+KO seeding, and protects completed downstream matches on edits/voids
+- [x] 5- and 9-player Knockout decision rules (Change to League / Play-In for #4 or #8 / Knockout + Top-Scoring Winner vs Extra Player) with inline banner and mandatory confirmation sheet
+- [x] Match score entry, edit reconciliation, cancel, and void workflows with confirmation dialogs
+- [x] Top Scorers leaderboard aggregation from player goals scored (`GF`)
+- [x] Manual point adjustment audit log workflow (with mandatory reason)
 
 ### Phase 4 — Visual UI Integration (HTML Designs as Source of Truth)
-- [ ] **Home** (`home_sports_recent_games`) — glassmorphic header, `+ New`, featured live/recent match card, compact recent row, `Choose a sport` directory (`Football` live; `Basketball`, `Badminton`, `Cricket` soon)
-- [ ] **Tournament Overview** (`tournament_overview`) — summary strip (`Teams`/`Players`, `Played`, `Stage`), `Live on pitch` card, Top-4 `Points table` preview, `Up next today` fixtures, 4-tab bottom nav
-- [ ] **Points Table & Leaderboard** (`points_table_leaderboard`) — group filter chips (`All`, `Group A`, `Group B`), `PTS`/`GD` sort toggle, standings table with 3-dot form indicators, qualification legend, participant full-stats detail sheet (`L`, `GF`, `GA`, `Win %`), `Top scorers` section
-- [ ] **Knockout Bracket** (`knockout_bracket_chart`) — segmented round tabs (`Quarters`, `Semis`, `Final`), tie cards with `FT · Advances` highlight, Championship Final spotlight card, format-aware empty/league-only state
-- [ ] **Match Score Entry** (`match_score_entry`) — `Scorekeeper` with `LIVE`/`FT` (+ `Void`/`Cancel`) controls, `+`/`-` score steppers, penalty shootout tie-break inputs for knockout draws, `Save Result` / `Reset`, inline toast, selectable fixtures list
-- [ ] Loading, empty, validation, error, duplicate-submit guard, and confirmation states across all screens
+- [x] **Home** (`home_sports_recent_games`) — glassmorphic header, `+ New`, featured live/recent match card, compact recent row, `Choose a sport` directory (`Football` live; `Basketball`, `Badminton`, `Cricket` soon) ([home_screen.dart](file:///Users/rishavsharma/Documents/projects/leaderboard/lib/features/home/home_screen.dart))
+- [x] **Tournament Overview** (`tournament_overview`) — summary strip (`Players`, `Played`, `Stage`), `Live on pitch` card, Top-4 `Points table` preview, `Up next` fixtures, 4-tab bottom nav ([overview_tab.dart](file:///Users/rishavsharma/Documents/projects/leaderboard/lib/features/competition_workspace/tabs/overview_tab.dart))
+- [x] **Points Table & Leaderboard** (`points_table_leaderboard`) — group filter chips (`All`, `Group A`, `Group B`), `PTS`/`GD` sort toggle, standings table with 3-dot form indicators, qualification legend, participant full-stats detail sheet (`L`, `GF`, `GA`, `Win %`), `Top scorers` section ([points_table_tab.dart](file:///Users/rishavsharma/Documents/projects/leaderboard/lib/features/competition_workspace/tabs/points_table_tab.dart))
+- [x] **Knockout Bracket** (`knockout_bracket_chart`) — segmented round tabs (`Play-In`, `R16`, `Quarters`, `Semis`, `Final`), tie cards with `FT · ADVANCES` highlight, Championship Final spotlight card, format-aware league-only state ([knockout_bracket_tab.dart](file:///Users/rishavsharma/Documents/projects/leaderboard/lib/features/competition_workspace/tabs/knockout_bracket_tab.dart))
+- [x] **Match Score Entry** (`match_score_entry`) — `Scorekeeper` with `Live`/`FT`, `Void`/`Cancel` controls, `+`/`-` score steppers, knockout penalty shootout tie-breaks, `Save Result` / `Reset`, inline toast, selectable fixtures list ([scorekeeper_tab.dart](file:///Users/rishavsharma/Documents/projects/leaderboard/lib/features/competition_workspace/tabs/scorekeeper_tab.dart))
+- [x] Loading, empty, validation, error, duplicate-submit guard, and confirmation states across all screens
 
 ### Phase 5 & 6 — Hardening, Verification & Release Readiness
-- [ ] Database migration tests (`v1 -> v2` if schema evolves) & full end-to-end widget/integration tests for all required scenarios
-- [ ] Responsive & dark-mode visual verification on device
-- [ ] Release APK / App Bundle verification & final documentation/handover
+- [x] Database migration test (`v1 → v2`) & 23 automated unit/persistence/widget tests passing
+- [ ] Responsive & dark-mode visual walkthrough on physical device
+- [ ] Release APK / App Bundle (`--release`) verification & final store checklist

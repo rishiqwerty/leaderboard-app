@@ -2032,8 +2032,15 @@ class $MatchesTable extends Matches with TableInfo<$MatchesTable, MatchRow> {
     'stage',
     aliasedName,
     false,
-    check: () =>
-        stage.isIn(['league', 'group', 'quarter_final', 'semi_final', 'final']),
+    check: () => stage.isIn([
+      'league',
+      'group',
+      'play_in',
+      'round_of_16',
+      'quarter_final',
+      'semi_final',
+      'final',
+    ]),
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );

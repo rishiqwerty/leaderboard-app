@@ -125,7 +125,7 @@ void main() {
     await tester.tap(createBtn);
     await tester.pumpAndSettle();
 
-    expect(find.text('Friday FC 27 Cup'), findsOneWidget);
+    expect(find.text('Friday FC 27 Cup'), findsWidgets);
     expect(find.text('0/1'), findsOneWidget);
 
     final matches = await db.select(db.matches).get();
