@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -21,13 +22,41 @@ import '../../ui/widgets/participant_avatar.dart';
 import '../../ui/widgets/status_pill.dart';
 
 /// Home Hub matching `docs/design/home_sports_recent_games/code.html`.
-class HomeScreen extends ConsumerWidget {
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  DateTime? _lastBackPressAt;
+
+  void _handleHomeBackPress() {
+    final now = DateTime.now();
+    final recent = _lastBackPressAt != null &&
+        now.difference(_lastBackPressAt!) <= const Duration(seconds: 2);
+    if (recent) {
+      SystemNavigator.pop();
+      return;
+    }
+    _lastBackPressAt = now;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Press back again to exit'),
+          duration: Duration(seconds: 2),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final gamesAsync = ref.watch(gamesCatalogueProvider);
     final statsAsync = ref.watch(allCompetitionStatsProvider);
     final recentAsync = ref.watch(recentMatchBundlesProvider);
@@ -37,22 +66,34 @@ class HomeScreen extends ConsumerWidget {
         recentAsync.asData?.value ?? const <MatchWithDetails<dynamic>>[];
     final statsByCompId = {for (final s in stats) s.competition.id: s};
 
-    return Scaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _handleHomeBackPress();
+      },
+      child: Scaffold(
       extendBodyBehindAppBar: true,
       appBar: GlassAppBar(
         title: 'Points Table',
         subtitle: 'Local scoreboards',
         leading: Container(
-          width: 36,
-          height: 36,
+          width: 38,
+          height: 38,
           decoration: BoxDecoration(
-            color: scheme.primary,
             borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
+            border: Border.all(
+              color: isDark
+                  ? scheme.outlineVariant.withValues(alpha: 0.75)
+                  : Colors.black.withValues(alpha: 0.08),
+            ),
           ),
-          child: Icon(
-            Symbols.emoji_events,
-            size: 20,
-            color: scheme.onPrimary,
+          clipBehavior: Clip.antiAlias,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(VarsityCobaltRadii.md - 1),
+            child: Image.asset(
+              'assets/images/app_logo.png',
+              fit: BoxFit.cover,
+            ),
           ),
         ),
         actions: [
@@ -370,6 +411,7 @@ class HomeScreen extends ConsumerWidget {
             },
           ),
         ],
+      ),
       ),
       ),
     );

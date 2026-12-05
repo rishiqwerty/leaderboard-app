@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -887,6 +888,48 @@ void main() {
     expect(find.text('TEAM'), findsOneWidget);
     expect(find.text('Top scorers & assists'), findsOneWidget);
     expect(find.text('1G · 0A'), findsOneWidget);
+
+    await disposeApp(tester, db);
+  });
+
+  testWidgets('Home header renders app logo and requires double back press to exit', (
+    tester,
+  ) async {
+    final db = AppDatabase.inMemory();
+    var popCount = 0;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'SystemNavigator.pop') {
+        popCount++;
+      }
+      return null;
+    });
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null);
+    });
+
+    await pumpMobileApp(tester, db);
+
+    // Header renders the bundled app logo asset inside GlassAppBar.
+    expect(
+      find.descendant(
+        of: find.byType(GlassAppBar),
+        matching: find.byType(Image),
+      ),
+      findsOneWidget,
+    );
+
+    // First back press shows prompt and does NOT exit.
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(find.text('Press back again to exit'), findsOneWidget);
+    expect(popCount, 0);
+
+    // Second back press within 2s exits via SystemNavigator.pop.
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(popCount, 1);
 
     await disposeApp(tester, db);
   });
