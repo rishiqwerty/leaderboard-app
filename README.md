@@ -1,0 +1,61 @@
+# Local-First Multi-Game Points & Leaderboard App
+
+A local-first mobile application for managing players, competitions, match results, points, statistics, and leaderboards across multiple games.
+
+**Football (EA SPORTS FC 27)** is the first game module. Additional games (such as Basketball, Badminton, and Cricket shown in the UI designs) will be implemented later behind the shared game-module contract.
+
+## Current project status
+
+- **Phase 0 (Discovery & Design Audit)**: Completed and approved.
+- **Phase 1 (Architecture & Local Foundation)**: Completed — Flutter app bootstrapped with Varsity Cobalt theme & bundled fonts, pure-Dart domain core & `GameModule` contract, Football (`football_fc27`) scoring/standings module, Drift SQLite database (v1), repositories, local JSON backup/restore, and foundational tests.
+- **Next**: Phase 2 & 3/4 UI integration of the supplied HTML designs (Home, Tournament Overview, Points Table, Knockout Bracket, Scorekeeper, plus Tournament Creation with inline player entry, Players Directory, and Settings/Backup).
+
+## Current product scope
+
+- Mobile app only (Flutter).
+- On-device persistent SQLite storage (`drift` + `sqlite3`).
+- Offline-first core workflows (fonts and Material Symbols icons bundled locally).
+- **No backend, cloud sync, API integration, or remote authentication in this phase.**
+
+## Design source
+
+Supplied HTML designs and "Varsity Cobalt" design system in `docs/design/` are the visual source of truth. See [docs/design-audit.md](file:///Users/rishavsharma/Documents/projects/leaderboard/docs/design-audit.md).
+
+## Getting started
+
+### Local prerequisites
+- Flutter `3.47.x` / Dart `3.13.x`
+- For Android device/emulator builds: Android SDK (`flutter doctor --android-licenses`)
+- For iOS App Store builds: macOS with full Xcode and CocoaPods
+
+### Commands
+```bash
+# Install dependencies
+flutter pub get
+
+# Regenerate Drift database code after schema changes
+dart run build_runner build --delete-conflicting-outputs
+
+# Static analysis
+flutter analyze
+
+# Run unit, persistence, and widget tests
+flutter test
+
+# Run the app on a connected device/emulator
+flutter run
+```
+
+## Documentation
+
+- [START_HERE_PROMPT.md](file:///Users/rishavsharma/Documents/projects/leaderboard/START_HERE_PROMPT.md) — full coding-agent task and product requirements.
+- [AGENTS.md](file:///Users/rishavsharma/Documents/projects/leaderboard/AGENTS.md) — instructions for coding agents.
+- [skills.md](file:///Users/rishavsharma/Documents/projects/leaderboard/skills.md) — engineering playbook.
+- [rules.md](file:///Users/rishavsharma/Documents/projects/leaderboard/rules.md) — mandatory project rules.
+- [architecture.md](file:///Users/rishavsharma/Documents/projects/leaderboard/architecture.md) — mobile architecture and module boundaries.
+- [database.md](file:///Users/rishavsharma/Documents/projects/leaderboard/database.md) — local SQLite database design.
+- [api.md](file:///Users/rishavsharma/Documents/projects/leaderboard/api.md) — explicitly deferred backend/API scope.
+- [docs/design-audit.md](file:///Users/rishavsharma/Documents/projects/leaderboard/docs/design-audit.md) — complete HTML design audit and screen-to-feature mapping.
+- [PROGRESS.md](file:///Users/rishavsharma/Documents/projects/leaderboard/PROGRESS.md) — feature checklist tracking built vs. upcoming work.
+- [docs/decisions/](file:///Users/rishavsharma/Documents/projects/leaderboard/docs/decisions/README.md) — Architecture Decision Records (ADRs).
+- [changelog.md](file:///Users/rishavsharma/Documents/projects/leaderboard/changelog.md) — project history.

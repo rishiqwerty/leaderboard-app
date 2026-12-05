@@ -1,0 +1,70 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../data/local/app_database.dart';
+import '../data/local/game_details_adapter.dart';
+import '../data/local/repositories/drift_backup_repository.dart';
+import '../data/local/repositories/drift_competition_repository.dart';
+import '../data/local/repositories/drift_game_repository.dart';
+import '../data/local/repositories/drift_match_repository.dart';
+import '../data/local/repositories/drift_player_repository.dart';
+import '../data/local/repositories/drift_settings_repository.dart';
+import '../domain/games/game_module.dart';
+import '../domain/models/app_settings.dart';
+import '../domain/repositories/backup_repository.dart';
+import '../domain/repositories/competition_repository.dart';
+import '../domain/repositories/game_repository.dart';
+import '../domain/repositories/match_repository.dart';
+import '../domain/repositories/player_repository.dart';
+import '../domain/repositories/settings_repository.dart';
+import '../games/football/football_module.dart';
+
+final appDatabaseProvider = Provider<AppDatabase>((ref) {
+  throw UnimplementedError('appDatabaseProvider must be overridden in main().');
+});
+
+final gameRegistryProvider = Provider<GameRegistry>((ref) {
+  return GameRegistry(const [
+    FootballModule(),
+  ]);
+});
+
+final gameDetailsRegistryProvider = Provider<LocalGameDetailsRegistry>((ref) {
+  return LocalGameDetailsRegistry(const [
+    FootballLocalDetailsAdapter(),
+  ]);
+});
+
+final gameRepositoryProvider = Provider<GameRepository>((ref) {
+  return DriftGameRepository(ref.watch(appDatabaseProvider));
+});
+
+final playerRepositoryProvider = Provider<PlayerRepository>((ref) {
+  return DriftPlayerRepository(ref.watch(appDatabaseProvider));
+});
+
+final competitionRepositoryProvider = Provider<CompetitionRepository>((ref) {
+  return DriftCompetitionRepository(ref.watch(appDatabaseProvider));
+});
+
+final matchRepositoryProvider = Provider<MatchRepository>((ref) {
+  return DriftMatchRepository(
+    ref.watch(appDatabaseProvider),
+    ref.watch(gameDetailsRegistryProvider),
+  );
+});
+
+final settingsRepositoryProvider = Provider<SettingsRepository>((ref) {
+  return DriftSettingsRepository(ref.watch(appDatabaseProvider));
+});
+
+final backupRepositoryProvider = Provider<BackupRepository>((ref) {
+  return DriftBackupRepository(
+    ref.watch(appDatabaseProvider),
+    ref.watch(gameRegistryProvider),
+    ref.watch(matchRepositoryProvider),
+  );
+});
+
+final appSettingsProvider = StreamProvider<AppSettings>((ref) {
+  return ref.watch(settingsRepositoryProvider).watchSettings();
+});
