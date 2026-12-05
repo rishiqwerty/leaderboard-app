@@ -33,12 +33,24 @@ class _PointsTableAppState extends ConsumerState<PointsTableApp> {
       _ => ThemeMode.light,
     };
     final accent = settings?.accentPreset ?? AppAccentPreset.varsityCobalt;
+    final darkSurface =
+        settings?.darkSurfaceStyle ?? AppDarkSurfaceStyle.slate;
+    final appearance = AppAppearanceExtension(
+      glassBlurLevel: settings?.glassBlurLevel ?? 0.75,
+      glassEdgeStyle: settings?.glassEdgeStyle ?? AppBarEdgeStyle.softBlur,
+      confettiStyle: settings?.confettiStyle ?? AppConfettiStyle.classicShower,
+      winnerDesign: settings?.winnerDesign ?? AppWinnerDesign.trophyHero,
+    );
 
     return MaterialApp.router(
       title: 'Points Table',
       debugShowCheckedModeBanner: false,
-      theme: VarsityCobaltTheme.light(accent: accent),
-      darkTheme: VarsityCobaltTheme.dark(accent: accent),
+      theme: VarsityCobaltTheme.light(accent: accent, appearance: appearance),
+      darkTheme: VarsityCobaltTheme.dark(
+        accent: accent,
+        darkSurface: darkSurface,
+        appearance: appearance,
+      ),
       themeMode: themeMode,
       routerConfig: _router,
     );

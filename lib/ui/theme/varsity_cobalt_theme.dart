@@ -3,44 +3,137 @@ import 'package:flutter/material.dart';
 import '../../domain/models/app_settings.dart';
 import 'varsity_cobalt_tokens.dart';
 
+/// Runtime visual customization extension read by bars, confetti, and winner cards.
+class AppAppearanceExtension extends ThemeExtension<AppAppearanceExtension> {
+  const AppAppearanceExtension({
+    this.glassBlurLevel = 0.75,
+    this.glassEdgeStyle = AppBarEdgeStyle.softBlur,
+    this.confettiStyle = AppConfettiStyle.classicShower,
+    this.winnerDesign = AppWinnerDesign.trophyHero,
+  });
+
+  final double glassBlurLevel;
+  final AppBarEdgeStyle glassEdgeStyle;
+  final AppConfettiStyle confettiStyle;
+  final AppWinnerDesign winnerDesign;
+
+  static AppAppearanceExtension of(BuildContext context) =>
+      Theme.of(context).extension<AppAppearanceExtension>() ??
+      const AppAppearanceExtension();
+
+  double get blurSigma =>
+      glassBlurLevel <= 0.01 ? 0.0 : 6.0 + glassBlurLevel * 22.0;
+
+  bool get useSoftBlurEdge => glassEdgeStyle == AppBarEdgeStyle.softBlur;
+
+  double barSurfaceOpacity({required bool isDark}) {
+    final base = 0.98;
+    final minOpacity = isDark ? 0.44 : 0.52;
+    return base - (base - minOpacity) * glassBlurLevel.clamp(0.0, 1.0);
+  }
+
+  double floatingGlassOpacity({required bool isDark}) {
+    final base = 0.98;
+    final minOpacity = isDark ? 0.24 : 0.34;
+    return base - (base - minOpacity) * glassBlurLevel.clamp(0.0, 1.0);
+  }
+
+  @override
+  AppAppearanceExtension copyWith({
+    double? glassBlurLevel,
+    AppBarEdgeStyle? glassEdgeStyle,
+    AppConfettiStyle? confettiStyle,
+    AppWinnerDesign? winnerDesign,
+  }) {
+    return AppAppearanceExtension(
+      glassBlurLevel: glassBlurLevel ?? this.glassBlurLevel,
+      glassEdgeStyle: glassEdgeStyle ?? this.glassEdgeStyle,
+      confettiStyle: confettiStyle ?? this.confettiStyle,
+      winnerDesign: winnerDesign ?? this.winnerDesign,
+    );
+  }
+
+  @override
+  AppAppearanceExtension lerp(
+    covariant ThemeExtension<AppAppearanceExtension>? other,
+    double t,
+  ) {
+    if (other is! AppAppearanceExtension) return this;
+    return AppAppearanceExtension(
+      glassBlurLevel:
+          glassBlurLevel + (other.glassBlurLevel - glassBlurLevel) * t,
+      glassEdgeStyle: t < 0.5 ? glassEdgeStyle : other.glassEdgeStyle,
+      confettiStyle: t < 0.5 ? confettiStyle : other.confettiStyle,
+      winnerDesign: t < 0.5 ? winnerDesign : other.winnerDesign,
+    );
+  }
+}
+
 abstract final class VarsityCobaltTheme {
-  static Color accentPreviewColor(AppAccentPreset preset, {bool isDark = false}) {
+  static Color accentPreviewColor(
+    AppAccentPreset preset, {
+    bool isDark = false,
+  }) {
     return switch (preset) {
       AppAccentPreset.varsityCobalt =>
-        isDark ? VarsityCobaltColors.darkPrimary : VarsityCobaltColors.lightPrimary,
+        isDark
+            ? VarsityCobaltColors.darkPrimary
+            : VarsityCobaltColors.lightPrimary,
       AppAccentPreset.pitchEmerald =>
         isDark ? const Color(0xFF72E8B5) : const Color(0xFF006C4A),
       AppAccentPreset.crimsonDerby =>
         isDark ? const Color(0xFFFFB3B4) : const Color(0xFF9E1C28),
       AppAccentPreset.floodlightAmber =>
         isDark ? const Color(0xFFFFC178) : const Color(0xFF9A4200),
+      AppAccentPreset.royalViolet =>
+        isDark ? const Color(0xFFD0BCFF) : const Color(0xFF673AB7),
+      AppAccentPreset.electricCyan =>
+        isDark ? const Color(0xFF7AD7F0) : const Color(0xFF0277BD),
+      AppAccentPreset.magentaStrike =>
+        isDark ? const Color(0xFFFFB1E8) : const Color(0xFFA81475),
     };
   }
 
   static ThemeData light({
     AppAccentPreset accent = AppAccentPreset.varsityCobalt,
+    AppAppearanceExtension appearance = const AppAppearanceExtension(),
   }) {
     final (primary, primaryContainer, onPrimaryContainer) = switch (accent) {
       AppAccentPreset.varsityCobalt => (
-          VarsityCobaltColors.lightPrimary,
-          VarsityCobaltColors.lightPrimaryContainer,
-          VarsityCobaltColors.lightOnPrimaryContainer,
-        ),
+        VarsityCobaltColors.lightPrimary,
+        VarsityCobaltColors.lightPrimaryContainer,
+        VarsityCobaltColors.lightOnPrimaryContainer,
+      ),
       AppAccentPreset.pitchEmerald => (
-          const Color(0xFF006C4A),
-          const Color(0xFF00875D),
-          const Color(0xFFD6FFE9),
-        ),
+        const Color(0xFF006C4A),
+        const Color(0xFF00875D),
+        const Color(0xFFD6FFE9),
+      ),
       AppAccentPreset.crimsonDerby => (
-          const Color(0xFF9E1C28),
-          const Color(0xFFC62839),
-          const Color(0xFFFFDADE),
-        ),
+        const Color(0xFF9E1C28),
+        const Color(0xFFC62839),
+        const Color(0xFFFFDADE),
+      ),
       AppAccentPreset.floodlightAmber => (
-          const Color(0xFF9A4200),
-          const Color(0xFFC55700),
-          const Color(0xFFFFE1C8),
-        ),
+        const Color(0xFF9A4200),
+        const Color(0xFFC55700),
+        const Color(0xFFFFE1C8),
+      ),
+      AppAccentPreset.royalViolet => (
+        const Color(0xFF673AB7),
+        const Color(0xFF7E57C2),
+        const Color(0xFFEDE7F6),
+      ),
+      AppAccentPreset.electricCyan => (
+        const Color(0xFF0277BD),
+        const Color(0xFF039BE5),
+        const Color(0xFFE1F5FE),
+      ),
+      AppAccentPreset.magentaStrike => (
+        const Color(0xFFA81475),
+        const Color(0xFFC2185B),
+        const Color(0xFFFCE4EC),
+      ),
     };
 
     final colorScheme = ColorScheme(
@@ -78,37 +171,100 @@ abstract final class VarsityCobaltTheme {
       inversePrimary: VarsityCobaltColors.lightInversePrimary,
     );
 
-    return _buildTheme(colorScheme);
+    return _buildTheme(colorScheme, appearance);
   }
 
   static ThemeData dark({
     AppAccentPreset accent = AppAccentPreset.varsityCobalt,
+    AppDarkSurfaceStyle darkSurface = AppDarkSurfaceStyle.slate,
+    AppAppearanceExtension appearance = const AppAppearanceExtension(),
   }) {
-    final (primary, onPrimary, primaryContainer, onPrimaryContainer) = switch (accent) {
+    final (
+      primary,
+      onPrimary,
+      primaryContainer,
+      onPrimaryContainer,
+    ) = switch (accent) {
       AppAccentPreset.varsityCobalt => (
-          VarsityCobaltColors.darkPrimary,
-          VarsityCobaltColors.darkOnPrimary,
-          VarsityCobaltColors.darkPrimaryContainer,
-          VarsityCobaltColors.darkOnPrimaryContainer,
-        ),
+        VarsityCobaltColors.darkPrimary,
+        VarsityCobaltColors.darkOnPrimary,
+        VarsityCobaltColors.darkPrimaryContainer,
+        VarsityCobaltColors.darkOnPrimaryContainer,
+      ),
       AppAccentPreset.pitchEmerald => (
-          const Color(0xFF72E8B5),
-          const Color(0xFF003825),
-          const Color(0xFF0D6B4A),
-          const Color(0xFFD8FFF0),
-        ),
+        const Color(0xFF72E8B5),
+        const Color(0xFF003825),
+        const Color(0xFF0D6B4A),
+        const Color(0xFFD8FFF0),
+      ),
       AppAccentPreset.crimsonDerby => (
-          const Color(0xFFFFB3B4),
-          const Color(0xFF5F0812),
-          const Color(0xFF8C1924),
-          const Color(0xFFFFE0E2),
-        ),
+        const Color(0xFFFFB3B4),
+        const Color(0xFF5F0812),
+        const Color(0xFF8C1924),
+        const Color(0xFFFFE0E2),
+      ),
       AppAccentPreset.floodlightAmber => (
-          const Color(0xFFFFC178),
-          const Color(0xFF4F1F00),
-          const Color(0xFF8A3A00),
-          const Color(0xFFFFE8D6),
-        ),
+        const Color(0xFFFFC178),
+        const Color(0xFF4F1F00),
+        const Color(0xFF8A3A00),
+        const Color(0xFFFFE8D6),
+      ),
+      AppAccentPreset.royalViolet => (
+        const Color(0xFFD0BCFF),
+        const Color(0xFF381E72),
+        const Color(0xFF5B39AC),
+        const Color(0xFFEDE7F6),
+      ),
+      AppAccentPreset.electricCyan => (
+        const Color(0xFF7AD7F0),
+        const Color(0xFF003544),
+        const Color(0xFF00648C),
+        const Color(0xFFE0F7FA),
+      ),
+      AppAccentPreset.magentaStrike => (
+        const Color(0xFFFFB1E8),
+        const Color(0xFF57003A),
+        const Color(0xFF961168),
+        const Color(0xFFFFE4F4),
+      ),
+    };
+
+    final (
+      surface,
+      surfaceDim,
+      containerLowest,
+      containerLow,
+      container,
+      containerHigh,
+      containerHighest,
+    ) = switch (darkSurface) {
+      AppDarkSurfaceStyle.slate => (
+        VarsityCobaltColors.darkSurface,
+        VarsityCobaltColors.darkSurfaceDim,
+        VarsityCobaltColors.darkSurfaceContainerLowest,
+        VarsityCobaltColors.darkSurfaceContainerLow,
+        VarsityCobaltColors.darkSurfaceContainer,
+        VarsityCobaltColors.darkSurfaceContainerHigh,
+        VarsityCobaltColors.darkSurfaceContainerHighest,
+      ),
+      AppDarkSurfaceStyle.pitchBlack => (
+        const Color(0xFF000000),
+        const Color(0xFF000000),
+        const Color(0xFF0B0D12),
+        const Color(0xFF10131A),
+        const Color(0xFF161A24),
+        const Color(0xFF1D222E),
+        const Color(0xFF262C3B),
+      ),
+      AppDarkSurfaceStyle.midnightTurf => (
+        const Color(0xFF06110D),
+        const Color(0xFF040B08),
+        const Color(0xFF0D1B16),
+        const Color(0xFF12231D),
+        const Color(0xFF182C25),
+        const Color(0xFF20372F),
+        const Color(0xFF28433A),
+      ),
     };
 
     final colorScheme = ColorScheme(
@@ -129,15 +285,15 @@ abstract final class VarsityCobaltTheme {
       onError: VarsityCobaltColors.darkOnError,
       errorContainer: VarsityCobaltColors.darkErrorContainer,
       onErrorContainer: VarsityCobaltColors.darkOnErrorContainer,
-      surface: VarsityCobaltColors.darkSurface,
+      surface: surface,
       onSurface: VarsityCobaltColors.darkOnSurface,
-      surfaceDim: VarsityCobaltColors.darkSurfaceDim,
+      surfaceDim: surfaceDim,
       surfaceBright: VarsityCobaltColors.darkSurfaceBright,
-      surfaceContainerLowest: VarsityCobaltColors.darkSurfaceContainerLowest,
-      surfaceContainerLow: VarsityCobaltColors.darkSurfaceContainerLow,
-      surfaceContainer: VarsityCobaltColors.darkSurfaceContainer,
-      surfaceContainerHigh: VarsityCobaltColors.darkSurfaceContainerHigh,
-      surfaceContainerHighest: VarsityCobaltColors.darkSurfaceContainerHighest,
+      surfaceContainerLowest: containerLowest,
+      surfaceContainerLow: containerLow,
+      surfaceContainer: container,
+      surfaceContainerHigh: containerHigh,
+      surfaceContainerHighest: containerHighest,
       onSurfaceVariant: VarsityCobaltColors.darkOnSurfaceVariant,
       outline: VarsityCobaltColors.darkOutline,
       outlineVariant: VarsityCobaltColors.darkOutlineVariant,
@@ -146,29 +302,34 @@ abstract final class VarsityCobaltTheme {
       inversePrimary: VarsityCobaltColors.darkInversePrimary,
     );
 
-    return _buildTheme(colorScheme);
+    return _buildTheme(colorScheme, appearance);
   }
 
-  static ThemeData _buildTheme(ColorScheme colorScheme) {
-    final baseTextTheme = TextTheme(
-      displayLarge: VarsityCobaltTypography.displayLgMobile,
-      headlineLarge: VarsityCobaltTypography.headlineLg,
-      headlineMedium: VarsityCobaltTypography.headlineMd,
-      titleMedium: VarsityCobaltTypography.titleMd,
-      bodyLarge: VarsityCobaltTypography.bodyMd,
-      bodyMedium: VarsityCobaltTypography.bodyMd,
-      bodySmall: VarsityCobaltTypography.bodySm,
-      labelLarge: VarsityCobaltTypography.labelLg,
-      labelSmall: VarsityCobaltTypography.labelSm,
-    ).apply(
-      bodyColor: colorScheme.onSurface,
-      displayColor: colorScheme.onSurface,
-    );
+  static ThemeData _buildTheme(
+    ColorScheme colorScheme,
+    AppAppearanceExtension appearance,
+  ) {
+    final baseTextTheme =
+        TextTheme(
+          displayLarge: VarsityCobaltTypography.displayLgMobile,
+          headlineLarge: VarsityCobaltTypography.headlineLg,
+          headlineMedium: VarsityCobaltTypography.headlineMd,
+          titleMedium: VarsityCobaltTypography.titleMd,
+          bodyLarge: VarsityCobaltTypography.bodyMd,
+          bodyMedium: VarsityCobaltTypography.bodyMd,
+          bodySmall: VarsityCobaltTypography.bodySm,
+          labelLarge: VarsityCobaltTypography.labelLg,
+          labelSmall: VarsityCobaltTypography.labelSm,
+        ).apply(
+          bodyColor: colorScheme.onSurface,
+          displayColor: colorScheme.onSurface,
+        );
 
     return ThemeData(
       useMaterial3: true,
       brightness: colorScheme.brightness,
       colorScheme: colorScheme,
+      extensions: [appearance],
       scaffoldBackgroundColor: colorScheme.surface,
       canvasColor: colorScheme.surfaceContainerLowest,
       cardColor: colorScheme.surfaceContainerLowest,
@@ -244,9 +405,7 @@ abstract final class VarsityCobaltTheme {
         }),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(
-          foregroundColor: colorScheme.primary,
-        ),
+        style: TextButton.styleFrom(foregroundColor: colorScheme.primary),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(

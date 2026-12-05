@@ -5,6 +5,8 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:points_table/app/app.dart';
 import 'package:points_table/app/providers.dart';
 import 'package:points_table/data/local/app_database.dart';
+import 'package:points_table/domain/models/app_settings.dart';
+import 'package:points_table/ui/widgets/glass_app_bar.dart';
 
 void main() {
   Future<void> pumpMobileApp(WidgetTester tester, AppDatabase db) async {
@@ -98,6 +100,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Score saved and points table updated.'), findsOneWidget);
+    // Score update steppers, Save Result, and Reset are hidden once saved.
+    expect(find.byTooltip('Increase goals'), findsNothing);
+    expect(find.text('Save Result'), findsNothing);
+    expect(find.text('Reset'), findsNothing);
+    expect(find.text('Edit'), findsOneWidget);
 
     // Switch to Table tab and verify 3 pts and Top scorers.
     await tester.tap(find.text('Table'));
@@ -227,12 +234,23 @@ void main() {
     await tester.pumpAndSettle();
 
     final addIcon = find.byIcon(Symbols.person_add);
+    final nameField = find.widgetWithText(TextField, 'New player name');
     for (var i = 1; i <= 9; i++) {
-      await tester.enterText(
-        find.widgetWithText(TextField, 'New player name'),
-        'Player $i',
+      await tester.dragUntilVisible(
+        nameField,
+        find.byType(ListView),
+        const Offset(0, -160),
       );
-      await tester.ensureVisible(addIcon);
+      await Scrollable.ensureVisible(
+        tester.element(nameField),
+        alignment: 0.45,
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(nameField, 'Player $i');
+      await Scrollable.ensureVisible(
+        tester.element(addIcon),
+        alignment: 0.45,
+      );
       await tester.pumpAndSettle();
       await tester.tap(addIcon);
       await tester.pumpAndSettle();
@@ -251,9 +269,15 @@ void main() {
       FilledButton,
       'Create Tournament & Generate Fixtures',
     );
-    await tester.drag(find.byType(ListView), const Offset(0, -1000));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(createBtn);
+    await tester.dragUntilVisible(
+      createBtn,
+      find.byType(ListView),
+      const Offset(0, -300),
+    );
+    await Scrollable.ensureVisible(
+      tester.element(createBtn),
+      alignment: 0.5,
+    );
     await tester.pumpAndSettle();
     await tester.tap(createBtn);
     await tester.pumpAndSettle();
@@ -363,6 +387,334 @@ void main() {
     expect(find.text('Real Madrid'), findsWidgets);
     expect(find.text('Sam'), findsWidgets);
     expect(find.text('Arsenal'), findsWidgets);
+
+    await disposeApp(tester, db);
+  });
+
+  testWidgets('Completed Final shows short winner summary card on Home and live lock countdown', (
+    tester,
+  ) async {
+    final db = AppDatabase.inMemory();
+    await pumpMobileApp(tester, db);
+
+    await tester.tap(find.text('New'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Tournament Name'),
+      'Grand Cup',
+    );
+    await tester.tap(find.text('Knockout'));
+    await tester.pumpAndSettle();
+
+    final addIcon = find.byIcon(Symbols.person_add);
+    for (final name in ['Alpha', 'Beta']) {
+      await tester.enterText(
+        find.widgetWithText(TextField, 'New player name'),
+        name,
+      );
+      await tester.ensureVisible(addIcon);
+      await tester.pumpAndSettle();
+      await tester.tap(addIcon);
+      await tester.pumpAndSettle();
+    }
+
+    final createBtn = find.widgetWithText(
+      FilledButton,
+      'Create Tournament & Generate Fixtures',
+    );
+    await tester.drag(find.byType(ListView), const Offset(0, -600));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(createBtn);
+    await tester.pumpAndSettle();
+    await tester.tap(createBtn);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Open Tournament'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Matches'));
+    await tester.pumpAndSettle();
+
+    final increaseBtns = find.byTooltip('Increase goals');
+    await tester.tap(increaseBtns.first);
+    await tester.pump();
+    await tester.tap(increaseBtns.first);
+    await tester.pumpAndSettle();
+
+    final saveBtn = find.text('Save Result');
+    await tester.ensureVisible(saveBtn);
+    await tester.pumpAndSettle();
+    await tester.tap(saveBtn);
+    await tester.pumpAndSettle();
+
+    // Overview displays live countdown timer to lock scores.
+    await tester.tap(find.text('Overview'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Scores lock in '), findsOneWidget);
+
+    // Return to Home: completed Final recent match card hides buttons & navigates on tap.
+    await tester.tap(find.byTooltip('Back to all sports'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('FINAL'), findsOneWidget);
+    expect(find.text('Winner: Alpha · 2-0'), findsOneWidget);
+    expect(find.text('Enter Score'), findsNothing);
+    expect(find.widgetWithText(OutlinedButton, 'Tournament'), findsNothing);
+
+    await tester.tap(find.text('Winner: Alpha · 2-0'));
+    await tester.pumpAndSettle();
+    expect(find.text('TOURNAMENT WINNER'), findsOneWidget);
+
+    await disposeApp(tester, db);
+  });
+
+  testWidgets('Settings persists Pitch Black, Line Border, Gold Shimmer, and Champion Podium', (
+    tester,
+  ) async {
+    final db = AppDatabase.inMemory();
+    await pumpMobileApp(tester, db);
+
+    await tester.tap(find.byTooltip('Settings & backup'));
+    await tester.pumpAndSettle();
+
+    for (final label in [
+      'Pitch Black',
+      'Line Border',
+      'Gold Shimmer',
+      'Champion Podium',
+    ]) {
+      final target = find.text(label);
+      await Scrollable.ensureVisible(
+        tester.element(target),
+        alignment: 0.45,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
+    final rows = await db.select(db.appSettingsTable).get();
+    final map = {for (final r in rows) r.key: r.value};
+    expect(map['dark_surface_style'], AppDarkSurfaceStyle.pitchBlack.value);
+    expect(map['glass_edge_style'], AppBarEdgeStyle.lineBorder.value);
+    expect(map['confetti_style'], AppConfettiStyle.goldShimmer.value);
+    expect(map['winner_design'], AppWinnerDesign.championPodium.value);
+
+    await disposeApp(tester, db);
+  });
+
+  testWidgets('Groups + Knockout offers Final, Semi-Finals, and Quarter-Finals by player count', (
+    tester,
+  ) async {
+    final db = AppDatabase.inMemory();
+    await pumpMobileApp(tester, db);
+
+    await tester.tap(find.text('New'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Groups + KO'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Final only (Top 2)'), findsOneWidget);
+    expect(find.text('Semi-Finals (Top 4)'), findsOneWidget);
+    expect(find.text('Quarter-Finals (8+)'), findsOneWidget);
+
+    await disposeApp(tester, db);
+  });
+
+  testWidgets('Completed League shows winner trophy summary on Home & Scorekeeper offers Edit + Next Match', (
+    tester,
+  ) async {
+    final db = AppDatabase.inMemory();
+    await pumpMobileApp(tester, db);
+
+    await tester.tap(find.text('New'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Tournament Name'),
+      'Mini League',
+    );
+    final addIcon = find.byIcon(Symbols.person_add);
+    for (final name in ['Rex', 'Max', 'Leo']) {
+      await tester.enterText(
+        find.widgetWithText(TextField, 'New player name'),
+        name,
+      );
+      await tester.ensureVisible(addIcon);
+      await tester.pumpAndSettle();
+      await tester.tap(addIcon);
+      await tester.pumpAndSettle();
+    }
+
+    final createBtn = find.widgetWithText(
+      FilledButton,
+      'Create Tournament & Generate Fixtures',
+    );
+    await tester.drag(find.byType(ListView), const Offset(0, -600));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(createBtn);
+    await tester.pumpAndSettle();
+    await tester.tap(createBtn);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Open Tournament'));
+    await tester.pumpAndSettle();
+
+    // Swiping left slides smoothly from Overview to Table tab via PageView.
+    await tester.fling(find.byType(PageView), const Offset(-320, 0), 800);
+    await tester.pumpAndSettle();
+    expect(find.text('Football (Digital) · Points Table'), findsOneWidget);
+
+    await tester.tap(find.text('Matches'));
+    await tester.pumpAndSettle();
+
+    // Score match 1 -> 1-0, save -> shows Edit + Next Match and hides + / - steppers.
+    for (var m = 0; m < 3; m++) {
+      final inc = find.byTooltip('Increase goals');
+      await tester.ensureVisible(inc.first);
+      await tester.pumpAndSettle();
+      await tester.tap(inc.first);
+      await tester.pumpAndSettle();
+      final saveBtn = find.text('Save Result');
+      await tester.ensureVisible(saveBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(saveBtn);
+      await tester.pumpAndSettle();
+
+      expect(find.byTooltip('Increase goals'), findsNothing);
+      expect(find.text('Edit'), findsOneWidget);
+
+      if (m < 2) {
+        final nextBtn = find.text('Next Match');
+        expect(nextBtn, findsOneWidget);
+        await tester.ensureVisible(nextBtn);
+        await tester.pumpAndSettle();
+        await tester.tap(nextBtn);
+        await tester.pumpAndSettle();
+      } else {
+        // Test Edit re-enables steppers + Reset + Save Result.
+        await tester.tap(find.text('Edit'));
+        await tester.pumpAndSettle();
+        expect(find.byTooltip('Increase goals'), findsWidgets);
+        expect(find.text('Reset'), findsOneWidget);
+        expect(find.text('Save Result'), findsOneWidget);
+        await tester.tap(find.text('Save Result'));
+        await tester.pumpAndSettle();
+      }
+    }
+
+    // Back to Home: completed League final match renders trophy summary without buttons.
+    await tester.tap(find.byTooltip('Back to all sports'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Winner: '), findsOneWidget);
+    expect(find.text('Enter Score'), findsNothing);
+    expect(find.widgetWithText(OutlinedButton, 'Tournament'), findsNothing);
+
+    await tester.tap(find.textContaining('Winner: '));
+    await tester.pumpAndSettle();
+    expect(find.text('TOURNAMENT WINNER'), findsOneWidget);
+
+    await disposeApp(tester, db);
+  });
+
+  testWidgets('Top content clears GlassAppBar without initial overlap across all pages', (
+    tester,
+  ) async {
+    final db = AppDatabase.inMemory();
+    await pumpMobileApp(tester, db);
+
+    double appBarBottom() => tester.getBottomLeft(find.byType(GlassAppBar)).dy;
+
+    // 1. Home screen
+    expect(
+      tester.getTopLeft(find.text('Recent games')).dy,
+      greaterThanOrEqualTo(appBarBottom()),
+    );
+
+    // 2. Players screen
+    await tester.tap(find.byTooltip('Players directory'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(find.byType(TextField)).dy,
+      greaterThanOrEqualTo(appBarBottom()),
+    );
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+
+    // 3. Settings screen
+    await tester.tap(find.byTooltip('Settings & backup'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(find.text('Appearance')).dy,
+      greaterThanOrEqualTo(appBarBottom()),
+    );
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+
+    // 4. Create Competition screen
+    await tester.tap(find.text('New'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(find.widgetWithText(TextField, 'Tournament Name')).dy,
+      greaterThanOrEqualTo(appBarBottom()),
+    );
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Tournament Name'),
+      'Clearance Cup',
+    );
+    final addIcon = find.byIcon(Symbols.person_add);
+    final nameField = find.widgetWithText(TextField, 'New player name');
+    for (final name in ['P1', 'P2']) {
+      await tester.dragUntilVisible(
+        nameField,
+        find.byType(ListView),
+        const Offset(0, -160),
+      );
+      await Scrollable.ensureVisible(
+        tester.element(nameField),
+        alignment: 0.45,
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(nameField, name);
+      await Scrollable.ensureVisible(
+        tester.element(addIcon),
+        alignment: 0.45,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(addIcon);
+      await tester.pumpAndSettle();
+    }
+    final createBtn = find.widgetWithText(
+      FilledButton,
+      'Create Tournament & Generate Fixtures',
+    );
+    await tester.dragUntilVisible(
+      createBtn,
+      find.byType(ListView),
+      const Offset(0, -300),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(createBtn);
+    await tester.pumpAndSettle();
+
+    // 5. Workspace Overview & Scorekeeper tabs
+    await tester.tap(find.text('Open Tournament'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(find.text('PLAYERS')).dy,
+      greaterThanOrEqualTo(appBarBottom()),
+    );
+
+    await tester.tap(find.text('Matches'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(find.text('Scorekeeper')).dy,
+      greaterThanOrEqualTo(appBarBottom()),
+    );
 
     await disposeApp(tester, db);
   });

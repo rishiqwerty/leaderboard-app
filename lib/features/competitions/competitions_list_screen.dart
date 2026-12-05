@@ -39,6 +39,7 @@ class _CompetitionsListScreenState
         );
 
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: GlassAppBar(
         title: selectedGame?.name ?? 'Competitions',
         subtitle: selectedGame?.subtitle ?? 'Tournaments & leagues',
@@ -63,9 +64,9 @@ class _CompetitionsListScreenState
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(
+            padding: EdgeInsets.fromLTRB(
               VarsityCobaltSpacing.pageMargin,
-              VarsityCobaltSpacing.gutterMd,
+              GlassAppBar.screenTopPadding(context),
               VarsityCobaltSpacing.pageMargin,
               VarsityCobaltSpacing.gutterSm,
             ),

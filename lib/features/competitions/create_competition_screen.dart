@@ -59,6 +59,7 @@ class _CreateCompetitionScreenState
   String? _extraPlayerId;
   bool _hasConfirmedOddChoice = false;
   int? _scoreLockHours = 12;
+  int _groupsKoCutoff = 4;
   BadgeColorKey _inlineColor = BadgeColorKey.primary;
   final List<_DraftParticipant> _participants = [];
   bool _isSaving = false;
@@ -91,6 +92,7 @@ class _CreateCompetitionScreenState
     final existingPlayersAsync = ref.watch(activePlayersProvider);
 
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: GlassAppBar(
         title: 'Create tournament',
         subtitle: 'Format, rules & players',
@@ -101,9 +103,9 @@ class _CreateCompetitionScreenState
         ),
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(
+        padding: EdgeInsets.fromLTRB(
           VarsityCobaltSpacing.pageMargin,
-          VarsityCobaltSpacing.gutterLg,
+          GlassAppBar.screenTopPadding(context),
           VarsityCobaltSpacing.pageMargin,
           VarsityCobaltSpacing.gutterXl,
         ),
@@ -113,13 +115,14 @@ class _CreateCompetitionScreenState
               padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterMd),
               decoration: BoxDecoration(
                 color: scheme.errorContainer,
-                borderRadius: BorderRadius.circular(VarsityCobaltRadii.standard),
+                borderRadius: BorderRadius.circular(
+                  VarsityCobaltRadii.standard,
+                ),
               ),
               child: Text(
                 _errorMessage!,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: scheme.onErrorContainer,
-                    ),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: scheme.onErrorContainer),
               ),
             ),
             const SizedBox(height: VarsityCobaltSpacing.gutterMd),
@@ -183,13 +186,11 @@ class _CreateCompetitionScreenState
                 .map(
                   (f) => ButtonSegment(
                     value: f,
-                    label: Text(
-                      switch (f) {
-                        CompetitionFormat.league => 'League',
-                        CompetitionFormat.groupsKnockout => 'Groups + KO',
-                        CompetitionFormat.knockout => 'Knockout',
-                      },
-                    ),
+                    label: Text(switch (f) {
+                      CompetitionFormat.league => 'League',
+                      CompetitionFormat.groupsKnockout => 'Groups + KO',
+                      CompetitionFormat.knockout => 'Knockout',
+                    }),
                   ),
                 )
                 .toList(),
@@ -257,14 +258,59 @@ class _CreateCompetitionScreenState
               ],
             ),
             const SizedBox(height: VarsityCobaltSpacing.gutterMd),
-            TextField(
-              controller: _cutoffCtrl,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Qualification Cutoff (Top N, optional)',
-                border: OutlineInputBorder(),
+            if (_format == CompetitionFormat.groupsKnockout) ...[
+              Text(
+                'Knockout round after groups',
+                style: Theme.of(context).textTheme.titleMedium,
               ),
-            ),
+              const SizedBox(height: VarsityCobaltSpacing.gutterXs),
+              Text(
+                _participants.length >= 8
+                    ? 'Choose how far back the knockout bracket starts after group play.'
+                    : 'Final or Semi-Finals available now. Add 8+ players to unlock Quarter-Finals (${_participants.length}/8).',
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+              const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+              Wrap(
+                spacing: VarsityCobaltSpacing.gutterSm,
+                runSpacing: VarsityCobaltSpacing.gutterXs,
+                children: [
+                  ChoiceChip(
+                    label: const Text('Final only (Top 2)'),
+                    selected: _groupsKoCutoff == 2,
+                    onSelected: (_) => setState(() => _groupsKoCutoff = 2),
+                  ),
+                  ChoiceChip(
+                    label: const Text('Semi-Finals (Top 4)'),
+                    selected:
+                        _groupsKoCutoff == 4 ||
+                        (_groupsKoCutoff == 8 && _participants.length < 8),
+                    onSelected: (_) => setState(() => _groupsKoCutoff = 4),
+                  ),
+                  ChoiceChip(
+                    label: Text(
+                      _participants.length >= 8
+                          ? 'Quarter-Finals (Top 8)'
+                          : 'Quarter-Finals (8+)',
+                    ),
+                    selected: _groupsKoCutoff == 8 && _participants.length >= 8,
+                    onSelected: _participants.length >= 8
+                        ? (_) => setState(() => _groupsKoCutoff = 8)
+                        : null,
+                  ),
+                ],
+              ),
+            ] else ...[
+              TextField(
+                controller: _cutoffCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Qualification Cutoff (Top N, optional)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
             const SizedBox(height: VarsityCobaltSpacing.gutterLg),
           ],
 
@@ -276,9 +322,8 @@ class _CreateCompetitionScreenState
           const SizedBox(height: VarsityCobaltSpacing.gutterXs),
           Text(
             'Prevents accidental score changes after tournament ends (name stays editable).',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: scheme.onSurfaceVariant),
           ),
           const SizedBox(height: VarsityCobaltSpacing.gutterSm),
           Wrap(
@@ -390,19 +435,21 @@ class _CreateCompetitionScreenState
             error: (_, _) => const SizedBox.shrink(),
             data: (existing) {
               final selectedIds = _participants.map((p) => p.player.id).toSet();
-              final available =
-                  existing.where((p) => !selectedIds.contains(p.id)).toList();
+              final available = existing
+                  .where((p) => !selectedIds.contains(p.id))
+                  .toList();
               if (available.isEmpty) return const SizedBox.shrink();
               return Padding(
-                padding: const EdgeInsets.only(top: VarsityCobaltSpacing.gutterMd),
+                padding: const EdgeInsets.only(
+                  top: VarsityCobaltSpacing.gutterMd,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       'Or pick existing local players',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: scheme.onSurfaceVariant),
                     ),
                     const SizedBox(height: VarsityCobaltSpacing.gutterXs),
                     Wrap(
@@ -422,8 +469,9 @@ class _CreateCompetitionScreenState
                                 _DraftParticipant(
                                   player: player,
                                   isNewPlayer: false,
-                                  groupLabel:
-                                      _participants.length.isEven ? 'A' : 'B',
+                                  groupLabel: _participants.length.isEven
+                                      ? 'A'
+                                      : 'B',
                                 ),
                               );
                               _hasConfirmedOddChoice = false;
@@ -445,7 +493,9 @@ class _CreateCompetitionScreenState
               final idx = entry.key;
               final item = entry.value;
               return Padding(
-                padding: const EdgeInsets.only(bottom: VarsityCobaltSpacing.gutterSm),
+                padding: const EdgeInsets.only(
+                  bottom: VarsityCobaltSpacing.gutterSm,
+                ),
                 child: Material(
                   color: scheme.surfaceContainerLowest,
                   shape: RoundedRectangleBorder(
@@ -472,8 +522,14 @@ class _CreateCompetitionScreenState
                             value: item.groupLabel,
                             underline: const SizedBox.shrink(),
                             items: const [
-                              DropdownMenuItem(value: 'A', child: Text('Grp A')),
-                              DropdownMenuItem(value: 'B', child: Text('Grp B')),
+                              DropdownMenuItem(
+                                value: 'A',
+                                child: Text('Grp A'),
+                              ),
+                              DropdownMenuItem(
+                                value: 'B',
+                                child: Text('Grp B'),
+                              ),
                             ],
                             onChanged: (val) {
                               if (val != null) {
@@ -505,7 +561,9 @@ class _CreateCompetitionScreenState
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
               child: Text(
-                _isSaving ? 'Creating...' : 'Create Tournament & Generate Fixtures',
+                _isSaving
+                    ? 'Creating...'
+                    : 'Create Tournament & Generate Fixtures',
               ),
             ),
           ),
@@ -554,8 +612,8 @@ class _CreateCompetitionScreenState
       _inlinePlayerCtrl.clear();
       _inlineAliasCtrl.clear();
       _hasConfirmedOddChoice = false;
-      _inlineColor = BadgeColorKey.values[
-          (_inlineColor.index + 1) % BadgeColorKey.values.length];
+      _inlineColor = BadgeColorKey
+          .values[(_inlineColor.index + 1) % BadgeColorKey.values.length];
     });
   }
 
@@ -594,7 +652,11 @@ class _CreateCompetitionScreenState
     final winPts = double.tryParse(_winPtsCtrl.text.trim()) ?? 3;
     final drawPts = double.tryParse(_drawPtsCtrl.text.trim()) ?? 1;
     final lossPts = double.tryParse(_lossPtsCtrl.text.trim()) ?? 0;
-    final cutoff = int.tryParse(_cutoffCtrl.text.trim());
+    final cutoff = _format == CompetitionFormat.groupsKnockout
+        ? (_groupsKoCutoff == 8 && _participants.length < 8
+              ? 4
+              : _groupsKoCutoff)
+        : int.tryParse(_cutoffCtrl.text.trim());
 
     setState(() {
       _isSaving = true;
@@ -605,14 +667,15 @@ class _CreateCompetitionScreenState
       final uuid = ref.read(uuidProvider);
       final now = DateTime.now().toUtc();
       final compId = uuid.v4();
-      final module = ref.read(gameRegistryProvider).requireById(_selectedGameId);
+      final module = ref
+          .read(gameRegistryProvider)
+          .requireById(_selectedGameId);
 
       final scoringConfig = FootballScoringConfig(
         winPoints: winPts,
         drawPoints: drawPts,
         lossPoints: lossPts,
-      ).toJson()
-        ..['scoreLockHours'] = _scoreLockHours;
+      ).toJson()..['scoreLockHours'] = _scoreLockHours;
 
       final compParticipants = <CompetitionParticipant>[
         for (var i = 0; i < _participants.length; i++)
@@ -635,11 +698,13 @@ class _CreateCompetitionScreenState
         final cpByPlayerId = {
           for (final cp in compParticipants) cp.playerId: cp.id,
         };
-        final p1Id = _playInPlayer1Id ??
+        final p1Id =
+            _playInPlayer1Id ??
             _participants[_participants.length - 2].player.id;
         final p2Id = _playInPlayer2Id ?? _participants.last.player.id;
         final extraId = _extraPlayerId ?? _participants.last.player.id;
-        if (_nineStrategy == KnockoutNineStrategy.playInForEighth && p1Id == p2Id) {
+        if (_nineStrategy == KnockoutNineStrategy.playInForEighth &&
+            p1Id == p2Id) {
           throw const DomainValidationException(
             'Select two different players for the Play-In match.',
           );
@@ -664,7 +729,9 @@ class _CreateCompetitionScreenState
         updatedAt: now,
       );
 
-      final generated = ref.read(scheduleGeneratorProvider).generate(
+      final generated = ref
+          .read(scheduleGeneratorProvider)
+          .generate(
             competition: competition,
             participants: compParticipants,
             idFactory: uuid.v4,
@@ -676,7 +743,9 @@ class _CreateCompetitionScreenState
           .map((d) => d.player)
           .toList();
 
-      await ref.read(competitionRepositoryProvider).createCompetitionWithParticipants(
+      await ref
+          .read(competitionRepositoryProvider)
+          .createCompetitionWithParticipants(
             competition: competition,
             newPlayersToCreate: newPlayers,
             participants: compParticipants,
@@ -684,14 +753,14 @@ class _CreateCompetitionScreenState
             gameModule: module,
           );
 
-      await ref.read(settingsRepositoryProvider).setLastSelectedCompetitionId(compId);
+      await ref
+          .read(settingsRepositoryProvider)
+          .setLastSelectedCompetitionId(compId);
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              'Created "$name" with ${generated.length} fixtures.',
-            ),
+            content: Text('Created "$name" with ${generated.length} fixtures.'),
           ),
         );
         context.pop();
@@ -715,15 +784,18 @@ class _CreateCompetitionScreenState
     final targetSlot = count == 5 ? '#4' : '#8';
     final baseRound = count == 5 ? 'Semis (4 players)' : 'Quarters (8 players)';
     var modalStrategy = _nineStrategy;
-    var modalP1 = _playInPlayer1Id != null &&
+    var modalP1 =
+        _playInPlayer1Id != null &&
             _participants.any((d) => d.player.id == _playInPlayer1Id)
         ? _playInPlayer1Id!
         : _participants[count - 2].player.id;
-    var modalP2 = _playInPlayer2Id != null &&
+    var modalP2 =
+        _playInPlayer2Id != null &&
             _participants.any((d) => d.player.id == _playInPlayer2Id)
         ? _playInPlayer2Id!
         : _participants.last.player.id;
-    var modalExtra = _extraPlayerId != null &&
+    var modalExtra =
+        _extraPlayerId != null &&
             _participants.any((d) => d.player.id == _extraPlayerId)
         ? _extraPlayerId!
         : _participants.last.player.id;
@@ -761,7 +833,9 @@ class _CreateCompetitionScreenState
                     OutlinedButton.icon(
                       onPressed: () => Navigator.of(sheetCtx).pop('league'),
                       icon: const Icon(Symbols.swap_horiz, size: 18),
-                      label: const Text('1. Change to League Mode (Round-Robin)'),
+                      label: const Text(
+                        '1. Change to League Mode (Round-Robin)',
+                      ),
                     ),
                     const SizedBox(height: VarsityCobaltSpacing.gutterSm),
                     RadioGroup<KnockoutNineStrategy>(
@@ -774,7 +848,9 @@ class _CreateCompetitionScreenState
                           RadioListTile<KnockoutNineStrategy>(
                             contentPadding: EdgeInsets.zero,
                             value: KnockoutNineStrategy.playInForEighth,
-                            title: Text('2. Play-In match to decide $targetSlot'),
+                            title: Text(
+                              '2. Play-In match to decide $targetSlot',
+                            ),
                             subtitle: Text(
                               'Pick 2 players for an extra match before $baseRound.',
                             ),
@@ -957,15 +1033,18 @@ class _CreateCompetitionScreenState
     final count = _participants.length;
     final targetSlot = count == 5 ? '#4' : '#8';
     final baseRound = count == 5 ? 'Semis' : 'Quarters';
-    final p1 = _playInPlayer1Id != null &&
+    final p1 =
+        _playInPlayer1Id != null &&
             _participants.any((d) => d.player.id == _playInPlayer1Id)
         ? _playInPlayer1Id!
         : _participants[count - 2].player.id;
-    final p2 = _playInPlayer2Id != null &&
+    final p2 =
+        _playInPlayer2Id != null &&
             _participants.any((d) => d.player.id == _playInPlayer2Id)
         ? _playInPlayer2Id!
         : _participants.last.player.id;
-    final extra = _extraPlayerId != null &&
+    final extra =
+        _extraPlayerId != null &&
             _participants.any((d) => d.player.id == _extraPlayerId)
         ? _extraPlayerId!
         : _participants.last.player.id;
@@ -988,7 +1067,9 @@ class _CreateCompetitionScreenState
                 Expanded(
                   child: Text(
                     '$count players in Knockout — choose how to proceed',
-                    style: textTheme.titleMedium?.copyWith(color: scheme.primary),
+                    style: textTheme.titleMedium?.copyWith(
+                      color: scheme.primary,
+                    ),
                   ),
                 ),
               ],
@@ -1025,7 +1106,8 @@ class _CreateCompetitionScreenState
                       'Pick 2 players for an extra match before $baseRound.',
                     ),
                   ),
-                  if (_nineStrategy == KnockoutNineStrategy.playInForEighth) ...[
+                  if (_nineStrategy ==
+                      KnockoutNineStrategy.playInForEighth) ...[
                     Row(
                       children: [
                         Expanded(

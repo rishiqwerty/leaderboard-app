@@ -9,5 +9,15 @@ abstract interface class SettingsRepository {
 
   Future<void> setAccentPreset(AppAccentPreset preset);
 
+  Future<void> setDarkSurfaceStyle(AppDarkSurfaceStyle style);
+
+  Future<void> setGlassBlurLevel(double level);
+
+  Future<void> setGlassEdgeStyle(AppBarEdgeStyle style);
+
+  Future<void> setConfettiStyle(AppConfettiStyle style);
+
+  Future<void> setWinnerDesign(AppWinnerDesign design);
+
   Future<void> setLastSelectedCompetitionId(String? competitionId);
 }

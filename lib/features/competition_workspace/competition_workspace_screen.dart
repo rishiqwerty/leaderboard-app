@@ -9,6 +9,7 @@ import '../../app/providers.dart';
 import '../../domain/games/game_module.dart';
 import '../../domain/models/competition.dart';
 import '../../domain/models/standings.dart';
+import '../../ui/theme/varsity_cobalt_theme.dart';
 import '../../ui/theme/varsity_cobalt_tokens.dart';
 import '../../ui/widgets/confetti_burst.dart';
 import '../../ui/widgets/glass_app_bar.dart';
@@ -37,7 +38,7 @@ class CompetitionWorkspaceScreen extends ConsumerStatefulWidget {
 class _CompetitionWorkspaceScreenState
     extends ConsumerState<CompetitionWorkspaceScreen> {
   late int _currentTab;
-  int _previousTab = 0;
+  late final PageController _pageController;
   String? _selectedMatchId;
   String? _confettiTriggerKey;
 
@@ -45,25 +46,40 @@ class _CompetitionWorkspaceScreenState
   void initState() {
     super.initState();
     _currentTab = widget.initialTabIndex.clamp(0, 3);
-    _previousTab = _currentTab;
+    _pageController = PageController(initialPage: _currentTab);
     _selectedMatchId = widget.initialMatchId;
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
   }
 
   void _openScorekeeperForMatch(String? matchId) {
     setState(() {
-      _previousTab = _currentTab;
       _selectedMatchId = matchId;
       _currentTab = 2; // Matches / Scorekeeper tab
     });
+    if (_pageController.hasClients && _pageController.page?.round() != 2) {
+      _pageController.animateToPage(
+        2,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOutCubic,
+      );
+    }
   }
 
   void _switchTab(int index) {
     final target = index.clamp(0, 3);
-    if (target == _currentTab) return;
-    setState(() {
-      _previousTab = _currentTab;
-      _currentTab = target;
-    });
+    setState(() => _currentTab = target);
+    if (_pageController.hasClients && _pageController.page?.round() != target) {
+      _pageController.animateToPage(
+        target,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOutCubic,
+      );
+    }
   }
 
   Future<void> _openEditNameDialog(Competition competition) async {
@@ -99,10 +115,10 @@ class _CompetitionWorkspaceScreenState
       ),
     );
 
-    if (updatedName != null &&
-        updatedName != competition.name &&
-        mounted) {
-      await ref.read(competitionRepositoryProvider).updateCompetition(
+    if (updatedName != null && updatedName != competition.name && mounted) {
+      await ref
+          .read(competitionRepositoryProvider)
+          .updateCompetition(
             competition.copyWith(
               name: updatedName,
               updatedAt: DateTime.now().toUtc(),
@@ -120,17 +136,19 @@ class _CompetitionWorkspaceScreenState
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final compAsync = ref.watch(competitionByIdProvider(widget.competitionId));
-    final participantsAsync =
-        ref.watch(competitionParticipantsProvider(widget.competitionId));
-    final standingsAsync =
-        ref.watch(competitionStandingsProvider(widget.competitionId));
-    final matchesAsync =
-        ref.watch(competitionMatchBundlesProvider(widget.competitionId));
+    final participantsAsync = ref.watch(
+      competitionParticipantsProvider(widget.competitionId),
+    );
+    final standingsAsync = ref.watch(
+      competitionStandingsProvider(widget.competitionId),
+    );
+    final matchesAsync = ref.watch(
+      competitionMatchBundlesProvider(widget.competitionId),
+    );
 
     return compAsync.when(
-      loading: () => const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      ),
+      loading: () =>
+          const Scaffold(body: Center(child: CircularProgressIndicator())),
       error: (err, _) => Scaffold(
         appBar: GlassAppBar(
           title: 'Competition',
@@ -165,9 +183,12 @@ class _CompetitionWorkspaceScreenState
         final matches =
             matchesAsync.asData?.value ?? const <MatchWithDetails<dynamic>>[];
 
-        final module =
-            ref.read(gameRegistryProvider).requireById(competition.gameId);
-        final winner = ref.read(tournamentWinnerServiceProvider).resolveWinner(
+        final module = ref
+            .read(gameRegistryProvider)
+            .requireById(competition.gameId);
+        final winner = ref
+            .read(tournamentWinnerServiceProvider)
+            .resolveWinner(
               competition: competition,
               profiles: profiles,
               standings: standings,
@@ -188,17 +209,19 @@ class _CompetitionWorkspaceScreenState
           }
         }
 
+        final sportName = module.definition.name;
         final subtitle = switch (_currentTab) {
-          0 => 'Football · Overview',
-          1 => 'Football · Points Table',
-          2 => 'Football · Matches',
-          _ => 'Football · Bracket',
+          0 => '$sportName · Overview',
+          1 => '$sportName · Points Table',
+          2 => '$sportName · Matches',
+          _ => '$sportName · Bracket',
         };
 
         return Stack(
           children: [
             Scaffold(
               extendBody: true,
+              extendBodyBehindAppBar: true,
               appBar: GlassAppBar(
                 title: competition.name,
                 subtitle: subtitle,
@@ -218,65 +241,54 @@ class _CompetitionWorkspaceScreenState
                     icon: Symbols.add,
                     tooltip: 'Log match score',
                     filled: true,
-                    onPressed: () =>
-                        _openScorekeeperForMatch(_selectedMatchId),
+                    onPressed: () => _openScorekeeperForMatch(_selectedMatchId),
                   ),
                 ],
               ),
-              body: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 220),
-                switchInCurve: Curves.easeOutCubic,
-                switchOutCurve: Curves.easeInCubic,
-                transitionBuilder: (child, animation) {
-                  final dir = _currentTab >= _previousTab ? 1.0 : -1.0;
-                  final slideTween = Tween<Offset>(
-                    begin: Offset(0.035 * dir, 0),
-                    end: Offset.zero,
-                  );
-                  return FadeTransition(
-                    opacity: animation,
-                    child: SlideTransition(
-                      position: slideTween.animate(animation),
-                      child: child,
-                    ),
-                  );
+              body: PageView(
+                controller: _pageController,
+                physics: const BouncingScrollPhysics(),
+                onPageChanged: (idx) {
+                  if (_currentTab != idx) {
+                    setState(() => _currentTab = idx);
+                  }
                 },
-                child: switch (_currentTab) {
-                  0 => OverviewTab(
-                      key: const ValueKey('overview'),
-                      competition: competition,
-                      profiles: profiles,
-                      standings: standings,
-                      matches: matches,
-                      winner: winner,
-                      onEditName: () => _openEditNameDialog(competition),
-                      onViewFullTable: () => _switchTab(1),
-                      onViewBracket: () => _switchTab(3),
-                      onOpenMatch: _openScorekeeperForMatch,
-                    ),
-                  1 => PointsTableTab(
-                      key: const ValueKey('table'),
-                      competition: competition,
-                      profiles: profiles,
-                      standings: standings,
-                    ),
-                  2 => ScorekeeperTab(
-                      key: const ValueKey('matches'),
-                      competition: competition,
-                      profiles: profiles,
-                      matches: matches,
-                      selectedMatchId: _selectedMatchId,
-                      onSelectMatch: (id) =>
-                          setState(() => _selectedMatchId = id),
-                    ),
-                  _ => KnockoutBracketTab(
-                      key: const ValueKey('bracket'),
-                      competition: competition,
-                      profiles: profiles,
-                      matches: matches,
-                      onOpenMatch: _openScorekeeperForMatch,
-                    ),
-                },
+                children: [
+                  OverviewTab(
+                    key: const ValueKey('overview'),
+                    competition: competition,
+                    profiles: profiles,
+                    standings: standings,
+                    matches: matches,
+                    winner: winner,
+                    onEditName: () => _openEditNameDialog(competition),
+                    onViewFullTable: () => _switchTab(1),
+                    onViewBracket: () => _switchTab(3),
+                    onOpenMatch: _openScorekeeperForMatch,
+                  ),
+                  PointsTableTab(
+                    key: const ValueKey('table'),
+                    competition: competition,
+                    profiles: profiles,
+                    standings: standings,
+                  ),
+                  ScorekeeperTab(
+                    key: const ValueKey('matches'),
+                    competition: competition,
+                    profiles: profiles,
+                    matches: matches,
+                    selectedMatchId: _selectedMatchId,
+                    onSelectMatch: (id) =>
+                        setState(() => _selectedMatchId = id),
+                  ),
+                  KnockoutBracketTab(
+                    key: const ValueKey('bracket'),
+                    competition: competition,
+                    profiles: profiles,
+                    matches: matches,
+                    onOpenMatch: _openScorekeeperForMatch,
+                  ),
+                ],
               ),
               bottomNavigationBar: _CompetitionBottomNav(
                 currentIndex: _currentTab,
@@ -285,7 +297,10 @@ class _CompetitionWorkspaceScreenState
               ),
             ),
             Positioned.fill(
-              child: ConfettiBurstOverlay(triggerKey: _confettiTriggerKey),
+              child: ConfettiBurstOverlay(
+                triggerKey: _confettiTriggerKey,
+                style: AppAppearanceExtension.of(context).confettiStyle,
+              ),
             ),
           ],
         );
@@ -314,12 +329,15 @@ class _CompetitionBottomNav extends StatelessWidget {
       (icon: Symbols.account_tree, label: 'Bracket'),
     ];
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final glassColor = isDark
-        ? scheme.surfaceContainerHigh.withValues(alpha: 0.72)
-        : scheme.surfaceContainerLowest.withValues(alpha: 0.78);
+    final appearance = AppAppearanceExtension.of(context);
+    final sigma = appearance.blurSigma;
+    final glassAlpha = appearance.floatingGlassOpacity(isDark: isDark);
+    final softEdge = appearance.useSoftBlurEdge;
+    final glassBase =
+        isDark ? scheme.surfaceContainerHigh : scheme.surfaceContainerLowest;
     final borderColor = isDark
-        ? Colors.white.withValues(alpha: 0.14)
-        : scheme.outlineVariant.withValues(alpha: 0.75);
+        ? Colors.white.withValues(alpha: 0.18)
+        : scheme.outlineVariant.withValues(alpha: 0.82);
 
     return SafeArea(
       top: false,
@@ -335,91 +353,120 @@ class _CompetitionBottomNav extends StatelessWidget {
             borderRadius: BorderRadius.circular(28),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.36 : 0.10),
-                blurRadius: 20,
+                color: Colors.black.withValues(
+                  alpha: softEdge
+                      ? (isDark ? 0.45 : 0.14)
+                      : (isDark ? 0.30 : 0.08),
+                ),
+                blurRadius: softEdge ? 26 : 16,
+                spreadRadius: softEdge ? 1 : 0,
                 offset: const Offset(0, 8),
               ),
+              if (softEdge)
+                BoxShadow(
+                  color: scheme.primary.withValues(alpha: isDark ? 0.14 : 0.08),
+                  blurRadius: 20,
+                ),
             ],
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(28),
             child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+              filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
               child: Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: VarsityCobaltSpacing.gutterSm,
                   vertical: VarsityCobaltSpacing.gutterXs,
                 ),
                 decoration: BoxDecoration(
-                  color: glassColor,
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      (Color.lerp(
+                                glassBase,
+                                Colors.white,
+                                isDark ? 0.14 : 0.45,
+                              ) ??
+                              glassBase)
+                          .withValues(alpha: (glassAlpha + 0.08).clamp(0.22, 0.98)),
+                      glassBase.withValues(
+                        alpha: (glassAlpha * 0.88).clamp(0.18, 0.96),
+                      ),
+                    ],
+                  ),
                   borderRadius: BorderRadius.circular(28),
-                  border: Border.all(color: borderColor, width: 1.0),
+                  border: softEdge
+                      ? null
+                      : Border.all(color: borderColor, width: 1.0),
                 ),
                 child: Material(
                   type: MaterialType.transparency,
                   child: Row(
                     children: List.generate(items.length, (idx) {
-                    final item = items[idx];
-                    final selected = idx == currentIndex;
-                    final color =
-                        selected ? scheme.primary : scheme.onSurfaceVariant;
-                    final pillColor = selected
-                        ? scheme.primary.withValues(
-                            alpha: isDark ? 0.24 : 0.12,
-                          )
-                        : Colors.transparent;
-                    return Expanded(
-                      child: InkWell(
-                        onTap: () => onSelect(idx),
-                        borderRadius: BorderRadius.circular(22),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            vertical: VarsityCobaltSpacing.gutterXs,
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              AnimatedContainer(
-                                duration: VarsityCobaltMotion.surfaceEnter,
-                                curve: Curves.easeOutCubic,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: VarsityCobaltSpacing.gutterMd,
-                                  vertical: VarsityCobaltSpacing.gutterXs,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: pillColor,
-                                  borderRadius: BorderRadius.circular(
-                                    VarsityCobaltRadii.full,
+                      final item = items[idx];
+                      final selected = idx == currentIndex;
+                      final color = selected
+                          ? scheme.primary
+                          : scheme.onSurfaceVariant;
+                      final pillColor = selected
+                          ? scheme.primary.withValues(
+                              alpha: isDark ? 0.24 : 0.12,
+                            )
+                          : Colors.transparent;
+                      return Expanded(
+                        child: InkWell(
+                          onTap: () => onSelect(idx),
+                          borderRadius: BorderRadius.circular(22),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: VarsityCobaltSpacing.gutterXs,
+                            ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                AnimatedContainer(
+                                  duration: VarsityCobaltMotion.surfaceEnter,
+                                  curve: Curves.easeOutCubic,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: VarsityCobaltSpacing.gutterMd,
+                                    vertical: VarsityCobaltSpacing.gutterXs,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: pillColor,
+                                    borderRadius: BorderRadius.circular(
+                                      VarsityCobaltRadii.full,
+                                    ),
+                                  ),
+                                  child: Icon(
+                                    item.icon,
+                                    size: 20,
+                                    fill: selected ? 1 : 0,
+                                    color: color,
                                   ),
                                 ),
-                                child: Icon(
-                                  item.icon,
-                                  size: 20,
-                                  fill: selected ? 1 : 0,
-                                  color: color,
+                                const SizedBox(height: 2),
+                                AnimatedDefaultTextStyle(
+                                  duration: VarsityCobaltMotion.surfaceEnter,
+                                  style: VarsityCobaltTypography.labelSm
+                                      .copyWith(
+                                        color: color,
+                                        fontWeight: selected
+                                            ? FontWeight.w700
+                                            : FontWeight.w500,
+                                      ),
+                                  child: Text(
+                                    item.label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: 2),
-                              AnimatedDefaultTextStyle(
-                                duration: VarsityCobaltMotion.surfaceEnter,
-                                style: VarsityCobaltTypography.labelSm.copyWith(
-                                  color: color,
-                                  fontWeight: selected
-                                      ? FontWeight.w700
-                                      : FontWeight.w500,
-                                ),
-                                child: Text(
-                                  item.label,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                    );
-                  }),
+                      );
+                    }),
                   ),
                 ),
               ),

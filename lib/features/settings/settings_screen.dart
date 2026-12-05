@@ -36,9 +36,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final currentTheme = settings?.themeMode ?? AppThemeMode.light;
     final currentAccent =
         settings?.accentPreset ?? AppAccentPreset.varsityCobalt;
+    final currentDarkSurface =
+        settings?.darkSurfaceStyle ?? AppDarkSurfaceStyle.slate;
+    final currentBlur = settings?.glassBlurLevel ?? 0.75;
+    final currentEdge = settings?.glassEdgeStyle ?? AppBarEdgeStyle.softBlur;
+    final currentConfetti =
+        settings?.confettiStyle ?? AppConfettiStyle.classicShower;
+    final currentWinnerDesign =
+        settings?.winnerDesign ?? AppWinnerDesign.trophyHero;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: GlassAppBar(
         title: 'Settings & backup',
         subtitle: 'Appearance & offline data safety',
@@ -49,7 +58,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ),
       ),
       body: ListView(
-        padding: const EdgeInsets.all(VarsityCobaltSpacing.pageMargin),
+        padding: EdgeInsets.fromLTRB(
+          VarsityCobaltSpacing.pageMargin,
+          GlassAppBar.screenTopPadding(context),
+          VarsityCobaltSpacing.pageMargin,
+          VarsityCobaltSpacing.gutterXl,
+        ),
         children: [
           Text(
             'Appearance',
@@ -124,6 +138,122 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         ref
                             .read(settingsRepositoryProvider)
                             .setAccentPreset(preset);
+                      },
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: VarsityCobaltSpacing.gutterLg),
+                Text(
+                  'Dark mode background',
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+                const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+                Wrap(
+                  spacing: VarsityCobaltSpacing.gutterSm,
+                  runSpacing: VarsityCobaltSpacing.gutterSm,
+                  children: AppDarkSurfaceStyle.values.map((style) {
+                    return ChoiceChip(
+                      label: Text(style.label),
+                      selected: style == currentDarkSurface,
+                      onSelected: (_) {
+                        ref
+                            .read(settingsRepositoryProvider)
+                            .setDarkSurfaceStyle(style);
+                      },
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: VarsityCobaltSpacing.gutterLg),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Glass & blur strength',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                    Text(
+                      '${(currentBlur * 100).round()}%',
+                      style: VarsityCobaltTypography.monoSm.copyWith(
+                        color: scheme.primary,
+                      ),
+                    ),
+                  ],
+                ),
+                Slider(
+                  value: currentBlur,
+                  min: 0.0,
+                  max: 1.0,
+                  divisions: 10,
+                  onChanged: (value) {
+                    ref
+                        .read(settingsRepositoryProvider)
+                        .setGlassBlurLevel(value);
+                  },
+                ),
+                const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+                Text(
+                  'Top & bottom bar edge',
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+                const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+                SegmentedButton<AppBarEdgeStyle>(
+                  segments: const [
+                    ButtonSegment(
+                      value: AppBarEdgeStyle.softBlur,
+                      label: Text('Soft Blur'),
+                      icon: Icon(Symbols.blur_on, size: 16),
+                    ),
+                    ButtonSegment(
+                      value: AppBarEdgeStyle.lineBorder,
+                      label: Text('Line Border'),
+                      icon: Icon(Symbols.border_horizontal, size: 16),
+                    ),
+                  ],
+                  selected: {currentEdge},
+                  onSelectionChanged: (selection) {
+                    ref
+                        .read(settingsRepositoryProvider)
+                        .setGlassEdgeStyle(selection.first);
+                  },
+                ),
+                const SizedBox(height: VarsityCobaltSpacing.gutterLg),
+                Text(
+                  'Confetti celebration style',
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+                const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+                Wrap(
+                  spacing: VarsityCobaltSpacing.gutterSm,
+                  runSpacing: VarsityCobaltSpacing.gutterSm,
+                  children: AppConfettiStyle.values.map((style) {
+                    return ChoiceChip(
+                      label: Text(style.label),
+                      selected: style == currentConfetti,
+                      onSelected: (_) {
+                        ref
+                            .read(settingsRepositoryProvider)
+                            .setConfettiStyle(style);
+                      },
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: VarsityCobaltSpacing.gutterLg),
+                Text(
+                  'Winner announcement design',
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+                const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+                Wrap(
+                  spacing: VarsityCobaltSpacing.gutterSm,
+                  runSpacing: VarsityCobaltSpacing.gutterSm,
+                  children: AppWinnerDesign.values.map((design) {
+                    return ChoiceChip(
+                      label: Text(design.label),
+                      selected: design == currentWinnerDesign,
+                      onSelected: (_) {
+                        ref
+                            .read(settingsRepositoryProvider)
+                            .setWinnerDesign(design);
                       },
                     );
                   }).toList(),

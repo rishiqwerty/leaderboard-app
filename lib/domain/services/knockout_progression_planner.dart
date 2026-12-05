@@ -230,6 +230,11 @@ class KnockoutProgressionPlanner {
     if (groupKeys.length >= 2) {
       final grpA = byGroup[groupKeys[0]] ?? const [];
       final grpB = byGroup[groupKeys[1]] ?? const [];
+      if (openingMatchCount == 1 && grpA.isNotEmpty && grpB.isNotEmpty) {
+        return [
+          (grpA[0].competitionParticipantId, grpB[0].competitionParticipantId),
+        ];
+      }
       if (openingMatchCount == 2 && grpA.length >= 2 && grpB.length >= 2) {
         return [
           (grpA[0].competitionParticipantId, grpB[1].competitionParticipantId),

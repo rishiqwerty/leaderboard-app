@@ -2,14 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../domain/games/game_module.dart';
+import '../../../domain/models/app_settings.dart';
 import '../../../domain/models/competition.dart';
 import '../../../domain/models/match_record.dart';
 import '../../../domain/models/standings.dart';
 import '../../../domain/services/tournament_winner_service.dart';
 import '../../../games/football/football_models.dart';
+import '../../../ui/theme/varsity_cobalt_theme.dart';
 import '../../../ui/theme/varsity_cobalt_tokens.dart';
 import '../../../ui/widgets/animated_entrance.dart';
 import '../../../ui/widgets/participant_avatar.dart';
+import '../../../ui/widgets/score_lock_countdown.dart';
 import '../../../ui/widgets/status_pill.dart';
 import '../widgets/winner_prompt_sheet.dart';
 
@@ -74,9 +77,9 @@ class OverviewTab extends StatelessWidget {
     final isLocked = competition.isScoreLockedAt(DateTime.now().toUtc());
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         VarsityCobaltSpacing.pageMargin,
-        VarsityCobaltSpacing.gutterLg,
+        MediaQuery.paddingOf(context).top + VarsityCobaltSpacing.gutterLg,
         VarsityCobaltSpacing.pageMargin,
         VarsityCobaltSpacing.gutterXl + 88,
       ),
@@ -409,7 +412,7 @@ class _SummaryStripCard extends StatelessWidget {
             label,
             style: VarsityCobaltTypography.labelSm.copyWith(
               color: isHighlighted
-                  ? scheme.onPrimaryContainer
+                  ? Colors.white.withValues(alpha: 0.85)
                   : scheme.onSurfaceVariant,
             ),
           ),
@@ -422,7 +425,7 @@ class _SummaryStripCard extends StatelessWidget {
               fontFamily: isHighlighted
                   ? VarsityCobaltTypography.displayFont
                   : VarsityCobaltTypography.monoFont,
-              color: isHighlighted ? scheme.onPrimary : scheme.onSurface,
+              color: isHighlighted ? Colors.white : scheme.onSurface,
             ),
           ),
         ],
@@ -811,14 +814,202 @@ class _WinnerTrophyCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final design = AppAppearanceExtension.of(context).winnerDesign;
     final cardBg = isDark ? scheme.primaryContainer : scheme.primary;
     final subInk = Colors.white.withValues(alpha: 0.85);
-    final lockHours = competition.scoreLockHours;
-    final lockText = isLocked
-        ? 'Scores locked (${lockHours}h elapsed)'
-        : (lockHours == null
-            ? 'Scores stay editable'
-            : 'Scores lock ${lockHours}h after completion');
+
+    if (design == AppWinnerDesign.championPodium) {
+      return Container(
+        padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterLg),
+        decoration: BoxDecoration(
+          color: cardBg,
+          borderRadius: BorderRadius.circular(VarsityCobaltRadii.lg),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              cardBg,
+              Color.lerp(cardBg, scheme.secondaryContainer, 0.18) ?? cardBg,
+            ],
+          ),
+        ),
+        child: Column(
+          children: [
+            Container(
+              width: 58,
+              height: 58,
+              decoration: BoxDecoration(
+                color: scheme.secondaryContainer,
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: scheme.secondaryContainer.withValues(alpha: 0.35),
+                    blurRadius: 16,
+                    spreadRadius: 2,
+                  ),
+                ],
+              ),
+              child: Icon(
+                Symbols.workspace_premium,
+                size: 30,
+                color: scheme.onSecondaryContainer,
+              ),
+            ),
+            const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+            Text(
+              'CHAMPION PODIUM',
+              style: VarsityCobaltTypography.labelSm.copyWith(
+                color: scheme.secondaryContainer,
+                letterSpacing: 1.2,
+              ),
+            ),
+            const SizedBox(height: VarsityCobaltSpacing.gutterXs),
+            Text(
+              winner.profile.displayName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: VarsityCobaltTypography.headlineLg.copyWith(
+                color: Colors.white,
+              ),
+            ),
+            if (winner.profile.teamLabel != null) ...[
+              const SizedBox(height: 2),
+              Text(
+                winner.profile.teamLabel!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: VarsityCobaltTypography.labelSm.copyWith(
+                  color: scheme.secondaryContainer,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+            const SizedBox(height: 2),
+            Text(
+              winner.summaryLabel,
+              textAlign: TextAlign.center,
+              style: VarsityCobaltTypography.bodySm.copyWith(color: subInk),
+            ),
+            if (onOpenImagePrompt != null) ...[
+              const SizedBox(height: VarsityCobaltSpacing.gutterMd),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: onOpenImagePrompt,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: scheme.secondaryContainer,
+                    foregroundColor: scheme.onSecondaryContainer,
+                  ),
+                  icon: const Icon(Symbols.auto_awesome, size: 18),
+                  label: const Text('Generate Winner Chart Prompt'),
+                ),
+              ),
+            ],
+            const SizedBox(height: VarsityCobaltSpacing.gutterMd),
+            _WinnerFooterBar(
+              competition: competition,
+              isLocked: isLocked,
+              inkColor: subInk,
+              editColor: scheme.secondaryContainer,
+              dividerColor: Colors.white.withValues(alpha: 0.18),
+              onEditName: onEditName,
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (design == AppWinnerDesign.minimalTicket) {
+      return Container(
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerLowest,
+          borderRadius: BorderRadius.circular(VarsityCobaltRadii.lg),
+          border: Border.all(color: scheme.outlineVariant),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Container(
+          padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterLg),
+          decoration: BoxDecoration(
+            border: Border(
+              left: BorderSide(color: scheme.primary, width: 5),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  ParticipantAvatar(
+                    shortCode: winner.profile.player.shortCode,
+                    colorKey: winner.profile.player.badgeColorKey,
+                    size: 44,
+                  ),
+                  const SizedBox(width: VarsityCobaltSpacing.gutterMd),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'TOURNAMENT WINNER',
+                          style: VarsityCobaltTypography.labelSm.copyWith(
+                            color: scheme.primary,
+                            letterSpacing: 0.8,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          winner.profile.displayName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: VarsityCobaltTypography.headlineMd.copyWith(
+                            color: scheme.onSurface,
+                          ),
+                        ),
+                        if (winner.profile.teamLabel != null)
+                          Text(
+                            winner.profile.teamLabel!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: VarsityCobaltTypography.labelSm.copyWith(
+                              color: scheme.secondary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        Text(
+                          winner.summaryLabel,
+                          style: VarsityCobaltTypography.bodySm.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(Symbols.emoji_events, size: 28, color: scheme.primary),
+                ],
+              ),
+              if (onOpenImagePrompt != null) ...[
+                const SizedBox(height: VarsityCobaltSpacing.gutterMd),
+                FilledButton.tonalIcon(
+                  onPressed: onOpenImagePrompt,
+                  icon: const Icon(Symbols.auto_awesome, size: 18),
+                  label: const Text('Generate Winner Chart Prompt'),
+                ),
+              ],
+              const SizedBox(height: VarsityCobaltSpacing.gutterMd),
+              _WinnerFooterBar(
+                competition: competition,
+                isLocked: isLocked,
+                inkColor: scheme.onSurfaceVariant,
+                editColor: scheme.primary,
+                dividerColor: scheme.surfaceContainer,
+                onEditName: onEditName,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
     return Container(
       padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterLg),
@@ -907,55 +1098,85 @@ class _WinnerTrophyCard extends StatelessWidget {
             ),
           ],
           const SizedBox(height: VarsityCobaltSpacing.gutterMd),
-          Container(
-            padding: const EdgeInsets.only(top: VarsityCobaltSpacing.gutterSm),
-            decoration: BoxDecoration(
-              border: Border(
-                top: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
-              ),
-            ),
+          _WinnerFooterBar(
+            competition: competition,
+            isLocked: isLocked,
+            inkColor: subInk,
+            editColor: scheme.secondaryContainer,
+            dividerColor: Colors.white.withValues(alpha: 0.18),
+            onEditName: onEditName,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _WinnerFooterBar extends StatelessWidget {
+  const _WinnerFooterBar({
+    required this.competition,
+    required this.isLocked,
+    required this.inkColor,
+    required this.editColor,
+    required this.dividerColor,
+    this.onEditName,
+  });
+
+  final Competition competition;
+  final bool isLocked;
+  final Color inkColor;
+  final Color editColor;
+  final Color dividerColor;
+  final VoidCallback? onEditName;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.only(top: VarsityCobaltSpacing.gutterSm),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: dividerColor)),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Expanded(
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Expanded(
-                  child: Row(
-                    children: [
-                      Icon(
-                        isLocked ? Symbols.lock : Symbols.verified,
-                        size: 14,
-                        color: subInk,
-                      ),
-                      const SizedBox(width: 4),
-                      Flexible(
-                        child: Text(
-                          lockText,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: VarsityCobaltTypography.bodySm.copyWith(
-                            color: subInk,
-                          ),
-                        ),
-                      ),
-                    ],
+                Icon(
+                  isLocked
+                      ? Symbols.lock
+                      : (competition.scoreLockHours != null
+                          ? Symbols.timer
+                          : Symbols.verified),
+                  size: 14,
+                  color: inkColor,
+                ),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: ScoreLockCountdownText(
+                    competition: competition,
+                    style: VarsityCobaltTypography.bodySm.copyWith(
+                      color: inkColor,
+                    ),
                   ),
                 ),
-                if (onEditName != null) ...[
-                  const SizedBox(width: 8),
-                  TextButton.icon(
-                    onPressed: onEditName,
-                    style: TextButton.styleFrom(
-                      foregroundColor: scheme.secondaryContainer,
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    icon: const Icon(Symbols.edit, size: 14),
-                    label: const Text('Edit name'),
-                  ),
-                ],
               ],
             ),
           ),
+          if (onEditName != null) ...[
+            const SizedBox(width: 8),
+            TextButton.icon(
+              onPressed: onEditName,
+              style: TextButton.styleFrom(
+                foregroundColor: editColor,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              icon: const Icon(Symbols.edit, size: 14),
+              label: const Text('Edit name'),
+            ),
+          ],
         ],
       ),
     );

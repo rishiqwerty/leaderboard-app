@@ -96,6 +96,26 @@ void main() {
     expect(finals.single.match.feederMatch2Id, sf[1].match.id);
   });
 
+  test('groups + knockout with cutoff=2 generates Final-only knockout stage', () {
+    final fixtures = generator.generate(
+      competition: makeComp(CompetitionFormat.groupsKnockout, cutoff: 2),
+      participants: makeParticipants(4, grouped: true),
+      idFactory: seqIdFactory(),
+      now: now,
+    );
+
+    final groupMatches =
+        fixtures.where((f) => f.match.stage == MatchStage.group).toList();
+    final qf = fixtures.where((f) => f.match.stage == MatchStage.quarterFinal).toList();
+    final sf = fixtures.where((f) => f.match.stage == MatchStage.semiFinal).toList();
+    final finals = fixtures.where((f) => f.match.stage == MatchStage.finalRound).toList();
+
+    expect(groupMatches.length, 2);
+    expect(qf, isEmpty);
+    expect(sf, isEmpty);
+    expect(finals.length, 1);
+  });
+
   test('generates knockout bracket with automatic round-1 bye advancement', () {
     final fixtures = generator.generate(
       competition: makeComp(CompetitionFormat.knockout),

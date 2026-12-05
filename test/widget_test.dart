@@ -23,7 +23,7 @@ void main() {
 
     expect(find.text('Points Table'), findsOneWidget);
     expect(find.text('Choose a sport'), findsOneWidget);
-    expect(find.text('Football'), findsOneWidget);
+    expect(find.text('Football (Digital)'), findsOneWidget);
     expect(find.text('Basketball'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());

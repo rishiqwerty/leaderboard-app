@@ -51,7 +51,7 @@ class WinnerPromptBuilder {
     final profileById = {for (final p in profiles) p.participant.id: p};
     final buffer = StringBuffer()
       ..writeln(
-        'Create a clean, high-resolution ${aspectRatio.promptDescription} sports championship chart and winner graphic for the tournament "${competition.name}" (${competition.format.label}, Football).',
+        'Create a clean, high-resolution ${aspectRatio.promptDescription} sports championship chart and winner graphic for the tournament "${competition.name}" (${competition.format.label}, Football (Digital)).',
       )
       ..writeln()
       ..writeln('CHAMPION HIGHLIGHT:')

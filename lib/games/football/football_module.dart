@@ -15,8 +15,8 @@ class FootballModule extends GameModule<FootballMatchDetails> {
   @override
   GameDefinition get definition => const GameDefinition(
         id: gameSlug,
-        name: 'Football',
-        subtitle: 'EA SPORTS FC 27',
+        name: 'Football (Digital)',
+        subtitle: 'EA SPORTS FC 27 · Solo Control',
         iconKey: 'sports_soccer',
         status: GameAvailability.active,
         sortOrder: 1,

@@ -11,6 +11,7 @@ import '../../../games/football/football_models.dart';
 import '../../../ui/theme/varsity_cobalt_tokens.dart';
 import '../../../ui/widgets/animated_entrance.dart';
 import '../../../ui/widgets/participant_avatar.dart';
+import '../../../ui/widgets/score_lock_countdown.dart';
 import '../../../ui/widgets/status_pill.dart';
 
 class ScorekeeperTab extends ConsumerStatefulWidget {
@@ -41,6 +42,7 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
   int _awayPens = 0;
   bool _usePenalties = false;
   bool _isLive = false;
+  bool _isEditingCompleted = false;
   final _notesCtrl = TextEditingController();
   bool _isSaving = false;
   String? _toastMessage;
@@ -86,8 +88,44 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
     _usePenalties = details?.penaltiesSide1 != null &&
         details?.penaltiesSide2 != null;
     _isLive = bundle.match.status == MatchStatus.inProgress;
+    _isEditingCompleted = false;
     _notesCtrl.text = bundle.match.notes ?? '';
     _errorMessage = null;
+  }
+
+  MatchWithDetails<dynamic>? _findNextMatch(MatchWithDetails<dynamic> current) {
+    final candidates = widget.matches
+        .where((m) =>
+            m.match.id != current.match.id &&
+            m.participants.length == 2 &&
+            (m.match.status == MatchStatus.inProgress ||
+                m.match.status == MatchStatus.scheduled))
+        .toList();
+    if (candidates.isEmpty) return null;
+
+    final currentIdx =
+        widget.matches.indexWhere((m) => m.match.id == current.match.id);
+    if (currentIdx >= 0) {
+      for (var i = currentIdx + 1; i < widget.matches.length; i++) {
+        final m = widget.matches[i];
+        if (m.participants.length == 2 &&
+            (m.match.status == MatchStatus.inProgress ||
+                m.match.status == MatchStatus.scheduled)) {
+          return m;
+        }
+      }
+    }
+    return candidates.first;
+  }
+
+  void _jumpToMatch(MatchWithDetails<dynamic> next) {
+    setState(() {
+      _loadedMatchId = null;
+      _isEditingCompleted = false;
+      _toastMessage = null;
+      _errorMessage = null;
+    });
+    widget.onSelectMatch(next.match.id);
   }
 
   @override
@@ -104,9 +142,9 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
         widget.competition.isScoreLockedAt(DateTime.now().toUtc());
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         VarsityCobaltSpacing.pageMargin,
-        VarsityCobaltSpacing.gutterLg,
+        MediaQuery.paddingOf(context).top + VarsityCobaltSpacing.gutterLg,
         VarsityCobaltSpacing.pageMargin,
         VarsityCobaltSpacing.gutterXl + 88,
       ),
@@ -127,6 +165,30 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
                 Expanded(
                   child: Text(
                     'Scores locked (${widget.competition.scoreLockHours}h after completion). You can still edit the tournament name.',
+                    style: textTheme.bodySmall?.copyWith(color: scheme.onSurface),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ] else if (widget.competition.status == CompetitionStatus.completed &&
+            widget.competition.scoreLockHours != null) ...[
+          Container(
+            margin: const EdgeInsets.only(bottom: VarsityCobaltSpacing.gutterMd),
+            padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterMd),
+            decoration: BoxDecoration(
+              color: scheme.primaryContainer.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
+              border: Border.all(color: scheme.outlineVariant),
+            ),
+            child: Row(
+              children: [
+                Icon(Symbols.timer, size: 18, color: scheme.primary),
+                const SizedBox(width: VarsityCobaltSpacing.gutterSm),
+                Expanded(
+                  child: ScoreLockCountdownText(
+                    competition: widget.competition,
+                    countdownPrefix: 'Scores editable · locks in',
                     style: textTheme.bodySmall?.copyWith(color: scheme.onSurface),
                   ),
                 ),
@@ -378,8 +440,12 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
     final p1 = profileById[mp1.competitionParticipantId];
     final p2 = profileById[mp2.competitionParticipantId];
 
+    final isSavedCompleted = bundle.match.status == MatchStatus.completed;
+    final showEditControls =
+        !isScoreLocked && (!isSavedCompleted || _isEditingCompleted);
+    final nextMatch = _findNextMatch(bundle);
     final showPenaltySection =
-        bundle.match.stage.isKnockout && _homeGoals == _awayGoals;
+        showEditControls && bundle.match.stage.isKnockout && _homeGoals == _awayGoals;
 
     return Container(
       padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterLg),
@@ -402,25 +468,30 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
                   ),
                 ),
               ),
-              Row(
-                children: [
-                  _StatusToggleBtn(
-                    label: 'Live',
-                    selected: _isLive,
-                    onTap: isScoreLocked
-                        ? () {}
-                        : () => setState(() => _isLive = true),
-                  ),
-                  const SizedBox(width: 4),
-                  _StatusToggleBtn(
-                    label: 'FT',
-                    selected: !_isLive,
-                    onTap: isScoreLocked
-                        ? () {}
-                        : () => setState(() => _isLive = false),
-                  ),
-                ],
-              ),
+              if (showEditControls)
+                Row(
+                  children: [
+                    _StatusToggleBtn(
+                      label: 'Live',
+                      selected: _isLive,
+                      onTap: () => setState(() => _isLive = true),
+                    ),
+                    const SizedBox(width: 4),
+                    _StatusToggleBtn(
+                      label: 'FT',
+                      selected: !_isLive,
+                      onTap: () => setState(() => _isLive = false),
+                    ),
+                  ],
+                )
+              else
+                StatusPill(
+                  label: isScoreLocked ? 'LOCKED' : 'SAVED',
+                  tone: isScoreLocked
+                      ? StatusPillTone.neutral
+                      : StatusPillTone.success,
+                  uppercase: true,
+                ),
             ],
           ),
           const SizedBox(height: VarsityCobaltSpacing.gutterLg),
@@ -434,13 +505,14 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
                   fallbackName: 'Player 1',
                   score: _homeGoals,
                   highlighted: true,
+                  editable: showEditControls,
                   onMinus: () {
-                    if (!isScoreLocked && _homeGoals > 0) {
+                    if (showEditControls && _homeGoals > 0) {
                       setState(() => _homeGoals--);
                     }
                   },
                   onPlus: () {
-                    if (!isScoreLocked) setState(() => _homeGoals++);
+                    if (showEditControls) setState(() => _homeGoals++);
                   },
                 ),
               ),
@@ -451,18 +523,31 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
                   fallbackName: 'Player 2',
                   score: _awayGoals,
                   highlighted: false,
+                  editable: showEditControls,
                   onMinus: () {
-                    if (!isScoreLocked && _awayGoals > 0) {
+                    if (showEditControls && _awayGoals > 0) {
                       setState(() => _awayGoals--);
                     }
                   },
                   onPlus: () {
-                    if (!isScoreLocked) setState(() => _awayGoals++);
+                    if (showEditControls) setState(() => _awayGoals++);
                   },
                 ),
               ),
             ],
           ),
+
+          if (!showEditControls &&
+              bundle.match.stage.isKnockout &&
+              _usePenalties) ...[
+            const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+            Center(
+              child: StatusPill(
+                label: 'Penalties: $_homePens - $_awayPens',
+                tone: StatusPillTone.primary,
+              ),
+            ),
+          ],
 
           if (showPenaltySection) ...[
             const SizedBox(height: VarsityCobaltSpacing.gutterMd),
@@ -478,12 +563,17 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        'Knockout tie — Penalties',
-                        style: VarsityCobaltTypography.labelSm.copyWith(
-                          color: scheme.primary,
+                      Expanded(
+                        child: Text(
+                          'Knockout tie — Penalties',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: VarsityCobaltTypography.labelSm.copyWith(
+                            color: scheme.primary,
+                          ),
                         ),
                       ),
+                      const SizedBox(width: VarsityCobaltSpacing.gutterSm),
                       Switch.adaptive(
                         value: _usePenalties,
                         onChanged: (v) => setState(() => _usePenalties = v),
@@ -519,16 +609,18 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
             ),
           ],
 
-          const SizedBox(height: VarsityCobaltSpacing.gutterMd),
-          TextField(
-            controller: _notesCtrl,
-            enabled: !isScoreLocked,
-            decoration: const InputDecoration(
-              labelText: 'Match notes (optional)',
-              border: OutlineInputBorder(),
-              isDense: true,
+          if (showEditControls || _notesCtrl.text.trim().isNotEmpty) ...[
+            const SizedBox(height: VarsityCobaltSpacing.gutterMd),
+            TextField(
+              controller: _notesCtrl,
+              enabled: showEditControls,
+              decoration: const InputDecoration(
+                labelText: 'Match notes (optional)',
+                border: OutlineInputBorder(),
+                isDense: true,
+              ),
             ),
-          ),
+          ],
 
           if (_errorMessage != null) ...[
             const SizedBox(height: VarsityCobaltSpacing.gutterSm),
@@ -546,35 +638,87 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
           ],
 
           const SizedBox(height: VarsityCobaltSpacing.gutterMd),
-          Row(
-            children: [
-              Expanded(
-                child: FilledButton(
-                  onPressed:
-                      (_isSaving || isScoreLocked) ? null : () => _saveResult(bundle),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: Text(
-                      isScoreLocked
-                          ? 'Scores Locked'
-                          : (_isSaving
-                              ? 'Saving...'
-                              : (_isLive ? 'Save Live Score' : 'Save Result')),
+          if (isScoreLocked)
+            Row(
+              children: [
+                const Expanded(
+                  child: FilledButton(
+                    onPressed: null,
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(vertical: 12),
+                      child: Text('Scores Locked'),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(width: VarsityCobaltSpacing.gutterSm),
-              OutlinedButton(
-                onPressed:
-                    (_isSaving || isScoreLocked) ? null : () => _confirmReset(bundle),
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 12),
-                  child: Text('Reset'),
+                if (nextMatch != null) ...[
+                  const SizedBox(width: VarsityCobaltSpacing.gutterSm),
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: () => _jumpToMatch(nextMatch),
+                      icon: const Icon(Symbols.arrow_forward, size: 16),
+                      label: const Text('Next Match'),
+                    ),
+                  ),
+                ],
+              ],
+            )
+          else if (showEditControls)
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton(
+                    onPressed: _isSaving ? null : () => _saveResult(bundle),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: Text(
+                        _isSaving
+                            ? 'Saving...'
+                            : (_isLive ? 'Save Live Score' : 'Save Result'),
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-            ],
-          ),
+                const SizedBox(width: VarsityCobaltSpacing.gutterSm),
+                OutlinedButton(
+                  onPressed: _isSaving ? null : () => _confirmReset(bundle),
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: Text('Reset'),
+                  ),
+                ),
+              ],
+            )
+          else
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => setState(() {
+                      _isEditingCompleted = true;
+                      _toastMessage = null;
+                    }),
+                    icon: const Icon(Symbols.edit, size: 16),
+                    label: const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 10),
+                      child: Text('Edit'),
+                    ),
+                  ),
+                ),
+                if (nextMatch != null) ...[
+                  const SizedBox(width: VarsityCobaltSpacing.gutterSm),
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: () => _jumpToMatch(nextMatch),
+                      icon: const Icon(Symbols.arrow_forward, size: 16),
+                      label: const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 10),
+                        child: Text('Next Match'),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
 
           if (_toastMessage != null) ...[
             const SizedBox(height: VarsityCobaltSpacing.gutterMd),
@@ -668,6 +812,7 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
 
       widget.onSelectMatch(bundle.match.id);
       setState(() {
+        _isEditingCompleted = false;
         _toastMessage = _isLive
             ? 'Live score saved.'
             : 'Score saved and points table updated.';
@@ -818,6 +963,7 @@ class _StepperBox extends StatelessWidget {
     required this.fallbackName,
     required this.score,
     required this.highlighted,
+    required this.editable,
     required this.onMinus,
     required this.onPlus,
   });
@@ -826,6 +972,7 @@ class _StepperBox extends StatelessWidget {
   final String fallbackName;
   final int score;
   final bool highlighted;
+  final bool editable;
   final VoidCallback onMinus;
   final VoidCallback onPlus;
 
@@ -866,25 +1013,27 @@ class _StepperBox extends StatelessWidget {
               color: highlighted ? scheme.primary : scheme.onSurface,
             ),
           ),
-          const SizedBox(height: VarsityCobaltSpacing.gutterSm),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              _StepperButton(
-                icon: Symbols.remove,
-                tooltip: 'Decrease goals',
-                filled: false,
-                onTap: onMinus,
-              ),
-              const SizedBox(width: VarsityCobaltSpacing.gutterSm),
-              _StepperButton(
-                icon: Symbols.add,
-                tooltip: 'Increase goals',
-                filled: true,
-                onTap: onPlus,
-              ),
-            ],
-          ),
+          if (editable) ...[
+            const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                _StepperButton(
+                  icon: Symbols.remove,
+                  tooltip: 'Decrease goals',
+                  filled: false,
+                  onTap: onMinus,
+                ),
+                const SizedBox(width: VarsityCobaltSpacing.gutterSm),
+                _StepperButton(
+                  icon: Symbols.add,
+                  tooltip: 'Increase goals',
+                  filled: true,
+                  onTap: onPlus,
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );

@@ -28,6 +28,7 @@ class _PlayersScreenState extends ConsumerState<PlayersScreen> {
     final playersAsync = ref.watch(allPlayersProvider);
 
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: GlassAppBar(
         title: 'Players directory',
         subtitle: 'Local profiles across competitions',
@@ -48,9 +49,9 @@ class _PlayersScreenState extends ConsumerState<PlayersScreen> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(
+            padding: EdgeInsets.fromLTRB(
               VarsityCobaltSpacing.pageMargin,
-              VarsityCobaltSpacing.gutterLg,
+              GlassAppBar.screenTopPadding(context),
               VarsityCobaltSpacing.pageMargin,
               VarsityCobaltSpacing.gutterSm,
             ),

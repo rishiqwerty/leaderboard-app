@@ -241,7 +241,9 @@ class ScheduleGenerator {
     }
 
     final cutoff = competition.qualificationCutoff ?? 4;
-    final knockoutCount = cutoff >= 8 && participants.length >= 8 ? 8 : 4;
+    final knockoutCount = cutoff >= 8 && participants.length >= 8
+        ? 8
+        : (cutoff <= 2 ? 2 : 4);
     results.addAll(
       _generateEmptyKnockoutTree(
         competitionId: competition.id,

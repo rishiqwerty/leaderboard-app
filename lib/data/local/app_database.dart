@@ -93,8 +93,8 @@ class AppDatabase extends _$AppDatabase {
     const seeds = [
       GamesCompanion(
         id: Value('football_fc27'),
-        name: Value('Football'),
-        subtitle: Value('EA SPORTS FC 27'),
+        name: Value('Football (Digital)'),
+        subtitle: Value('EA SPORTS FC 27 · Solo Control'),
         iconKey: Value('sports_soccer'),
         status: Value('active'),
         sortOrder: Value(1),
@@ -128,5 +128,12 @@ class AppDatabase extends _$AppDatabase {
     for (final entry in seeds) {
       await into(games).insert(entry, mode: InsertMode.insertOrIgnore);
     }
+    // Keep legacy 'football_fc27' display label updated on existing installs.
+    await (update(games)..where((t) => t.id.equals('football_fc27'))).write(
+      const GamesCompanion(
+        name: Value('Football (Digital)'),
+        subtitle: Value('EA SPORTS FC 27 · Solo Control'),
+      ),
+    );
   }
 }

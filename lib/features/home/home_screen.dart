@@ -9,7 +9,9 @@ import '../../domain/games/game_module.dart';
 import '../../domain/models/game_definition.dart';
 import '../../domain/models/match_record.dart';
 import '../../domain/models/player.dart';
+import '../../domain/models/standings.dart';
 import '../../domain/repositories/competition_repository.dart';
+import '../../domain/services/tournament_winner_service.dart';
 import '../../games/football/football_models.dart';
 import '../../ui/theme/varsity_cobalt_tokens.dart';
 import '../../ui/widgets/animated_entrance.dart';
@@ -35,9 +37,10 @@ class HomeScreen extends ConsumerWidget {
     final statsByCompId = {for (final s in stats) s.competition.id: s};
 
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: GlassAppBar(
         title: 'Points Table',
-        subtitle: 'Scoreboards & Knockouts',
+        subtitle: 'Local scoreboards',
         leading: Container(
           width: 36,
           height: 36,
@@ -79,7 +82,12 @@ class HomeScreen extends ConsumerWidget {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.all(VarsityCobaltSpacing.pageMargin),
+        padding: EdgeInsets.fromLTRB(
+          VarsityCobaltSpacing.pageMargin,
+          GlassAppBar.screenTopPadding(context),
+          VarsityCobaltSpacing.pageMargin,
+          VarsityCobaltSpacing.gutterXl,
+        ),
         children: [
           // Recent Games Section
           Row(
@@ -414,12 +422,34 @@ class _FeaturedRecentMatchCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
+    final compAsync =
+        ref.watch(competitionByIdProvider(bundle.match.competitionId));
     final profilesAsync =
         ref.watch(competitionParticipantsProvider(bundle.match.competitionId));
-    final profileById = {
-      for (final p in (profilesAsync.asData?.value ?? const <ParticipantProfile>[]))
-        p.participant.id: p,
-    };
+    final standingsAsync =
+        ref.watch(competitionStandingsProvider(bundle.match.competitionId));
+    final compMatchesAsync =
+        ref.watch(competitionMatchBundlesProvider(bundle.match.competitionId));
+
+    final comp = compAsync.asData?.value;
+    final profiles =
+        profilesAsync.asData?.value ?? const <ParticipantProfile>[];
+    final standings = standingsAsync.asData?.value ?? const <StandingRow>[];
+    final compMatches =
+        compMatchesAsync.asData?.value ?? const <MatchWithDetails<dynamic>>[];
+    final profileById = {for (final p in profiles) p.participant.id: p};
+
+    TournamentWinner? tournamentWinner;
+    if (comp != null && profiles.isNotEmpty) {
+      final module = ref.read(gameRegistryProvider).requireById(comp.gameId);
+      tournamentWinner = ref.read(tournamentWinnerServiceProvider).resolveWinner(
+            competition: comp,
+            profiles: profiles,
+            standings: standings,
+            matches: compMatches,
+            gameModule: module,
+          );
+    }
 
     final details = bundle.details is FootballMatchDetails
         ? bundle.details as FootballMatchDetails
@@ -430,42 +460,58 @@ class _FeaturedRecentMatchCard extends ConsumerWidget {
     final p2 = mp2 == null ? null : profileById[mp2.competitionParticipantId];
 
     final isLive = bundle.match.status == MatchStatus.inProgress;
+    final isTournamentDecidedMatch = tournamentWinner != null &&
+        bundle.match.status == MatchStatus.completed &&
+        (bundle.match.stage == MatchStage.finalRound ||
+            comp?.format == CompetitionFormat.league);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardBg = isDark ? scheme.primaryContainer : scheme.primary;
     final subInk = Colors.white.withValues(alpha: 0.85);
 
-    return Container(
-      padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterLg),
-      decoration: BoxDecoration(
-        color: cardBg,
+    final penSuffix = details != null &&
+            details.penaltiesSide1 != null &&
+            details.penaltiesSide2 != null
+        ? ' (${details.penaltiesSide1}-${details.penaltiesSide2}p)'
+        : '';
+    final shortScore =
+        '${details?.side1Goals ?? 0}-${details?.side2Goals ?? 0}$penSuffix';
+
+    return Material(
+      color: cardBg,
+      borderRadius: BorderRadius.circular(VarsityCobaltRadii.lg),
+      child: InkWell(
+        onTap: isTournamentDecidedMatch ? onOpenTournament : null,
         borderRadius: BorderRadius.circular(VarsityCobaltRadii.lg),
-      ),
-      child: Column(
-        children: [
-          Row(
+        child: Padding(
+          padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterLg),
+          child: Column(
             children: [
-              Icon(
-                Symbols.sports_soccer,
-                size: 16,
-                color: scheme.secondaryContainer,
+              Row(
+                children: [
+                  Icon(
+                    Symbols.sports_soccer,
+                    size: 16,
+                    color: scheme.secondaryContainer,
+                  ),
+                  const SizedBox(width: VarsityCobaltSpacing.gutterXs),
+                  Expanded(
+                    child: Text(
+                      '$competitionName · Football (Digital)'.toUpperCase(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: VarsityCobaltTypography.labelSm.copyWith(color: subInk),
+                    ),
+                  ),
+                  const SizedBox(width: VarsityCobaltSpacing.gutterSm),
+                  StatusPill(
+                    label: isLive
+                        ? 'LIVE'
+                        : (isTournamentDecidedMatch ? 'FINAL' : 'FT'),
+                    tone: StatusPillTone.success,
+                    uppercase: true,
+                  ),
+                ],
               ),
-              const SizedBox(width: VarsityCobaltSpacing.gutterXs),
-              Expanded(
-                child: Text(
-                  '$competitionName · Football'.toUpperCase(),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: VarsityCobaltTypography.labelSm.copyWith(color: subInk),
-                ),
-              ),
-              const SizedBox(width: VarsityCobaltSpacing.gutterSm),
-              StatusPill(
-                label: isLive ? 'LIVE' : 'FT',
-                tone: StatusPillTone.success,
-                uppercase: true,
-              ),
-            ],
-          ),
           const SizedBox(height: VarsityCobaltSpacing.gutterMd),
           Row(
             children: [
@@ -559,37 +605,69 @@ class _FeaturedRecentMatchCard extends ConsumerWidget {
                 top: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
               ),
             ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: onOpenTournament,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      side: BorderSide(
-                        color: Colors.white.withValues(alpha: 0.30),
+            child: isTournamentDecidedMatch
+                ? Row(
+                    children: [
+                      Icon(
+                        Symbols.emoji_events,
+                        size: 18,
+                        color: scheme.secondaryContainer,
                       ),
-                      backgroundColor: Colors.white.withValues(alpha: 0.12),
-                    ),
-                    child: const Text('Tournament'),
+                      const SizedBox(width: VarsityCobaltSpacing.gutterXs),
+                      Expanded(
+                        child: Text(
+                          comp?.format == CompetitionFormat.league
+                              ? 'Winner: ${tournamentWinner.profile.displayName} · ${tournamentWinner.summaryLabel.split('·').last.trim()}'
+                              : 'Winner: ${tournamentWinner.profile.displayName} · $shortScore',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: VarsityCobaltTypography.titleMd.copyWith(
+                            color: Colors.white,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                      Icon(
+                        Symbols.chevron_right,
+                        size: 18,
+                        color: subInk,
+                      ),
+                    ],
+                  )
+                : Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: onOpenTournament,
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.white,
+                            side: BorderSide(
+                              color: Colors.white.withValues(alpha: 0.30),
+                            ),
+                            backgroundColor:
+                                Colors.white.withValues(alpha: 0.12),
+                          ),
+                          child: const Text('Tournament'),
+                        ),
+                      ),
+                      const SizedBox(width: VarsityCobaltSpacing.gutterSm),
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: onEnterScore,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: scheme.secondaryContainer,
+                            foregroundColor: scheme.onSecondaryContainer,
+                          ),
+                          icon: const Icon(Symbols.arrow_forward, size: 16),
+                          label: const Text('Enter Score'),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                const SizedBox(width: VarsityCobaltSpacing.gutterSm),
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: onEnterScore,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: scheme.secondaryContainer,
-                      foregroundColor: scheme.onSecondaryContainer,
-                    ),
-                    icon: const Icon(Symbols.arrow_forward, size: 16),
-                    label: const Text('Enter Score'),
-                  ),
-                ),
-              ],
-            ),
           ),
-        ],
+            ],
+          ),
+        ),
       ),
     );
   }

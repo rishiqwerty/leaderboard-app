@@ -99,9 +99,9 @@ class _PointsTableTabState extends ConsumerState<PointsTableTab> {
           .compareTo((a.gameStats['gf'] ?? 0).toInt()));
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         VarsityCobaltSpacing.pageMargin,
-        VarsityCobaltSpacing.gutterLg,
+        MediaQuery.paddingOf(context).top + VarsityCobaltSpacing.gutterLg,
         VarsityCobaltSpacing.pageMargin,
         VarsityCobaltSpacing.gutterXl + 88,
       ),

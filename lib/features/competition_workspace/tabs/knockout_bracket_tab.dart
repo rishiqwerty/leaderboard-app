@@ -99,9 +99,9 @@ class _KnockoutBracketTabState extends State<KnockoutBracketTab> {
       children: [
         // Top View Mode Toggle (Rounds vs Zoomable Chart)
         Padding(
-          padding: const EdgeInsets.fromLTRB(
+          padding: EdgeInsets.fromLTRB(
             VarsityCobaltSpacing.pageMargin,
-            VarsityCobaltSpacing.gutterMd,
+            MediaQuery.paddingOf(context).top + VarsityCobaltSpacing.gutterMd,
             VarsityCobaltSpacing.pageMargin,
             VarsityCobaltSpacing.gutterSm,
           ),
