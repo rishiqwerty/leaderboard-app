@@ -46,6 +46,12 @@ flutter test
 
 # Run the app on a connected device/emulator
 flutter run
+
+# Build compact split release APKs (~11 MB for arm64-v8a)
+flutter build apk --release --split-per-abi
+
+# Build Android App Bundle (.aab) for Google Play (uses android/key.properties if present)
+flutter build appbundle --release
 ```
 
 ## Documentation

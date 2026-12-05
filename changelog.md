@@ -54,13 +54,15 @@ All notable project changes should be recorded here in reverse chronological ord
   - Added accepted ADRs in `docs/decisions/` (`0001`–`0003`).
 
 ### Added
-- **App Logo & Launcher Icons**: Added the trophy & ascending bars emblem as the Android (adaptive + mipmap) and iOS launcher icon (`assets/images/app_logo.png`), and integrated it into the `HomeScreen` `GlassAppBar` header matching light and dark themes.
+- **Release Signing & Store Assets**: Added `android/key.properties.example`, `.gitignore` rules for `android/key.properties`/`*.jks`/`*.keystore`/`*.p12`, conditional release keystore loading in `android/app/build.gradle.kts` (safe debug fallback locally), and `docs/store/play_store_icon_512.png` (`512x512` Google Play hi-res icon).
+- **App Logo & Launcher Icons**: Added the trophy & ascending bars emblem as the Android (adaptive + `<monochrome>` themed + `roundIcon` + mipmaps) and iOS launcher icon (`assets/images/app_logo.png`), updated the Android launcher label to `"Points Table"`, and integrated the logo into the `HomeScreen` `GlassAppBar` header matching light and dark themes.
 - **Double-Back Exit Guard**: Wrapped `HomeScreen` with `PopScope` so a single system back press prompts `"Press back again to exit"` cleanly via SnackBar and exits only on a second back press within 2 seconds.
 - **Multi-Player Team Football (`football_team`)**: Added real Football team squads (`CompetitionSquadMembers` in schema v4) and optional per-player match goal & assist tallying (`MatchGoalEvents`) with domain validation (`logged <= team goals/assists`), team squad builder & editor in `CreateCompetitionScreen`, team-focused `ScorekeeperTab` goal/assist steppers, and a canonical `Top scorers & assists` leaderboard in `PointsTableTab`.
 - **Generic 1v1 Digital Sports Engine & Presets**: Generalized `FootballModule` into `HeadToHeadScoreModule` powering active presets `FC (FIFA)` (`football_fc27`, preserving legacy data), `Tekken` (`tekken`), `WWE` (`wwe`), and `Custom 1v1 Game` (`custom_1v1` with custom game title & score unit), with adaptive scorekeeper tiebreaker/unit labels and Home sport cards (`iconForGameKey`).
 - **Existing-Player Team Label Editing**: Added inline editing (`Edit team / label`) for any selected participant — including existing local players picked from quick chips — directly inside `CreateCompetitionScreen`.
 
 ### Changed
+- Enabled R8 code minification (`isMinifyEnabled = true`), Android resource shrinking (`isShrinkResources = true`), and native library Deflate compression (`packaging.jniLibs.useLegacyPackaging = true`) in `android/app/build.gradle.kts` + `android/app/proguard-rules.pro`, reducing standalone `arm64-v8a` release APK size from `22.6 MB` (`216 MB` debug APK) down to `11.0 MB`.
 - Added `GlassAppBar.nestedTabTopPadding` (`MediaQuery.paddingOf(context).top + 28dp`) and applied it uniformly across `OverviewTab`, `PointsTableTab`, `ScorekeeperTab`, and `KnockoutBracketTab` so competition workspace content starts lower and cleanly clears the top bar and scroll-blend fade zone.
 - Updated `architecture.md`, `database.md`, `docs/design-audit.md`, `PROGRESS.md`, and `README.md` with Phase 1–4 deliverables, schema v4 multi-player squads/goal events, generalized 1v1 game presets, and setup commands.
 
