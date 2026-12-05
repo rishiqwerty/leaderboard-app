@@ -85,9 +85,12 @@ A local-first, multi-game points, competition, and leaderboard mobile applicatio
     4. Result interpretation (winner/loser/draw determination).
     5. Standings & statistics calculation (`computeStandings(competition, participants, completedMatches, adjustments)`).
     6. Game-specific summary formatting (e.g., `"2 - 1"`, `"+8"`, `"W=3 · D=1"`).
-- **Initial game module (`lib/games/football/`)**:
-  - Slug: `football_fc27` (Display name: `Football`, Subtitle/Edition: `EA SPORTS FC 27`).
-  - Supports head-to-head goals (`side1Goals`, `side2Goals`), optional match minute/period label (`LIVE · 38'`, `FT`), configurable W/D/L points (default `3 / 1 / 0`), configurable tie-breaks (default: Points -> Goal Difference -> Goals Scored -> Wins -> Display Name), recent form (`W`/`D`/`L`), and `Win %`.
+- **Head-to-head & team game modules (`lib/games/football/`)**:
+  - Generalized `HeadToHeadScoreModule` powers active presets registered in `GameRegistry`:
+    - `football_team` (`Football` — multi-player squads per team via `competition_squad_members` + optional per-player goal & assist tracking via `match_goal_events`).
+    - `football_fc27` (`FC (FIFA)` — digital solo-control football preserving legacy slug compatibility).
+    - `tekken` (`Tekken` — 1v1 fighting rounds & brackets), `wwe` (`WWE` — 1v1 pro wrestling & brackets), and `custom_1v1` (`Custom 1v1 Game` with configurable `customGameName` and `scoreUnit` in `scoring_config_json`).
+  - Supports head-to-head scores (`side1Goals`, `side2Goals`), optional match minute/period label (`LIVE · 38'`, `FT`), configurable W/D/L points (default `3 / 1 / 0`), configurable tie-breaks (default: Points -> Goal Difference -> Goals Scored -> Wins -> Display Name), recent form (`W`/`D`/`L`), and `Win %`.
 
 ### 3. Local data (`lib/data/local/`)
 - `AppDatabase` (Drift SQLite) with `PRAGMA foreign_keys = ON` and schema migrations.

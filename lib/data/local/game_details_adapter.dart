@@ -20,10 +20,12 @@ abstract interface class LocalGameDetailsAdapter<TDetails> {
 
 class FootballLocalDetailsAdapter
     implements LocalGameDetailsAdapter<FootballMatchDetails> {
-  const FootballLocalDetailsAdapter();
+  const FootballLocalDetailsAdapter({
+    this.gameId = FootballModule.gameSlug,
+  });
 
   @override
-  String get gameId => FootballModule.gameSlug;
+  final String gameId;
 
   @override
   Future<FootballMatchDetails?> loadDetails(AppDatabase db, String matchId) async {

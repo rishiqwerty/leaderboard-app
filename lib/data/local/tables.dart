@@ -84,6 +84,63 @@ class CompetitionParticipants extends Table {
       ];
 }
 
+/// Multi-player squad memberships assigned to a team participant in team sports.
+@DataClassName('CompetitionSquadMemberRow')
+class CompetitionSquadMembers extends Table {
+  TextColumn get id => text()();
+  TextColumn get competitionId =>
+      text().references(Competitions, #id, onDelete: KeyAction.cascade)();
+  TextColumn get competitionParticipantId => text().references(
+        CompetitionParticipants,
+        #id,
+        onDelete: KeyAction.cascade,
+      )();
+  TextColumn get playerId =>
+      text().references(Players, #id, onDelete: KeyAction.restrict)();
+  TextColumn get roleLabel => text().nullable()();
+  IntColumn get joinedAt => integer()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+
+  @override
+  List<Set<Column>> get uniqueKeys => [
+        {competitionId, playerId},
+      ];
+}
+
+/// Optional per-player goal and assist tally for a team match.
+@DataClassName('MatchGoalEventRow')
+class MatchGoalEvents extends Table {
+  TextColumn get id => text()();
+  TextColumn get matchId =>
+      text().references(Matches, #id, onDelete: KeyAction.cascade)();
+  TextColumn get competitionId =>
+      text().references(Competitions, #id, onDelete: KeyAction.cascade)();
+  TextColumn get competitionParticipantId => text().references(
+        CompetitionParticipants,
+        #id,
+        onDelete: KeyAction.cascade,
+      )();
+  TextColumn get scorerPlayerId =>
+      text().references(Players, #id, onDelete: KeyAction.restrict)();
+  IntColumn get goals => integer()
+      .withDefault(const Constant(0))
+      .check(goals.isBiggerOrEqualValue(0))();
+  IntColumn get assists => integer()
+      .withDefault(const Constant(0))
+      .check(assists.isBiggerOrEqualValue(0))();
+  IntColumn get updatedAt => integer()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+
+  @override
+  List<Set<Column>> get uniqueKeys => [
+        {matchId, scorerPlayerId},
+      ];
+}
+
 /// Game-agnostic match/session records.
 @DataClassName('MatchRow')
 class Matches extends Table {

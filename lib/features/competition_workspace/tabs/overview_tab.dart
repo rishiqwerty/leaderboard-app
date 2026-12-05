@@ -21,6 +21,7 @@ class OverviewTab extends StatelessWidget {
   const OverviewTab({
     super.key,
     required this.competition,
+    this.gameTitle = 'Football (Digital)',
     required this.profiles,
     required this.standings,
     required this.matches,
@@ -32,6 +33,7 @@ class OverviewTab extends StatelessWidget {
   });
 
   final Competition competition;
+  final String gameTitle;
   final List<ParticipantProfile> profiles;
   final List<StandingRow> standings;
   final List<MatchWithDetails<dynamic>> matches;
@@ -99,6 +101,7 @@ class OverviewTab extends StatelessWidget {
                 showDragHandle: true,
                 builder: (_) => WinnerPromptSheet(
                   competition: competition,
+                  gameTitle: gameTitle,
                   winner: winner!,
                   profiles: profiles,
                   standings: standings,
@@ -117,7 +120,7 @@ class OverviewTab extends StatelessWidget {
           children: [
             Expanded(
               child: _SummaryStripCard(
-                label: 'PLAYERS',
+                label: profiles.any((p) => p.hasSquad) ? 'TEAMS' : 'PLAYERS',
                 value: '${profiles.length}',
                 isHighlighted: false,
               ),
@@ -271,10 +274,10 @@ class OverviewTab extends StatelessWidget {
                 mp1 == null ? null : profileById[mp1.competitionParticipantId];
             final prof2 =
                 mp2 == null ? null : profileById[mp2.competitionParticipantId];
-            final p1 = prof1?.displayName ?? _nameForSlot(bundle, 1, profileById);
-            final p2 = prof2?.displayName ?? _nameForSlot(bundle, 2, profileById);
-            final t1 = prof1?.teamLabel;
-            final t2 = prof2?.teamLabel;
+            final p1 = prof1?.primaryLabel ?? _nameForSlot(bundle, 1, profileById);
+            final p2 = prof2?.primaryLabel ?? _nameForSlot(bundle, 2, profileById);
+            final t1 = prof1?.secondaryLabel;
+            final t2 = prof2?.secondaryLabel;
             return Padding(
               padding: const EdgeInsets.only(bottom: VarsityCobaltSpacing.gutterSm),
               child: InkWell(
@@ -379,7 +382,7 @@ class OverviewTab extends StatelessWidget {
   ) {
     final mp = bundle.participants.where((p) => p.slot == slot).firstOrNull;
     if (mp == null) return 'TBD';
-    return profileById[mp.competitionParticipantId]?.displayName ?? 'Player';
+    return profileById[mp.competitionParticipantId]?.primaryLabel ?? 'Player';
   }
 }
 
@@ -503,8 +506,8 @@ class _LiveSpotlightCard extends StatelessWidget {
                       ),
                     const SizedBox(height: VarsityCobaltSpacing.gutterXs),
                     ParticipantNameLabel(
-                      name: p1?.displayName ?? 'Player 1',
-                      teamLabel: p1?.teamLabel,
+                      name: p1?.primaryLabel ?? 'Player 1',
+                      teamLabel: p1?.secondaryLabel,
                       textAlign: TextAlign.center,
                       crossAxisAlignment: CrossAxisAlignment.center,
                       nameStyle: VarsityCobaltTypography.titleMd.copyWith(
@@ -567,8 +570,8 @@ class _LiveSpotlightCard extends StatelessWidget {
                       ),
                     const SizedBox(height: VarsityCobaltSpacing.gutterXs),
                     ParticipantNameLabel(
-                      name: p2?.displayName ?? 'Player 2',
-                      teamLabel: p2?.teamLabel,
+                      name: p2?.primaryLabel ?? 'Player 2',
+                      teamLabel: p2?.secondaryLabel,
                       textAlign: TextAlign.center,
                       crossAxisAlignment: CrossAxisAlignment.center,
                       nameStyle: VarsityCobaltTypography.titleMd.copyWith(
@@ -728,8 +731,8 @@ class _TopFourTableCard extends StatelessWidget {
                         ],
                         Expanded(
                           child: ParticipantNameLabel(
-                            name: profile?.displayName ?? 'Player',
-                            teamLabel: profile?.teamLabel,
+                            name: profile?.primaryLabel ?? 'Player',
+                            teamLabel: profile?.secondaryLabel,
                           ),
                         ),
                       ],
@@ -866,7 +869,7 @@ class _WinnerTrophyCard extends StatelessWidget {
             ),
             const SizedBox(height: VarsityCobaltSpacing.gutterXs),
             Text(
-              winner.profile.displayName,
+              winner.profile.primaryLabel,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
@@ -874,10 +877,10 @@ class _WinnerTrophyCard extends StatelessWidget {
                 color: Colors.white,
               ),
             ),
-            if (winner.profile.teamLabel != null) ...[
+            if (winner.profile.secondaryLabel != null) ...[
               const SizedBox(height: 2),
               Text(
-                winner.profile.teamLabel!,
+                winner.profile.secondaryLabel!,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: VarsityCobaltTypography.labelSm.copyWith(
@@ -960,16 +963,16 @@ class _WinnerTrophyCard extends StatelessWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          winner.profile.displayName,
+                          winner.profile.primaryLabel,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: VarsityCobaltTypography.headlineMd.copyWith(
                             color: scheme.onSurface,
                           ),
                         ),
-                        if (winner.profile.teamLabel != null)
+                        if (winner.profile.secondaryLabel != null)
                           Text(
-                            winner.profile.teamLabel!,
+                            winner.profile.secondaryLabel!,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: VarsityCobaltTypography.labelSm.copyWith(
@@ -1048,17 +1051,17 @@ class _WinnerTrophyCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      winner.profile.displayName,
+                      winner.profile.primaryLabel,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: VarsityCobaltTypography.headlineMd.copyWith(
                         color: Colors.white,
                       ),
                     ),
-                    if (winner.profile.teamLabel != null) ...[
+                    if (winner.profile.secondaryLabel != null) ...[
                       const SizedBox(height: 1),
                       Text(
-                        winner.profile.teamLabel!,
+                        winner.profile.secondaryLabel!,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: VarsityCobaltTypography.labelSm.copyWith(

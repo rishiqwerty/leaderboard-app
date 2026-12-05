@@ -6,21 +6,26 @@ import '../../domain/models/standings.dart';
 import '../../domain/models/validation_result.dart';
 import 'football_models.dart';
 
-/// Football / EA SPORTS FC 27 game module implementation.
-class FootballModule extends GameModule<FootballMatchDetails> {
-  const FootballModule();
-
-  static const String gameSlug = 'football_fc27';
+/// Shared head-to-head score-based tournament module parameterized per game preset.
+class HeadToHeadScoreModule extends GameModule<FootballMatchDetails> {
+  const HeadToHeadScoreModule({
+    required this.definition,
+    this.isTeamGame = false,
+    this.defaultScoreUnit = 'Goals',
+    this.defaultTiebreakerLabel = 'Penalties',
+  });
 
   @override
-  GameDefinition get definition => const GameDefinition(
-        id: gameSlug,
-        name: 'Football (Digital)',
-        subtitle: 'EA SPORTS FC 27 · Solo Control',
-        iconKey: 'sports_soccer',
-        status: GameAvailability.active,
-        sortOrder: 1,
-      );
+  final GameDefinition definition;
+
+  @override
+  final bool isTeamGame;
+
+  @override
+  final String defaultScoreUnit;
+
+  @override
+  final String defaultTiebreakerLabel;
 
   @override
   Map<String, dynamic> defaultScoringConfigJson() =>
@@ -46,15 +51,16 @@ class FootballModule extends GameModule<FootballMatchDetails> {
     required List<MatchParticipant> participants,
     required FootballMatchDetails details,
   }) {
-    if (competition.gameId != gameSlug) {
+    final slug = definition.id;
+    if (competition.gameId != slug) {
       throw DomainValidationException(
-        'Competition ${competition.id} belongs to ${competition.gameId}, not $gameSlug.',
+        'Competition ${competition.id} belongs to ${competition.gameId}, not $slug.',
       );
     }
 
     if (participants.length != 2) {
       throw const DomainValidationException(
-        'Football matches require exactly 2 participants.',
+        'Head-to-head matches require exactly 2 participants.',
         code: 'invalid_participant_count',
       );
     }
@@ -63,21 +69,22 @@ class FootballModule extends GameModule<FootballMatchDetails> {
     final slot2 = participants.where((p) => p.slot == 2).toList();
     if (slot1.length != 1 || slot2.length != 1) {
       throw const DomainValidationException(
-        'Football matches must assign one participant to slot 1 and one to slot 2.',
+        'Matches must assign one competitor to slot 1 and one to slot 2.',
         code: 'invalid_slots',
       );
     }
 
-    if (slot1.first.competitionParticipantId == slot2.first.competitionParticipantId) {
+    if (slot1.first.competitionParticipantId ==
+        slot2.first.competitionParticipantId) {
       throw const DomainValidationException(
-        'A participant cannot play against themselves.',
+        'A competitor cannot play against themselves.',
         code: 'duplicate_participant',
       );
     }
 
     if (details.side1Goals < 0 || details.side2Goals < 0) {
       throw const DomainValidationException(
-        'Goals cannot be negative.',
+        'Scores cannot be negative.',
         code: 'negative_score',
       );
     }
@@ -85,7 +92,7 @@ class FootballModule extends GameModule<FootballMatchDetails> {
     if ((details.penaltiesSide1 != null && details.penaltiesSide1! < 0) ||
         (details.penaltiesSide2 != null && details.penaltiesSide2! < 0)) {
       throw const DomainValidationException(
-        'Penalty scores cannot be negative.',
+        'Tiebreaker scores cannot be negative.',
         code: 'negative_penalties',
       );
     }
@@ -95,8 +102,8 @@ class FootballModule extends GameModule<FootballMatchDetails> {
         final p1 = details.penaltiesSide1;
         final p2 = details.penaltiesSide2;
         if (p1 == null || p2 == null || p1 == p2) {
-          throw const DomainValidationException(
-            'Completed knockout matches tied on goals require decisive penalty scores.',
+          throw DomainValidationException(
+            'Completed knockout matches tied on score require decisive $defaultTiebreakerLabel scores.',
             code: 'knockout_draw_unresolved',
           );
         }
@@ -251,6 +258,8 @@ class FootballModule extends GameModule<FootballMatchDetails> {
     _FootballAccumulator b,
     List<FootballTieBreaker> tieBreakers,
   ) {
+    final nameA = a.profile.primaryDisplayName(isTeamGame: isTeamGame).toLowerCase();
+    final nameB = b.profile.primaryDisplayName(isTeamGame: isTeamGame).toLowerCase();
     for (final criterion in tieBreakers) {
       final cmp = switch (criterion) {
         FootballTieBreaker.points => b.points.compareTo(a.points),
@@ -258,15 +267,12 @@ class FootballModule extends GameModule<FootballMatchDetails> {
           b.goalDifference.compareTo(a.goalDifference),
         FootballTieBreaker.goalsScored => b.goalsFor.compareTo(a.goalsFor),
         FootballTieBreaker.wins => b.wins.compareTo(a.wins),
-        FootballTieBreaker.name =>
-          a.profile.displayName.toLowerCase().compareTo(b.profile.displayName.toLowerCase()),
+        FootballTieBreaker.name => nameA.compareTo(nameB),
       };
       if (cmp != 0) return cmp;
     }
 
-    final nameCmp = a.profile.displayName
-        .toLowerCase()
-        .compareTo(b.profile.displayName.toLowerCase());
+    final nameCmp = nameA.compareTo(nameB);
     if (nameCmp != 0) return nameCmp;
     return a.profile.participant.id.compareTo(b.profile.participant.id);
   }
@@ -283,6 +289,106 @@ class FootballModule extends GameModule<FootballMatchDetails> {
     }
     return (details.side2Goals, details.side2Goals - details.side1Goals);
   }
+}
+
+/// Real / pitch multi-player team Football (squads + optional goal/assist log).
+class FootballTeamModule extends HeadToHeadScoreModule {
+  const FootballTeamModule()
+      : super(
+          definition: const GameDefinition(
+            id: gameSlug,
+            name: 'Football',
+            subtitle: 'Team Squads · Goals & Assists',
+            iconKey: 'sports_soccer',
+            status: GameAvailability.active,
+            sortOrder: 1,
+          ),
+          isTeamGame: true,
+          defaultScoreUnit: 'Goals',
+          defaultTiebreakerLabel: 'Penalties',
+        );
+
+  static const String gameSlug = 'football_team';
+}
+
+/// Digital solo-control Football (EA FC / FIFA). Preserves legacy `'football_fc27'` slug.
+class FootballModule extends HeadToHeadScoreModule {
+  const FootballModule()
+      : super(
+          definition: const GameDefinition(
+            id: gameSlug,
+            name: 'FC (FIFA)',
+            subtitle: 'Football (Digital) · Solo Control',
+            iconKey: 'sports_esports',
+            status: GameAvailability.active,
+            sortOrder: 2,
+          ),
+          isTeamGame: false,
+          defaultScoreUnit: 'Goals',
+          defaultTiebreakerLabel: 'Penalties',
+        );
+
+  static const String gameSlug = 'football_fc27';
+}
+
+/// Fighting 1v1 preset (Tekken).
+class TekkenModule extends HeadToHeadScoreModule {
+  const TekkenModule()
+      : super(
+          definition: const GameDefinition(
+            id: gameSlug,
+            name: 'Tekken',
+            subtitle: 'Fighting 1v1 · Rounds & Brackets',
+            iconKey: 'sports_mma',
+            status: GameAvailability.active,
+            sortOrder: 3,
+          ),
+          isTeamGame: false,
+          defaultScoreUnit: 'Rounds',
+          defaultTiebreakerLabel: 'Decider',
+        );
+
+  static const String gameSlug = 'tekken';
+}
+
+/// Pro Wrestling 1v1 preset (WWE).
+class WweModule extends HeadToHeadScoreModule {
+  const WweModule()
+      : super(
+          definition: const GameDefinition(
+            id: gameSlug,
+            name: 'WWE',
+            subtitle: 'Pro Wrestling · 1v1 & Brackets',
+            iconKey: 'sports_kabaddi',
+            status: GameAvailability.active,
+            sortOrder: 4,
+          ),
+          isTeamGame: false,
+          defaultScoreUnit: 'Points',
+          defaultTiebreakerLabel: 'Overtime',
+        );
+
+  static const String gameSlug = 'wwe';
+}
+
+/// Custom 1v1 game preset allowing user-specified game title & score unit.
+class Custom1v1Module extends HeadToHeadScoreModule {
+  const Custom1v1Module()
+      : super(
+          definition: const GameDefinition(
+            id: gameSlug,
+            name: 'Custom 1v1 Game',
+            subtitle: 'Any Console, Arcade or Tabletop 1v1',
+            iconKey: 'videogame_asset',
+            status: GameAvailability.active,
+            sortOrder: 5,
+          ),
+          isTeamGame: false,
+          defaultScoreUnit: 'Points',
+          defaultTiebreakerLabel: 'Tiebreaker',
+        );
+
+  static const String gameSlug = 'custom_1v1';
 }
 
 class _FootballAccumulator {

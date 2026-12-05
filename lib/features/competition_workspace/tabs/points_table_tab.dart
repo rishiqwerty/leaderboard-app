@@ -5,7 +5,9 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../../app/providers.dart';
 import '../../../domain/games/game_module.dart';
 import '../../../domain/models/competition.dart';
+import '../../../domain/models/football_events.dart';
 import '../../../domain/models/match_record.dart';
+import '../../../domain/models/player.dart';
 import '../../../domain/models/standings.dart';
 import '../../../games/football/football_models.dart';
 import '../../../ui/theme/varsity_cobalt_tokens.dart';
@@ -89,9 +91,28 @@ class _PointsTableTabState extends ConsumerState<PointsTableTab> {
     });
 
     final cutoff = widget.competition.qualificationCutoff;
+    final module = ref
+        .read(gameRegistryProvider)
+        .requireById(widget.competition.gameId);
+    final isTeamGame = module.isTeamGame;
+    final scoreUnit = module.scoreUnitFor(widget.competition);
     final config = FootballScoringConfig.fromJson(
       widget.competition.scoringConfigJson,
     );
+    final playerGoalStats = isTeamGame
+        ? (ref
+                .watch(
+                  competitionPlayerGoalStatsProvider(widget.competition.id),
+                )
+                .asData
+                ?.value ??
+            const <PlayerGoalStat>[])
+        : const <PlayerGoalStat>[];
+    final squadPlayerLookup = <String, ({Player player, String teamName})>{
+      for (final p in widget.profiles)
+        for (final m in p.squadMembers)
+          m.id: (player: m, teamName: p.primaryLabel),
+    };
 
     // Top scorers derived from Goals For (GF) in 1v1 FC 27 competitions.
     final topScorers = [...widget.standings]
@@ -201,7 +222,7 @@ class _PointsTableTabState extends ConsumerState<PointsTableTab> {
                     ),
                     Expanded(
                       child: Text(
-                        'PLAYER',
+                        isTeamGame ? 'TEAM' : 'PLAYER',
                         style: VarsityCobaltTypography.labelSm.copyWith(
                           color: scheme.onSurfaceVariant,
                         ),
@@ -302,8 +323,8 @@ class _PointsTableTabState extends ConsumerState<PointsTableTab> {
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       ParticipantNameLabel(
-                                        name: profile?.displayName ?? 'Player',
-                                        teamLabel: profile?.teamLabel,
+                                        name: profile?.primaryLabel ?? 'Player',
+                                        teamLabel: profile?.secondaryLabel,
                                       ),
                                       if (row.recentForm.isNotEmpty) ...[
                                         const SizedBox(height: 2),
@@ -371,15 +392,133 @@ class _PointsTableTabState extends ConsumerState<PointsTableTab> {
           ],
         ),
 
-        // Top Scorers Card
-        if (topScorers.isNotEmpty) ...[
+        // Top Scorers Card (individual player goals/assists in Team Football; 1v1 GF otherwise)
+        if (isTeamGame && playerGoalStats.isNotEmpty) ...[
           const SizedBox(height: VarsityCobaltSpacing.section),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Top scorers', style: textTheme.titleMedium),
+              Expanded(
+                child: Text(
+                  'Top scorers & assists',
+                  style: textTheme.titleMedium,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: VarsityCobaltSpacing.gutterSm),
               Text(
-                'GOALS',
+                'G · A',
+                style: VarsityCobaltTypography.labelSm.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+          Container(
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerLowest,
+              borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
+              border: Border.all(color: scheme.outlineVariant),
+            ),
+            child: Column(
+              children: playerGoalStats.take(5).toList().asMap().entries.map((e) {
+                final rank = e.key + 1;
+                final stat = e.value;
+                final info = squadPlayerLookup[stat.playerId];
+                final playerName = info?.player.displayName ?? 'Player';
+                final teamName = info?.teamName ??
+                    profileById[stat.competitionParticipantId]?.primaryLabel;
+                return Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: VarsityCobaltSpacing.gutterMd,
+                    vertical: VarsityCobaltSpacing.gutterMd,
+                  ),
+                  decoration: e.key == 0
+                      ? null
+                      : BoxDecoration(
+                          border: Border(
+                            top: BorderSide(color: scheme.surfaceContainer),
+                          ),
+                        ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 24,
+                        height: 24,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: rank == 1
+                              ? scheme.secondaryContainer
+                              : scheme.surfaceContainerHighest,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Text(
+                          '$rank',
+                          style: VarsityCobaltTypography.monoSm.copyWith(
+                            color: rank == 1
+                                ? scheme.onSecondaryContainer
+                                : scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: VarsityCobaltSpacing.gutterMd),
+                      Expanded(
+                        child: ParticipantNameLabel(
+                          name: playerName,
+                          teamLabel: teamName,
+                          nameStyle: textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                          teamStyle: textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: VarsityCobaltSpacing.gutterSm,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: rank == 1
+                              ? scheme.primary
+                              : scheme.surfaceContainer,
+                          borderRadius:
+                              BorderRadius.circular(VarsityCobaltRadii.full),
+                        ),
+                        child: Text(
+                          '${stat.goals}G · ${stat.assists}A',
+                          style: VarsityCobaltTypography.monoSm.copyWith(
+                            color: rank == 1
+                                ? scheme.onPrimary
+                                : scheme.onSurface,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+        ] else if (!isTeamGame && topScorers.isNotEmpty) ...[
+          const SizedBox(height: VarsityCobaltSpacing.section),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Text(
+                  'Top scorers',
+                  style: textTheme.titleMedium,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: VarsityCobaltSpacing.gutterSm),
+              Text(
+                scoreUnit.toUpperCase(),
                 style: VarsityCobaltTypography.labelSm.copyWith(
                   color: scheme.onSurfaceVariant,
                 ),
@@ -435,8 +574,8 @@ class _PointsTableTabState extends ConsumerState<PointsTableTab> {
                       const SizedBox(width: VarsityCobaltSpacing.gutterMd),
                       Expanded(
                         child: ParticipantNameLabel(
-                          name: profile?.displayName ?? 'Player',
-                          teamLabel: profile?.teamLabel,
+                          name: profile?.primaryLabel ?? 'Player',
+                          teamLabel: profile?.secondaryLabel,
                           nameStyle: textTheme.bodyMedium?.copyWith(
                             fontWeight: FontWeight.w600,
                           ),
@@ -515,8 +654,8 @@ class _PointsTableTabState extends ConsumerState<PointsTableTab> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         ParticipantNameLabel(
-                          name: profile.displayName,
-                          teamLabel: profile.teamLabel,
+                          name: profile.primaryLabel,
+                          teamLabel: profile.secondaryLabel,
                           nameStyle:
                               Theme.of(sheetCtx).textTheme.headlineMedium,
                           teamStyle:
@@ -551,6 +690,21 @@ class _PointsTableTabState extends ConsumerState<PointsTableTab> {
                   _MiniStatChip('WIN %', '${winPct.toStringAsFixed(0)}%'),
                 ],
               ),
+              if (profile.squadMembers.isNotEmpty) ...[
+                const SizedBox(height: VarsityCobaltSpacing.gutterMd),
+                Text(
+                  'Squad (${profile.squadMembers.length})',
+                  style: Theme.of(sheetCtx).textTheme.titleSmall,
+                ),
+                const SizedBox(height: VarsityCobaltSpacing.gutterXs),
+                Wrap(
+                  spacing: VarsityCobaltSpacing.gutterXs,
+                  runSpacing: VarsityCobaltSpacing.gutterXs,
+                  children: profile.squadMembers
+                      .map((m) => Chip(label: Text(m.displayName)))
+                      .toList(),
+                ),
+              ],
               const SizedBox(height: VarsityCobaltSpacing.gutterLg),
               OutlinedButton.icon(
                 onPressed: () {
@@ -576,7 +730,7 @@ class _PointsTableTabState extends ConsumerState<PointsTableTab> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        title: Text('Adjust points · ${profile.displayName}'),
+        title: Text('Adjust points · ${profile.primaryLabel}'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

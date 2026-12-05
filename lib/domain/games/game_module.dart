@@ -35,29 +35,62 @@ class MatchWithDetails<TDetails> {
   final TDetails details;
 }
 
-/// Participant joined with global [Player] profile for sorting/display tie-breaks.
+/// Participant joined with global [Player] profile and optional team [squadMembers].
 class ParticipantProfile {
   const ParticipantProfile({
     required this.participant,
     required this.player,
+    this.squadMembers = const [],
   });
 
   final CompetitionParticipant participant;
   final Player player;
 
-  /// Primary player name, always highlighted above any team/club alias.
+  /// Optional roster members when the entry represents a multi-player squad.
+  final List<Player> squadMembers;
+
+  /// Primary player name, always highlighted above any team/club alias in 1v1 games.
   String get displayName => player.displayName;
 
-  /// Optional team/club label assigned for this competition, or null if blank.
+  /// Optional team/club/character label assigned for this competition, or null if blank.
   String? get teamLabel {
     final trimmed = participant.displayAlias?.trim();
     if (trimmed == null || trimmed.isEmpty) return null;
     return trimmed;
   }
 
+  /// Whether this competition entry holds an explicit multi-player squad.
+  bool get hasSquad => squadMembers.isNotEmpty;
+
+  /// Concise comma-separated squad member list (e.g. "Atul, Karan, Sagar").
+  String get squadSummary => squadMembers.map((m) => m.displayName).join(', ');
+
+  /// Primary display label across UI surfaces (team name for multi-player squads,
+  /// player name for 1v1 competitors).
+  String get primaryLabel => hasSquad ? (teamLabel ?? displayName) : displayName;
+
+  /// Secondary subtitle below [primaryLabel] (squad members for teams, club/character for 1v1).
+  String? get secondaryLabel => hasSquad ? squadSummary : teamLabel;
+
+  /// Primary title for display, preferring team name for multi-player squads.
+  String primaryDisplayName({required bool isTeamGame}) =>
+      isTeamGame ? (teamLabel ?? displayName) : displayName;
+
+  /// Secondary subtitle under the primary title (team/fighter in 1v1, squad list in team sports).
+  String? secondaryDisplayLabel({required bool isTeamGame}) {
+    if (isTeamGame) {
+      return squadMembers.isEmpty ? null : squadSummary;
+    }
+    return teamLabel;
+  }
+
   /// Formatted label combining player name and team label for single-line summaries.
-  String get fullDisplayName =>
-      teamLabel == null ? displayName : '$displayName ($teamLabel)';
+  String get fullDisplayName {
+    if (hasSquad && teamLabel != null) {
+      return '$teamLabel ($squadSummary)';
+    }
+    return teamLabel == null ? displayName : '$displayName ($teamLabel)';
+  }
 }
 
 /// Explicit compile-time contract every game module implements.
@@ -65,6 +98,29 @@ abstract class GameModule<TDetails> {
   const GameModule();
 
   GameDefinition get definition;
+
+  /// Whether participants represent multi-player teams rather than solo competitors.
+  bool get isTeamGame => false;
+
+  /// Default score metric label (e.g. 'Goals', 'Rounds', 'Points').
+  String get defaultScoreUnit => 'Goals';
+
+  /// Default knockout tiebreaker label (e.g. 'Penalties', 'Tiebreaker').
+  String get defaultTiebreakerLabel => 'Penalties';
+
+  /// Effective sport/game display title, honoring custom game titles configured on the competition.
+  String displayTitleFor(Competition competition) {
+    final custom = competition.scoringConfigJson['customGameName']?.toString().trim();
+    if (custom != null && custom.isNotEmpty) return custom;
+    return definition.name;
+  }
+
+  /// Effective score unit label configured on [competition] or the module's default.
+  String scoreUnitFor(Competition competition) {
+    final custom = competition.scoringConfigJson['scoreUnit']?.toString().trim();
+    if (custom != null && custom.isNotEmpty) return custom;
+    return defaultScoreUnit;
+  }
 
   /// Default scoring configuration JSON for new competitions of this game.
   Map<String, dynamic> defaultScoringConfigJson();

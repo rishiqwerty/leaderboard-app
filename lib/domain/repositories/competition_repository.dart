@@ -1,5 +1,6 @@
 import '../games/game_module.dart';
 import '../models/competition.dart';
+import '../models/football_events.dart';
 import '../models/player.dart';
 import '../models/standings.dart';
 import '../services/schedule_generator.dart';
@@ -37,6 +38,7 @@ abstract interface class CompetitionRepository {
     required Competition competition,
     required List<Player> newPlayersToCreate,
     required List<CompetitionParticipant> participants,
+    List<SquadMember> squadMembers = const [],
     List<GeneratedMatch> generatedMatches = const [],
     GameModule<dynamic>? gameModule,
   });

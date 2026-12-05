@@ -14,6 +14,7 @@ class WinnerPromptSheet extends StatefulWidget {
   const WinnerPromptSheet({
     super.key,
     required this.competition,
+    required this.gameTitle,
     required this.winner,
     required this.profiles,
     required this.standings,
@@ -21,6 +22,7 @@ class WinnerPromptSheet extends StatefulWidget {
   });
 
   final Competition competition;
+  final String gameTitle;
   final TournamentWinner winner;
   final List<ParticipantProfile> profiles;
   final List<StandingRow> standings;
@@ -51,6 +53,7 @@ class _WinnerPromptSheetState extends State<WinnerPromptSheet> {
         style: _style,
         aspectRatio: _aspectRatio,
         customInstructions: _instructionCtrl.text,
+        gameTitle: widget.gameTitle,
       );
 
   @override

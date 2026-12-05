@@ -15,8 +15,10 @@ part 'app_database.g.dart';
     Players,
     Competitions,
     CompetitionParticipants,
+    CompetitionSquadMembers,
     Matches,
     MatchParticipants,
+    MatchGoalEvents,
     FootballMatchDetailsTable,
     PointAdjustments,
     StandingsSnapshots,
@@ -37,7 +39,7 @@ class AppDatabase extends _$AppDatabase {
   factory AppDatabase.inMemory() => AppDatabase(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -49,11 +51,15 @@ class AppDatabase extends _$AppDatabase {
         onUpgrade: (Migrator m, int from, int to) async {
           if (from < 2) {
             await m.alterTable(TableMigration(matches));
-            await _createIndexes();
           }
           if (from < 3) {
             await m.addColumn(competitions, competitions.completedAt);
           }
+          if (from < 4) {
+            await m.createTable(competitionSquadMembers);
+            await m.createTable(matchGoalEvents);
+          }
+          await _createIndexes();
         },
         beforeOpen: (OpeningDetails details) async {
           await customStatement('PRAGMA foreign_keys = ON');
@@ -87,17 +93,57 @@ class AppDatabase extends _$AppDatabase {
       'CREATE INDEX IF NOT EXISTS idx_standings_comp_rank '
       'ON standings_snapshots(competition_id, rank)',
     );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_squad_members_cp '
+      'ON competition_squad_members(competition_participant_id)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_goal_events_comp_player '
+      'ON match_goal_events(competition_id, scorer_player_id)',
+    );
   }
 
   Future<void> _seedDefaultGames() async {
     const seeds = [
       GamesCompanion(
-        id: Value('football_fc27'),
-        name: Value('Football (Digital)'),
-        subtitle: Value('EA SPORTS FC 27 · Solo Control'),
+        id: Value('football_team'),
+        name: Value('Football'),
+        subtitle: Value('Team Squads · Goals & Assists'),
         iconKey: Value('sports_soccer'),
         status: Value('active'),
         sortOrder: Value(1),
+      ),
+      GamesCompanion(
+        id: Value('football_fc27'),
+        name: Value('FC (FIFA)'),
+        subtitle: Value('Football (Digital) · Solo Control'),
+        iconKey: Value('sports_esports'),
+        status: Value('active'),
+        sortOrder: Value(2),
+      ),
+      GamesCompanion(
+        id: Value('tekken'),
+        name: Value('Tekken'),
+        subtitle: Value('Fighting 1v1 · Rounds & Brackets'),
+        iconKey: Value('sports_mma'),
+        status: Value('active'),
+        sortOrder: Value(3),
+      ),
+      GamesCompanion(
+        id: Value('wwe'),
+        name: Value('WWE'),
+        subtitle: Value('Pro Wrestling · 1v1 & Brackets'),
+        iconKey: Value('sports_kabaddi'),
+        status: Value('active'),
+        sortOrder: Value(4),
+      ),
+      GamesCompanion(
+        id: Value('custom_1v1'),
+        name: Value('Custom 1v1 Game'),
+        subtitle: Value('Any Console, Arcade or Tabletop 1v1'),
+        iconKey: Value('videogame_asset'),
+        status: Value('active'),
+        sortOrder: Value(5),
       ),
       GamesCompanion(
         id: Value('basketball'),
@@ -105,7 +151,7 @@ class AppDatabase extends _$AppDatabase {
         subtitle: Value('3v3 & 5v5 tables'),
         iconKey: Value('sports_basketball'),
         status: Value('coming_soon'),
-        sortOrder: Value(2),
+        sortOrder: Value(6),
       ),
       GamesCompanion(
         id: Value('badminton'),
@@ -113,7 +159,7 @@ class AppDatabase extends _$AppDatabase {
         subtitle: Value('Singles & doubles'),
         iconKey: Value('sports_tennis'),
         status: Value('coming_soon'),
-        sortOrder: Value(3),
+        sortOrder: Value(7),
       ),
       GamesCompanion(
         id: Value('cricket'),
@@ -121,19 +167,24 @@ class AppDatabase extends _$AppDatabase {
         subtitle: Value('Net run rate & box cricket cups'),
         iconKey: Value('sports_cricket'),
         status: Value('coming_soon'),
-        sortOrder: Value(4),
+        sortOrder: Value(8),
       ),
     ];
 
     for (final entry in seeds) {
       await into(games).insert(entry, mode: InsertMode.insertOrIgnore);
     }
-    // Keep legacy 'football_fc27' display label updated on existing installs.
-    await (update(games)..where((t) => t.id.equals('football_fc27'))).write(
-      const GamesCompanion(
-        name: Value('Football (Digital)'),
-        subtitle: Value('EA SPORTS FC 27 · Solo Control'),
-      ),
-    );
+    // Keep catalogue labels & ordering synchronized across upgrades while preserving slugs.
+    for (final entry in seeds) {
+      await (update(games)..where((t) => t.id.equals(entry.id.value))).write(
+        GamesCompanion(
+          name: entry.name,
+          subtitle: entry.subtitle,
+          iconKey: entry.iconKey,
+          status: entry.status,
+          sortOrder: entry.sortOrder,
+        ),
+      );
+    }
   }
 }

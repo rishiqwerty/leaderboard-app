@@ -1,6 +1,6 @@
 # Local Database Design
 
-> Status: **Accepted (Phase 4+)** — Schema v3 implemented in Drift with v1→v2 and v2→v3 migrations.
+> Status: **Accepted (Phase 4+)** — Schema v4 implemented in Drift with v1→v2, v2→v3, and v3→v4 migrations.
 
 ## Scope
 
@@ -39,9 +39,9 @@ games (1) ────────< competitions (N)
 ### 1. `games` (Shared catalogue)
 | Column | Type | Constraints | Notes |
 |---|---|---|---|
-| `id` | TEXT | PRIMARY KEY | Stable slug: `'football_fc27'`, `'basketball'`, `'badminton'`, `'cricket'` |
-| `name` | TEXT | NOT NULL | Display name (`'Football'`, `'Basketball'`, etc.) |
-| `subtitle` | TEXT | NOT NULL | e.g. `'EA SPORTS FC 27'`, `'3v3 & 5v5 tables'` |
+| `id` | TEXT | PRIMARY KEY | Stable slug: `'football_team'`, `'football_fc27'`, `'tekken'`, `'wwe'`, `'custom_1v1'`, `'basketball'`, `'badminton'`, `'cricket'` |
+| `name` | TEXT | NOT NULL | Display name (`'Football'`, `'FC (FIFA)'`, `'Tekken'`, `'WWE'`, `'Custom 1v1 Game'`, `'Basketball'`, etc.) |
+| `subtitle` | TEXT | NOT NULL | e.g. `'Team Squads · Goals & Assists'`, `'Football (Digital) · Solo Control'` |
 | `icon_key` | TEXT | NOT NULL | Local icon key (`'sports_soccer'`, etc.) |
 | `status` | TEXT | NOT NULL CHECK (`status IN ('active','coming_soon','disabled')`) | Controls availability on Home |
 | `sort_order` | INTEGER | NOT NULL DEFAULT 0 | Display ordering |
@@ -119,10 +119,10 @@ Unique constraints:
 - `UNIQUE(match_id, competition_participant_id)` (prevents playing self)
 - `UNIQUE(match_id, slot)` (prevents duplicate slot assignment)
 
-### 7. `football_match_details` (Football / EA SPORTS FC 27 module extension)
+### 7. `football_match_details` (Shared head-to-head score extension)
 | Column | Type | Constraints | Notes |
 |---|---|---|---|
-| `match_id` | TEXT | PRIMARY KEY REFERENCES `matches(id)` ON DELETE CASCADE | 1:1 with `matches` where game is `football_fc27` |
+| `match_id` | TEXT | PRIMARY KEY REFERENCES `matches(id)` ON DELETE CASCADE | 1:1 with `matches` for head-to-head score games (`football_team`, `football_fc27`, `tekken`, `wwe`, `custom_1v1`) |
 | `side1_goals` | INTEGER | NOT NULL DEFAULT 0 CHECK (`side1_goals >= 0`) | Home / Player 1 goals |
 | `side2_goals` | INTEGER | NOT NULL DEFAULT 0 CHECK (`side2_goals >= 0`) | Away / Player 2 goals |
 | `period_label` | TEXT | NULLABLE | e.g. `'1st Half'`, `'2nd Half'`, `'FT'`, `'AET'`, `'PENS'` |
@@ -163,6 +163,28 @@ Unique constraints:
 | `value` | TEXT | NOT NULL | Setting value (no secrets stored here) |
 | `updated_at` | INTEGER | NOT NULL | UTC epoch millis |
 
+### 11. `competition_squad_members` (Schema v4)
+| Column | Type | Constraints | Notes |
+|---|---|---|---|
+| `id` | TEXT | PRIMARY KEY | UUIDv4 |
+| `competition_id` | TEXT | NOT NULL REFERENCES `competitions(id)` ON DELETE CASCADE | Owning competition (`UNIQUE(competition_id, player_id)` prevents a player joining two teams) |
+| `competition_participant_id` | TEXT | NOT NULL REFERENCES `competition_participants(id)` ON DELETE CASCADE | Owning team participant slot |
+| `player_id` | TEXT | NOT NULL REFERENCES `players(id)` ON DELETE RESTRICT | Squad player from local directory |
+| `role_label` | TEXT | NULLABLE | e.g. `'Captain'` |
+| `joined_at` | INTEGER | NOT NULL | UTC epoch millis |
+
+### 12. `match_goal_events` (Schema v4)
+| Column | Type | Constraints | Notes |
+|---|---|---|---|
+| `id` | TEXT | PRIMARY KEY | UUIDv4 |
+| `match_id` | TEXT | NOT NULL REFERENCES `matches(id)` ON DELETE CASCADE | Owning match (`UNIQUE(match_id, scorer_player_id)`) |
+| `competition_id` | TEXT | NOT NULL REFERENCES `competitions(id)` ON DELETE CASCADE | Owning competition |
+| `competition_participant_id` | TEXT | NOT NULL REFERENCES `competition_participants(id)` ON DELETE CASCADE | Owning team |
+| `scorer_player_id` | TEXT | NOT NULL REFERENCES `players(id)` ON DELETE RESTRICT | Player who scored or assisted |
+| `goals` | INTEGER | NOT NULL DEFAULT 0 CHECK (`goals >= 0`) | Goals scored in this match |
+| `assists` | INTEGER | NOT NULL DEFAULT 0 CHECK (`assists >= 0`) | Assists in this match |
+| `updated_at` | INTEGER | NOT NULL | UTC epoch millis |
+
 ## Indexes
 
 - `idx_competitions_game_status` on `competitions(game_id, status)`
@@ -171,12 +193,15 @@ Unique constraints:
 - `idx_matches_updated` on `matches(updated_at DESC)` (for Home "Recent games")
 - `idx_match_participants_cp` on `match_participants(competition_participant_id)`
 - `idx_standings_comp_rank` on `standings_snapshots(competition_id, rank)`
+- `idx_squad_members_cp` on `competition_squad_members(competition_participant_id)`
+- `idx_goal_events_comp_player` on `match_goal_events(competition_id, scorer_player_id)`
 
 ## Migrations & data retention
 
-- **Migrations**: Managed via Drift's `schemaVersion` (`3`) and `MigrationStrategy(onCreate, onUpgrade)`.
+- **Migrations**: Managed via Drift's `schemaVersion` (`4`) and `MigrationStrategy(onCreate, onUpgrade)`.
   - `v1 → v2`: Uses `TableMigration(matches)` to expand `matches.stage` CHECK constraint to include `'play_in'` and `'round_of_16'` while preserving all existing matches and dependent child rows. Tested in `database_foundation_test.dart`.
   - `v2 → v3`: Adds `competitions.completed_at` (`INTEGER NULL`) via `m.addColumn(competitions, competitions.completedAt)` to support configurable post-completion score locking.
+  - `v3 → v4`: Creates `competition_squad_members` and `match_goal_events` tables plus `idx_squad_members_cp` and `idx_goal_events_comp_player` indexes, and seeds `football_team`, `football_fc27` (`FC (FIFA)`), `tekken`, `wwe`, and `custom_1v1`.
 - **Deletion vs. archiving**:
   - Deleting a player who has participated in any competition is blocked by `ON DELETE RESTRICT`; the UI offers **Archive Player** (`is_archived = 1`), preserving all historical matches and standings.
   - Deleting a competition with completed matches requires explicit confirmation or defaults to **Archive** (`status = 'archived'`).

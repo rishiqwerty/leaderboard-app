@@ -333,7 +333,7 @@ void main() {
       'Rishav',
     );
     await tester.enterText(
-      find.widgetWithText(TextField, 'FC 27 Club / Team label (optional)'),
+      find.widgetWithText(TextField, 'Club / Team label (optional)'),
       'Real Madrid',
     );
     await tester.ensureVisible(addIcon);
@@ -346,7 +346,7 @@ void main() {
       'Sam',
     );
     await tester.enterText(
-      find.widgetWithText(TextField, 'FC 27 Club / Team label (optional)'),
+      find.widgetWithText(TextField, 'Club / Team label (optional)'),
       'Arsenal',
     );
     await tester.ensureVisible(addIcon);
@@ -565,7 +565,7 @@ void main() {
     // Swiping left slides smoothly from Overview to Table tab via PageView.
     await tester.fling(find.byType(PageView), const Offset(-320, 0), 800);
     await tester.pumpAndSettle();
-    expect(find.text('Football (Digital) · Points Table'), findsOneWidget);
+    expect(find.text('FC (FIFA) · Points Table'), findsOneWidget);
 
     await tester.tap(find.text('Matches'));
     await tester.pumpAndSettle();
@@ -715,6 +715,178 @@ void main() {
       tester.getTopLeft(find.text('Scorekeeper')).dy,
       greaterThanOrEqualTo(appBarBottom()),
     );
+
+    await disposeApp(tester, db);
+  });
+
+  testWidgets('Allows adding/editing team label for existing local player in Create Competition', (
+    tester,
+  ) async {
+    final db = AppDatabase.inMemory();
+    await pumpMobileApp(tester, db);
+
+    // Seed an existing local player via Players directory.
+    await tester.tap(find.byTooltip('Players directory'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Add player'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Player / Team Name'),
+      'Rishav',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Save Player'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+
+    // Open Create tournament and pick existing player 'Rishav'.
+    await tester.tap(find.text('New'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Tournament Name'),
+      'Existing Team Cup',
+    );
+
+    final chip = find.widgetWithText(ActionChip, 'Rishav');
+    await tester.dragUntilVisible(
+      chip,
+      find.byType(ListView),
+      const Offset(0, -180),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(chip);
+    await tester.pumpAndSettle();
+
+    // Tap edit team / label on picked existing player.
+    final editTeamBtn = find.byTooltip('Edit team / label').first;
+    await tester.ensureVisible(editTeamBtn);
+    await tester.pumpAndSettle();
+    await tester.tap(editTeamBtn);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      'Real Madrid',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Real Madrid'), findsOneWidget);
+
+    await disposeApp(tester, db);
+  });
+
+  testWidgets('Team Football creates multi-player squads and logs goals & assists', (
+    tester,
+  ) async {
+    final db = AppDatabase.inMemory();
+    await pumpMobileApp(tester, db);
+
+    await tester.tap(find.text('New'));
+    await tester.pumpAndSettle();
+
+    // Select Football (Team Squads) preset.
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Football (Team Squads)').last);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Tournament Name'),
+      'Sunday Pitch Cup',
+    );
+
+    // Add Team 1: Northside FC (Atul, Karan)
+    await tester.dragUntilVisible(
+      find.widgetWithText(TextField, 'Team Name'),
+      find.byType(ListView),
+      const Offset(0, -180),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Team Name'),
+      'Northside FC',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Add squad player'),
+      'Atul',
+    );
+    await tester.tap(find.text('Squad +'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Add squad player'),
+      'Karan',
+    );
+    await tester.tap(find.text('Squad +'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Add Team'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add Team'));
+    await tester.pumpAndSettle();
+
+    // Add Team 2: Southside (Sagar, Faiz)
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Team Name'),
+      'Southside',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Add squad player'),
+      'Sagar',
+    );
+    await tester.tap(find.text('Squad +'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Add Team'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add Team'));
+    await tester.pumpAndSettle();
+
+    final createBtn = find.widgetWithText(
+      FilledButton,
+      'Create Tournament & Generate Fixtures',
+    );
+    await tester.dragUntilVisible(
+      createBtn,
+      find.byType(ListView),
+      const Offset(0, -240),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(createBtn);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Open Tournament'));
+    await tester.pumpAndSettle();
+    expect(find.text('TEAMS'), findsOneWidget);
+    expect(find.text('Northside FC vs Southside'), findsOneWidget);
+
+    await tester.tap(find.text('Matches'));
+    await tester.pumpAndSettle();
+    expect(find.text('PLAYER GOALS & ASSISTS (OPTIONAL)'), findsOneWidget);
+
+    // Increment Atul's Goal once via the G '+' stepper -> auto bumps Northside FC score to 1.
+    final gHeader = find.text('PLAYER GOALS & ASSISTS (OPTIONAL)');
+    await tester.ensureVisible(gHeader);
+    await tester.pumpAndSettle();
+    final miniPlus = find.descendant(
+      of: find.ancestor(of: gHeader, matching: find.byType(Container)).first,
+      matching: find.byIcon(Symbols.add),
+    );
+    await tester.tap(miniPlus.first);
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Save Result'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save Result'));
+    await tester.pumpAndSettle();
+
+    // Verify Points Table shows TEAM header & Top scorers & assists leaderboard.
+    await tester.tap(find.text('Table'));
+    await tester.pumpAndSettle();
+    expect(find.text('TEAM'), findsOneWidget);
+    expect(find.text('Top scorers & assists'), findsOneWidget);
+    expect(find.text('1G · 0A'), findsOneWidget);
 
     await disposeApp(tester, db);
   });

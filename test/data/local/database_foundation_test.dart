@@ -14,6 +14,7 @@ import 'package:points_table/data/local/repositories/drift_settings_repository.d
 import 'package:points_table/domain/games/game_module.dart';
 import 'package:points_table/domain/models/app_settings.dart';
 import 'package:points_table/domain/models/competition.dart';
+import 'package:points_table/domain/models/football_events.dart';
 import 'package:points_table/domain/models/game_definition.dart';
 import 'package:points_table/domain/models/match_record.dart';
 import 'package:points_table/domain/models/player.dart';
@@ -26,10 +27,24 @@ import 'package:points_table/games/football/football_module.dart';
 import 'package:sqlite3/sqlite3.dart' as sql;
 
 void main() {
+  const footballTeam = FootballTeamModule();
   const football = FootballModule();
-  final gameRegistry = GameRegistry(const [football]);
+  const tekken = TekkenModule();
+  const wwe = WweModule();
+  const custom1v1 = Custom1v1Module();
+  final gameRegistry = GameRegistry(const [
+    footballTeam,
+    football,
+    tekken,
+    wwe,
+    custom1v1,
+  ]);
   final detailsRegistry = LocalGameDetailsRegistry(const [
-    FootballLocalDetailsAdapter(),
+    FootballLocalDetailsAdapter(gameId: FootballTeamModule.gameSlug),
+    FootballLocalDetailsAdapter(gameId: FootballModule.gameSlug),
+    FootballLocalDetailsAdapter(gameId: TekkenModule.gameSlug),
+    FootballLocalDetailsAdapter(gameId: WweModule.gameSlug),
+    FootballLocalDetailsAdapter(gameId: Custom1v1Module.gameSlug),
   ]);
   final now = DateTime.utc(2026, 12, 4, 18);
 
@@ -59,16 +74,20 @@ void main() {
     await db.close();
   });
 
-  test('seeds game catalogue with Football FC 27 active and upcoming sports', () async {
+  test('seeds game catalogue with Football, 1v1 digital presets, and upcoming sports', () async {
     final games = await gameRepo.listGames();
     expect(games.map((g) => g.id).toList(), [
+      'football_team',
       'football_fc27',
+      'tekken',
+      'wwe',
+      'custom_1v1',
       'basketball',
       'badminton',
       'cricket',
     ]);
-    expect(games.first.isActive, isTrue);
-    expect(games.skip(1).every((g) => !g.isActive), isTrue);
+    expect(games.take(5).every((g) => g.isActive), isTrue);
+    expect(games.skip(5).every((g) => !g.isActive), isTrue);
   });
 
   test('player CRUD, archive behavior, and history protection', () async {
@@ -354,8 +373,8 @@ void main() {
     );
   });
 
-  test('enforces SQLite foreign keys, CHECK constraints, and schemaVersion v3', () async {
-    expect(db.schemaVersion, 3);
+  test('enforces SQLite foreign keys, CHECK constraints, and schemaVersion v4', () async {
+    expect(db.schemaVersion, 4);
     final fkResult = await db.customSelect('PRAGMA foreign_keys').getSingle();
     expect(fkResult.data['foreign_keys'], 1);
 
@@ -766,5 +785,238 @@ void main() {
       completedComp.copyWith(name: 'Renamed Lock Cup', updatedAt: currentClock),
     );
     expect((await compRepo.findById(comp.id))?.name, 'Renamed Lock Cup');
+  });
+
+  test('Team Football squads, goal/assist logging, validation & backup round-trip', () async {
+    final p1 = Player(
+      id: 'pt1',
+      displayName: 'Atul',
+      shortCode: 'AT',
+      badgeColorKey: BadgeColorKey.primary,
+      isArchived: false,
+      createdAt: now,
+      updatedAt: now,
+    );
+    final p2 = Player(
+      id: 'pt2',
+      displayName: 'Karan',
+      shortCode: 'KA',
+      badgeColorKey: BadgeColorKey.secondary,
+      isArchived: false,
+      createdAt: now,
+      updatedAt: now,
+    );
+    final p3 = Player(
+      id: 'pt3',
+      displayName: 'Sagar',
+      shortCode: 'SA',
+      badgeColorKey: BadgeColorKey.tertiary,
+      isArchived: false,
+      createdAt: now,
+      updatedAt: now,
+    );
+    final p4 = Player(
+      id: 'pt4',
+      displayName: 'Faiz',
+      shortCode: 'FA',
+      badgeColorKey: BadgeColorKey.variant,
+      isArchived: false,
+      createdAt: now,
+      updatedAt: now,
+    );
+
+    final comp = Competition(
+      id: 'comp-team-1',
+      gameId: FootballTeamModule.gameSlug,
+      name: 'Pitch 5s Cup',
+      format: CompetitionFormat.league,
+      status: CompetitionStatus.active,
+      scoringConfigJson: footballTeam.defaultScoringConfigJson(),
+      createdAt: now,
+      updatedAt: now,
+    );
+    final cp1 = CompetitionParticipant(
+      id: 'cpt1',
+      competitionId: comp.id,
+      playerId: p1.id,
+      displayAlias: 'Northside FC',
+      seed: 1,
+      status: ParticipantStatus.active,
+      joinedAt: now,
+    );
+    final cp2 = CompetitionParticipant(
+      id: 'cpt2',
+      competitionId: comp.id,
+      playerId: p3.id,
+      displayAlias: 'Southside United',
+      seed: 2,
+      status: ParticipantStatus.active,
+      joinedAt: now,
+    );
+    final squads = [
+      SquadMember(
+        id: 'sm1',
+        competitionId: comp.id,
+        competitionParticipantId: cp1.id,
+        playerId: p1.id,
+        roleLabel: 'Captain',
+        joinedAt: now,
+      ),
+      SquadMember(
+        id: 'sm2',
+        competitionId: comp.id,
+        competitionParticipantId: cp1.id,
+        playerId: p2.id,
+        joinedAt: now,
+      ),
+      SquadMember(
+        id: 'sm3',
+        competitionId: comp.id,
+        competitionParticipantId: cp2.id,
+        playerId: p3.id,
+        roleLabel: 'Captain',
+        joinedAt: now,
+      ),
+      SquadMember(
+        id: 'sm4',
+        competitionId: comp.id,
+        competitionParticipantId: cp2.id,
+        playerId: p4.id,
+        joinedAt: now,
+      ),
+    ];
+    final matches = const ScheduleGenerator().generate(
+      competition: comp,
+      participants: [cp1, cp2],
+      idFactory: () => 'tm-${comp.id}-${DateTime.now().microsecondsSinceEpoch}',
+      now: now,
+    );
+    final match = matches.single.match;
+    final matchParts = matches.single.participants;
+
+    await compRepo.createCompetitionWithParticipants(
+      competition: comp,
+      newPlayersToCreate: [p1, p2, p3, p4],
+      participants: [cp1, cp2],
+      squadMembers: squads,
+      generatedMatches: matches,
+      gameModule: footballTeam,
+    );
+
+    final loadedProfiles = await compRepo.listParticipants(comp.id);
+    expect(loadedProfiles.first.squadMembers.map((e) => e.displayName), ['Atul', 'Karan']);
+    expect(loadedProfiles.first.primaryLabel, 'Northside FC');
+
+    final completedMatch = MatchRecord(
+      id: match.id,
+      competitionId: comp.id,
+      stage: match.stage,
+      roundNumber: match.roundNumber,
+      matchLabel: match.matchLabel,
+      status: MatchStatus.completed,
+      playedAt: now,
+      version: match.version,
+      createdAt: match.createdAt,
+      updatedAt: now,
+    );
+
+    // Reject logged goals exceeding team match goals.
+    await expectLater(
+      () => matchRepo.saveMatchWithDetails(
+        match: completedMatch,
+        participants: matchParts,
+        details: FootballMatchDetails(
+          matchId: match.id,
+          side1Goals: 1,
+          side2Goals: 0,
+          updatedAt: now,
+        ),
+        gameModule: footballTeam,
+        goalEvents: [
+          MatchGoalEvent(
+            id: 'ge-bad',
+            matchId: match.id,
+            competitionId: comp.id,
+            competitionParticipantId: cp1.id,
+            scorerPlayerId: p1.id,
+            goals: 2,
+            assists: 0,
+            updatedAt: now,
+          ),
+        ],
+      ),
+      throwsA(isA<DomainValidationException>()),
+    );
+
+    // Save valid 2-1 score with goals + assists.
+    await matchRepo.saveMatchWithDetails(
+      match: completedMatch,
+      participants: matchParts,
+      details: FootballMatchDetails(
+        matchId: match.id,
+        side1Goals: 2,
+        side2Goals: 1,
+        updatedAt: now,
+      ),
+      gameModule: footballTeam,
+      goalEvents: [
+        MatchGoalEvent(
+          id: 'ge1',
+          matchId: match.id,
+          competitionId: comp.id,
+          competitionParticipantId: cp1.id,
+          scorerPlayerId: p1.id,
+          goals: 2,
+          assists: 0,
+          updatedAt: now,
+        ),
+        MatchGoalEvent(
+          id: 'ge2',
+          matchId: match.id,
+          competitionId: comp.id,
+          competitionParticipantId: cp1.id,
+          scorerPlayerId: p2.id,
+          goals: 0,
+          assists: 1,
+          updatedAt: now,
+        ),
+      ],
+    );
+
+    final goalStats = await matchRepo.watchCompetitionPlayerGoalStats(comp.id).first;
+    expect(goalStats.length, 2);
+    expect(goalStats.first.playerId, p1.id);
+    expect(goalStats.first.goals, 2);
+    expect(goalStats[1].playerId, p2.id);
+    expect(goalStats[1].assists, 1);
+
+    // Backup export + restore preserves squads and goal events.
+    final jsonBackup = await backupRepo.exportToJson();
+    final restoreSummary = await backupRepo.restoreFromJson(jsonBackup);
+    expect(restoreSummary.playersCount, 4);
+    expect(restoreSummary.competitionsCount, 1);
+    final restoredStats =
+        await matchRepo.watchCompetitionPlayerGoalStats(comp.id).first;
+    expect(restoredStats.first.goals, 2);
+  });
+
+  test('Tekken, WWE, and Custom 1v1 presets use shared engine with custom metadata', () {
+    final customComp = Competition(
+      id: 'c-custom',
+      gameId: Custom1v1Module.gameSlug,
+      name: 'Friday Arcade',
+      format: CompetitionFormat.league,
+      status: CompetitionStatus.active,
+      scoringConfigJson: const FootballScoringConfig(
+        customGameName: 'Mortal Kombat 1',
+        scoreUnit: 'Rounds',
+      ).toJson(),
+      createdAt: now,
+      updatedAt: now,
+    );
+    expect(custom1v1.displayTitleFor(customComp), 'Mortal Kombat 1');
+    expect(custom1v1.scoreUnitFor(customComp), 'Rounds');
+    expect(tekken.defaultScoreUnit, 'Rounds');
+    expect(wwe.defaultTiebreakerLabel, 'Overtime');
   });
 }

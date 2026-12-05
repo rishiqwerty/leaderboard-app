@@ -7,6 +7,7 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../../app/providers.dart';
 import '../../domain/models/competition.dart';
+import '../../domain/models/football_events.dart';
 import '../../domain/models/game_definition.dart';
 import '../../domain/models/player.dart';
 import '../../domain/models/validation_result.dart';
@@ -17,18 +18,30 @@ import '../../ui/theme/varsity_cobalt_tokens.dart';
 import '../../ui/widgets/glass_app_bar.dart';
 import '../../ui/widgets/participant_avatar.dart';
 
+class _DraftSquadMember {
+  const _DraftSquadMember({required this.player, required this.isNewPlayer});
+
+  final Player player;
+  final bool isNewPlayer;
+}
+
 class _DraftParticipant {
   _DraftParticipant({
     required this.player,
     required this.isNewPlayer,
     this.displayAlias,
     this.groupLabel = 'A',
-  });
+    List<_DraftSquadMember>? squadMembers,
+  }) : squadMembers = squadMembers ?? [];
 
-  final Player player;
-  final bool isNewPlayer;
+  Player player;
+  bool isNewPlayer;
   String? displayAlias;
   String groupLabel;
+  List<_DraftSquadMember> squadMembers;
+
+  String get entryTitle =>
+      squadMembers.isNotEmpty ? (displayAlias ?? player.displayName) : player.displayName;
 }
 
 class CreateCompetitionScreen extends ConsumerStatefulWidget {
@@ -44,14 +57,17 @@ class CreateCompetitionScreen extends ConsumerStatefulWidget {
 class _CreateCompetitionScreenState
     extends ConsumerState<CreateCompetitionScreen> {
   final _nameCtrl = TextEditingController();
+  final _customGameCtrl = TextEditingController();
   final _inlinePlayerCtrl = TextEditingController();
   final _inlineAliasCtrl = TextEditingController();
+  final _teamNameCtrl = TextEditingController();
   final _winPtsCtrl = TextEditingController(text: '3');
   final _drawPtsCtrl = TextEditingController(text: '1');
   final _lossPtsCtrl = TextEditingController(text: '0');
   final _cutoffCtrl = TextEditingController(text: '4');
 
   String _selectedGameId = FootballModule.gameSlug;
+  String _customScoreUnit = 'Points';
   CompetitionFormat _format = CompetitionFormat.league;
   KnockoutNineStrategy _nineStrategy = KnockoutNineStrategy.playInForEighth;
   String? _playInPlayer1Id;
@@ -62,8 +78,25 @@ class _CreateCompetitionScreenState
   int _groupsKoCutoff = 4;
   BadgeColorKey _inlineColor = BadgeColorKey.primary;
   final List<_DraftParticipant> _participants = [];
+  final List<_DraftSquadMember> _draftSquad = [];
   bool _isSaving = false;
   String? _errorMessage;
+
+  bool get _isTeamSport => _selectedGameId == FootballTeamModule.gameSlug;
+
+  String get _aliasFieldLabel => switch (_selectedGameId) {
+        TekkenModule.gameSlug => 'Fighter / Character label (optional)',
+        WweModule.gameSlug => 'Superstar / Faction label (optional)',
+        Custom1v1Module.gameSlug => 'Team / Character label (optional)',
+        _ => 'Club / Team label (optional)',
+      };
+
+  String get _aliasFieldHint => switch (_selectedGameId) {
+        TekkenModule.gameSlug => 'e.g. Kazuya / Jin',
+        WweModule.gameSlug => 'e.g. Roman Reigns',
+        Custom1v1Module.gameSlug => 'e.g. Team Red / Character',
+        _ => 'e.g. Real Madrid',
+      };
 
   @override
   void initState() {
@@ -76,8 +109,10 @@ class _CreateCompetitionScreenState
   @override
   void dispose() {
     _nameCtrl.dispose();
+    _customGameCtrl.dispose();
     _inlinePlayerCtrl.dispose();
     _inlineAliasCtrl.dispose();
+    _teamNameCtrl.dispose();
     _winPtsCtrl.dispose();
     _drawPtsCtrl.dispose();
     _lossPtsCtrl.dispose();
@@ -151,7 +186,9 @@ class _CreateCompetitionScreenState
                       (g) => DropdownMenuItem(
                         value: g.id,
                         child: Text(
-                          '${g.name} · ${g.subtitle}',
+                          g.id == FootballTeamModule.gameSlug
+                              ? 'Football (Team Squads)'
+                              : g.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -159,11 +196,55 @@ class _CreateCompetitionScreenState
                     )
                     .toList(),
                 onChanged: (value) {
-                  if (value != null) setState(() => _selectedGameId = value);
+                  if (value != null && value != _selectedGameId) {
+                    final wasTeam = _isTeamSport;
+                    final willBeTeam = value == FootballTeamModule.gameSlug;
+                    setState(() {
+                      _selectedGameId = value;
+                      if (wasTeam != willBeTeam) {
+                        _participants.clear();
+                        _draftSquad.clear();
+                        _playInPlayer1Id = null;
+                        _playInPlayer2Id = null;
+                        _extraPlayerId = null;
+                        _hasConfirmedOddChoice = false;
+                      }
+                    });
+                  }
                 },
               );
             },
           ),
+          if (_selectedGameId == Custom1v1Module.gameSlug) ...[
+            const SizedBox(height: VarsityCobaltSpacing.gutterMd),
+            TextField(
+              controller: _customGameCtrl,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(
+                labelText: 'Game Title (optional)',
+                hintText: 'e.g. eFootball, Mortal Kombat, NBA 2K',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+            Text(
+              'Score unit',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+            ),
+            const SizedBox(height: VarsityCobaltSpacing.gutterXs),
+            Wrap(
+              spacing: VarsityCobaltSpacing.gutterSm,
+              children: ['Points', 'Goals', 'Rounds', 'Sets'].map((unit) {
+                return ChoiceChip(
+                  label: Text(unit),
+                  selected: _customScoreUnit == unit,
+                  onSelected: (_) => setState(() => _customScoreUnit = unit),
+                );
+              }).toList(),
+            ),
+          ],
           const SizedBox(height: VarsityCobaltSpacing.gutterMd),
 
           // Tournament Name
@@ -350,12 +431,14 @@ class _CreateCompetitionScreenState
           ),
           const SizedBox(height: VarsityCobaltSpacing.gutterLg),
 
-          // Inline Player Entry (Manual fill during tournament creation)
+          // Inline Player / Team Squad Entry
           Row(
             children: [
               Expanded(
                 child: Text(
-                  'Add players (${_participants.length} selected)',
+                  _isTeamSport
+                      ? 'Add teams (${_participants.length} teams)'
+                      : 'Add players (${_participants.length} selected)',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
               ),
@@ -368,133 +451,141 @@ class _CreateCompetitionScreenState
             ],
           ),
           const SizedBox(height: VarsityCobaltSpacing.gutterSm),
-          Container(
-            padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterMd),
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainerLowest,
-              borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
-              border: Border.all(color: scheme.outlineVariant),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                TextField(
-                  controller: _inlinePlayerCtrl,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(
-                    labelText: 'New player name',
-                    hintText: 'e.g. Rishav',
-                    border: OutlineInputBorder(),
+          if (_isTeamSport)
+            _buildTeamSquadBuilderCard(context, scheme, existingPlayersAsync)
+          else ...[
+            Container(
+              padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterMd),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerLowest,
+                borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
+                border: Border.all(color: scheme.outlineVariant),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextField(
+                    controller: _inlinePlayerCtrl,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: const InputDecoration(
+                      labelText: 'New player name',
+                      hintText: 'e.g. Rishav',
+                      border: OutlineInputBorder(),
+                    ),
+                    onSubmitted: (_) => _addInlinePlayer(),
                   ),
-                  onSubmitted: (_) => _addInlinePlayer(),
-                ),
-                const SizedBox(height: VarsityCobaltSpacing.gutterSm),
-                TextField(
-                  controller: _inlineAliasCtrl,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(
-                    labelText: 'FC 27 Club / Team label (optional)',
-                    hintText: 'e.g. Real Madrid',
-                    border: OutlineInputBorder(),
+                  const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+                  TextField(
+                    controller: _inlineAliasCtrl,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: InputDecoration(
+                      labelText: _aliasFieldLabel,
+                      hintText: _aliasFieldHint,
+                      border: const OutlineInputBorder(),
+                    ),
+                    onSubmitted: (_) => _addInlinePlayer(),
                   ),
-                  onSubmitted: (_) => _addInlinePlayer(),
-                ),
-                const SizedBox(height: VarsityCobaltSpacing.gutterSm),
-                Row(
-                  children: [
-                    Expanded(
-                      child: SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: BadgeColorKey.values.map((key) {
-                            return Padding(
-                              padding: const EdgeInsets.only(right: 6),
-                              child: ChoiceChip(
-                                label: Text(key.value),
-                                selected: _inlineColor == key,
-                                onSelected: (_) =>
-                                    setState(() => _inlineColor = key),
-                              ),
-                            );
-                          }).toList(),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: VarsityCobaltSpacing.gutterSm),
-                    FilledButton.tonalIcon(
-                      onPressed: _addInlinePlayer,
-                      icon: const Icon(Symbols.person_add, size: 18),
-                      label: const Text('Add'),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-
-          // Existing Players Quick Picker
-          existingPlayersAsync.when(
-            loading: () => const SizedBox.shrink(),
-            error: (_, _) => const SizedBox.shrink(),
-            data: (existing) {
-              final selectedIds = _participants.map((p) => p.player.id).toSet();
-              final available = existing
-                  .where((p) => !selectedIds.contains(p.id))
-                  .toList();
-              if (available.isEmpty) return const SizedBox.shrink();
-              return Padding(
-                padding: const EdgeInsets.only(
-                  top: VarsityCobaltSpacing.gutterMd,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Or pick existing local players',
-                      style: Theme.of(context).textTheme.bodySmall
-                          ?.copyWith(color: scheme.onSurfaceVariant),
-                    ),
-                    const SizedBox(height: VarsityCobaltSpacing.gutterXs),
-                    Wrap(
-                      spacing: VarsityCobaltSpacing.gutterSm,
-                      runSpacing: VarsityCobaltSpacing.gutterXs,
-                      children: available.map((player) {
-                        return ActionChip(
-                          avatar: ParticipantAvatar(
-                            shortCode: player.shortCode,
-                            colorKey: player.badgeColorKey,
-                            size: 22,
-                          ),
-                          label: Text(player.displayName),
-                          onPressed: () {
-                            setState(() {
-                              _participants.add(
-                                _DraftParticipant(
-                                  player: player,
-                                  isNewPlayer: false,
-                                  groupLabel: _participants.length.isEven
-                                      ? 'A'
-                                      : 'B',
+                  const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: BadgeColorKey.values.map((key) {
+                              return Padding(
+                                padding: const EdgeInsets.only(right: 6),
+                                child: ChoiceChip(
+                                  label: Text(key.value),
+                                  selected: _inlineColor == key,
+                                  onSelected: (_) =>
+                                      setState(() => _inlineColor = key),
                                 ),
                               );
-                              _hasConfirmedOddChoice = false;
-                            });
-                          },
-                        );
-                      }).toList(),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
+                            }).toList(),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: VarsityCobaltSpacing.gutterSm),
+                      FilledButton.tonalIcon(
+                        onPressed: _addInlinePlayer,
+                        icon: const Icon(Symbols.person_add, size: 18),
+                        label: const Text('Add'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
 
-          // Selected Participants List
+            // Existing Players Quick Picker
+            existingPlayersAsync.when(
+              loading: () => const SizedBox.shrink(),
+              error: (_, _) => const SizedBox.shrink(),
+              data: (existing) {
+                final selectedIds =
+                    _participants.map((p) => p.player.id).toSet();
+                final available = existing
+                    .where((p) => !selectedIds.contains(p.id))
+                    .toList();
+                if (available.isEmpty) return const SizedBox.shrink();
+                return Padding(
+                  padding: const EdgeInsets.only(
+                    top: VarsityCobaltSpacing.gutterMd,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Or pick existing local players',
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: scheme.onSurfaceVariant),
+                      ),
+                      const SizedBox(height: VarsityCobaltSpacing.gutterXs),
+                      Wrap(
+                        spacing: VarsityCobaltSpacing.gutterSm,
+                        runSpacing: VarsityCobaltSpacing.gutterXs,
+                        children: available.map((player) {
+                          return ActionChip(
+                            avatar: ParticipantAvatar(
+                              shortCode: player.shortCode,
+                              colorKey: player.badgeColorKey,
+                              size: 22,
+                            ),
+                            label: Text(player.displayName),
+                            onPressed: () {
+                              setState(() {
+                                _participants.add(
+                                  _DraftParticipant(
+                                    player: player,
+                                    isNewPlayer: false,
+                                    groupLabel: _participants.length.isEven
+                                        ? 'A'
+                                        : 'B',
+                                  ),
+                                );
+                                _hasConfirmedOddChoice = false;
+                              });
+                            },
+                          );
+                        }).toList(),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ],
+
+          // Selected Participants / Teams List
           if (_participants.isNotEmpty) ...[
             const SizedBox(height: VarsityCobaltSpacing.gutterMd),
             ..._participants.asMap().entries.map((entry) {
               final idx = entry.key;
               final item = entry.value;
+              final squadText = item.squadMembers
+                  .map((m) => m.player.displayName)
+                  .join(', ');
               return Padding(
                 padding: const EdgeInsets.only(
                   bottom: VarsityCobaltSpacing.gutterSm,
@@ -506,17 +597,33 @@ class _CreateCompetitionScreenState
                     side: BorderSide(color: scheme.outlineVariant),
                   ),
                   child: ListTile(
+                    onTap: () => _isTeamSport
+                        ? _editTeamSquadDialog(idx)
+                        : _editParticipantAliasDialog(idx),
                     leading: ParticipantAvatar(
-                      shortCode: item.player.shortCode,
+                      shortCode: _isTeamSport
+                          ? Player.deriveShortCode(item.entryTitle)
+                          : item.player.shortCode,
                       colorKey: item.player.badgeColorKey,
                     ),
                     title: Text(
-                      item.player.displayName,
+                      item.entryTitle,
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
-                    subtitle: item.displayAlias != null
-                        ? Text(item.displayAlias!)
-                        : null,
+                    subtitle: _isTeamSport
+                        ? Text(
+                            '${item.squadMembers.length} players · $squadText',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          )
+                        : Text(
+                            item.displayAlias ?? 'Tap to add team / club',
+                            style: TextStyle(
+                              color: item.displayAlias != null
+                                  ? scheme.onSurfaceVariant
+                                  : scheme.primary,
+                            ),
+                          ),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -540,6 +647,15 @@ class _CreateCompetitionScreenState
                               }
                             },
                           ),
+                        IconButton(
+                          icon: const Icon(Symbols.edit, size: 18),
+                          tooltip: _isTeamSport
+                              ? 'Edit team & squad'
+                              : 'Edit team / label',
+                          onPressed: () => _isTeamSport
+                              ? _editTeamSquadDialog(idx)
+                              : _editParticipantAliasDialog(idx),
+                        ),
                         IconButton(
                           icon: const Icon(Symbols.close, size: 18),
                           tooltip: 'Remove',
@@ -621,6 +737,455 @@ class _CreateCompetitionScreenState
     });
   }
 
+  Set<String> get _assignedSquadPlayerIds => {
+        for (final p in _participants) ...[
+          p.player.id,
+          for (final sm in p.squadMembers) sm.player.id,
+        ],
+        for (final sm in _draftSquad) sm.player.id,
+      };
+
+  Widget _buildTeamSquadBuilderCard(
+    BuildContext context,
+    ColorScheme scheme,
+    AsyncValue<List<Player>> existingPlayersAsync,
+  ) {
+    return Container(
+      padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterMd),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            controller: _teamNameCtrl,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(
+              labelText: 'Team Name',
+              hintText: 'e.g. Northside FC',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: BadgeColorKey.values.map((key) {
+                return Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ChoiceChip(
+                    label: Text(key.value),
+                    selected: _inlineColor == key,
+                    onSelected: (_) => setState(() => _inlineColor = key),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+          const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _inlinePlayerCtrl,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(
+                    labelText: 'Add squad player',
+                    hintText: 'e.g. Atul',
+                    border: OutlineInputBorder(),
+                  ),
+                  onSubmitted: (_) => _addInlineSquadPlayer(),
+                ),
+              ),
+              const SizedBox(width: VarsityCobaltSpacing.gutterSm),
+              FilledButton.tonalIcon(
+                onPressed: _addInlineSquadPlayer,
+                icon: const Icon(Symbols.person_add, size: 18),
+                label: const Text('Squad +'),
+              ),
+            ],
+          ),
+          existingPlayersAsync.when(
+            loading: () => const SizedBox.shrink(),
+            error: (_, _) => const SizedBox.shrink(),
+            data: (existing) {
+              final used = _assignedSquadPlayerIds;
+              final available =
+                  existing.where((p) => !used.contains(p.id)).toList();
+              if (available.isEmpty) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsets.only(
+                  top: VarsityCobaltSpacing.gutterSm,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Pick existing players for squad',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                    ),
+                    const SizedBox(height: VarsityCobaltSpacing.gutterXs),
+                    Wrap(
+                      spacing: VarsityCobaltSpacing.gutterSm,
+                      runSpacing: VarsityCobaltSpacing.gutterXs,
+                      children: available.map((player) {
+                        return ActionChip(
+                          avatar: ParticipantAvatar(
+                            shortCode: player.shortCode,
+                            colorKey: player.badgeColorKey,
+                            size: 22,
+                          ),
+                          label: Text(player.displayName),
+                          onPressed: () {
+                            setState(() {
+                              _errorMessage = null;
+                              _draftSquad.add(
+                                _DraftSquadMember(
+                                  player: player,
+                                  isNewPlayer: false,
+                                ),
+                              );
+                            });
+                          },
+                        );
+                      }).toList(),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+          if (_draftSquad.isNotEmpty) ...[
+            const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+            Text(
+              'Squad (${_draftSquad.length})',
+              style: Theme.of(context).textTheme.labelMedium,
+            ),
+            const SizedBox(height: VarsityCobaltSpacing.gutterXs),
+            Wrap(
+              spacing: VarsityCobaltSpacing.gutterSm,
+              runSpacing: VarsityCobaltSpacing.gutterXs,
+              children: _draftSquad.asMap().entries.map((entry) {
+                final mIdx = entry.key;
+                final member = entry.value;
+                return InputChip(
+                  avatar: ParticipantAvatar(
+                    shortCode: member.player.shortCode,
+                    colorKey: member.player.badgeColorKey,
+                    size: 20,
+                  ),
+                  label: Text(
+                    mIdx == 0
+                        ? '${member.player.displayName} (C)'
+                        : member.player.displayName,
+                  ),
+                  onDeleted: () => setState(() => _draftSquad.removeAt(mIdx)),
+                );
+              }).toList(),
+            ),
+          ],
+          const SizedBox(height: VarsityCobaltSpacing.gutterMd),
+          FilledButton.tonalIcon(
+            onPressed: _addTeamFromBuilder,
+            icon: const Icon(Symbols.group_add, size: 18),
+            label: const Text('Add Team'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _addInlineSquadPlayer() {
+    final name = _inlinePlayerCtrl.text.trim();
+    if (name.isEmpty) {
+      setState(() => _errorMessage = 'Enter a squad player name first.');
+      return;
+    }
+    final duplicateInTeam = _draftSquad.any(
+      (m) => m.player.displayName.toLowerCase() == name.toLowerCase(),
+    );
+    final duplicateOtherTeam = _participants.any(
+      (p) => p.squadMembers.any(
+        (m) => m.player.displayName.toLowerCase() == name.toLowerCase(),
+      ),
+    );
+    if (duplicateInTeam || duplicateOtherTeam) {
+      setState(() => _errorMessage = '$name is already on a team.');
+      return;
+    }
+    final now = DateTime.now().toUtc();
+    final newPlayer = Player(
+      id: ref.read(uuidProvider).v4(),
+      displayName: name,
+      shortCode: Player.deriveShortCode(name),
+      badgeColorKey: _inlineColor,
+      isArchived: false,
+      createdAt: now,
+      updatedAt: now,
+    );
+    setState(() {
+      _errorMessage = null;
+      _draftSquad.add(_DraftSquadMember(player: newPlayer, isNewPlayer: true));
+      _inlinePlayerCtrl.clear();
+    });
+  }
+
+  void _addTeamFromBuilder() {
+    final teamName = _teamNameCtrl.text.trim();
+    if (teamName.isEmpty) {
+      setState(() => _errorMessage = 'Enter a team name before adding.');
+      return;
+    }
+    if (_draftSquad.isEmpty) {
+      setState(
+        () => _errorMessage = 'Add at least 1 squad player for $teamName.',
+      );
+      return;
+    }
+    final dupTeam = _participants.any(
+      (p) => p.entryTitle.toLowerCase() == teamName.toLowerCase(),
+    );
+    if (dupTeam) {
+      setState(() => _errorMessage = '$teamName is already added.');
+      return;
+    }
+    final captain = _draftSquad.first;
+    final teamColorPlayer = captain.player.copyWith(
+      badgeColorKey: _inlineColor,
+    );
+    final updatedMembers = [
+      _DraftSquadMember(
+        player: captain.isNewPlayer ? teamColorPlayer : captain.player,
+        isNewPlayer: captain.isNewPlayer,
+      ),
+      ..._draftSquad.skip(1),
+    ];
+
+    setState(() {
+      _errorMessage = null;
+      _participants.add(
+        _DraftParticipant(
+          player: updatedMembers.first.player,
+          isNewPlayer: updatedMembers.first.isNewPlayer,
+          displayAlias: teamName,
+          groupLabel: _participants.length.isEven ? 'A' : 'B',
+          squadMembers: updatedMembers,
+        ),
+      );
+      _teamNameCtrl.clear();
+      _inlinePlayerCtrl.clear();
+      _draftSquad.clear();
+      _hasConfirmedOddChoice = false;
+      _inlineColor = BadgeColorKey
+          .values[(_inlineColor.index + 1) % BadgeColorKey.values.length];
+    });
+  }
+
+  Future<void> _editParticipantAliasDialog(int idx) async {
+    final item = _participants[idx];
+    final ctrl = TextEditingController(text: item.displayAlias ?? '');
+    final updated = await showDialog<String?>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: Text('${item.player.displayName} · Label'),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          textCapitalization: TextCapitalization.words,
+          decoration: InputDecoration(
+            labelText: _aliasFieldLabel,
+            hintText: _aliasFieldHint,
+            border: const OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop('__cancel__'),
+            child: const Text('Cancel'),
+          ),
+          if (item.displayAlias != null)
+            TextButton(
+              onPressed: () => Navigator.of(dialogCtx).pop(''),
+              child: const Text('Clear'),
+            ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(ctrl.text.trim()),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    if (updated != null && updated != '__cancel__' && mounted) {
+      setState(() {
+        item.displayAlias = updated.isEmpty ? null : updated;
+      });
+    }
+  }
+
+  Future<void> _editTeamSquadDialog(int idx) async {
+    final item = _participants[idx];
+    final teamCtrl = TextEditingController(text: item.entryTitle);
+    final playerCtrl = TextEditingController();
+    final members = [...item.squadMembers];
+    final existingPlayers =
+        ref.read(activePlayersProvider).asData?.value ?? const <Player>[];
+
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetCtx) {
+        return StatefulBuilder(
+          builder: (sheetCtx, setSheetState) {
+            final otherUsed = <String>{
+              for (var i = 0; i < _participants.length; i++)
+                if (i != idx) ...[
+                  _participants[i].player.id,
+                  for (final sm in _participants[i].squadMembers) sm.player.id,
+                ],
+              for (final sm in members) sm.player.id,
+            };
+            final available =
+                existingPlayers.where((p) => !otherUsed.contains(p.id)).toList();
+
+            return Padding(
+              padding: EdgeInsets.fromLTRB(
+                VarsityCobaltSpacing.pageMargin,
+                VarsityCobaltSpacing.gutterSm,
+                VarsityCobaltSpacing.pageMargin,
+                MediaQuery.of(sheetCtx).viewInsets.bottom +
+                    VarsityCobaltSpacing.gutterXl,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Edit team & squad',
+                      style: Theme.of(sheetCtx).textTheme.headlineMedium,
+                    ),
+                    const SizedBox(height: VarsityCobaltSpacing.gutterMd),
+                    TextField(
+                      controller: teamCtrl,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: const InputDecoration(
+                        labelText: 'Team Name',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: VarsityCobaltSpacing.gutterMd),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: playerCtrl,
+                            textCapitalization: TextCapitalization.words,
+                            decoration: const InputDecoration(
+                              labelText: 'Add player to squad',
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: VarsityCobaltSpacing.gutterSm),
+                        FilledButton.tonal(
+                          onPressed: () {
+                            final name = playerCtrl.text.trim();
+                            if (name.isEmpty) return;
+                            final now = DateTime.now().toUtc();
+                            final p = Player(
+                              id: ref.read(uuidProvider).v4(),
+                              displayName: name,
+                              shortCode: Player.deriveShortCode(name),
+                              badgeColorKey: BadgeColorKey.secondary,
+                              isArchived: false,
+                              createdAt: now,
+                              updatedAt: now,
+                            );
+                            setSheetState(() {
+                              members.add(
+                                _DraftSquadMember(player: p, isNewPlayer: true),
+                              );
+                              playerCtrl.clear();
+                            });
+                          },
+                          child: const Text('Add'),
+                        ),
+                      ],
+                    ),
+                    if (available.isNotEmpty) ...[
+                      const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+                      Wrap(
+                        spacing: VarsityCobaltSpacing.gutterXs,
+                        runSpacing: VarsityCobaltSpacing.gutterXs,
+                        children: available.map((p) {
+                          return ActionChip(
+                            label: Text(p.displayName),
+                            onPressed: () {
+                              setSheetState(() {
+                                members.add(
+                                  _DraftSquadMember(
+                                    player: p,
+                                    isNewPlayer: false,
+                                  ),
+                                );
+                              });
+                            },
+                          );
+                        }).toList(),
+                      ),
+                    ],
+                    const SizedBox(height: VarsityCobaltSpacing.gutterMd),
+                    Wrap(
+                      spacing: VarsityCobaltSpacing.gutterSm,
+                      runSpacing: VarsityCobaltSpacing.gutterXs,
+                      children: members.asMap().entries.map((e) {
+                        return InputChip(
+                          label: Text(
+                            e.key == 0
+                                ? '${e.value.player.displayName} (C)'
+                                : e.value.player.displayName,
+                          ),
+                          onDeleted: members.length > 1
+                              ? () => setSheetState(() => members.removeAt(e.key))
+                              : null,
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: VarsityCobaltSpacing.gutterLg),
+                    FilledButton(
+                      onPressed: () {
+                        if (teamCtrl.text.trim().isEmpty || members.isEmpty) {
+                          return;
+                        }
+                        Navigator.of(sheetCtx).pop(true);
+                      },
+                      child: const Text('Save Team Changes'),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    if (saved == true && mounted) {
+      setState(() {
+        item.displayAlias = teamCtrl.text.trim();
+        item.squadMembers = members;
+        item.player = members.first.player;
+        item.isNewPlayer = members.first.isNewPlayer;
+      });
+    }
+  }
+
   void _shuffleParticipants() {
     if (_participants.length < 2) return;
     setState(() {
@@ -642,7 +1207,11 @@ class _CreateCompetitionScreenState
       return;
     }
     if (_participants.length < 2) {
-      setState(() => _errorMessage = 'Add at least 2 players to start.');
+      setState(
+        () => _errorMessage = _isTeamSport
+            ? 'Add at least 2 teams to start.'
+            : 'Add at least 2 players to start.',
+      );
       return;
     }
 
@@ -675,10 +1244,17 @@ class _CreateCompetitionScreenState
           .read(gameRegistryProvider)
           .requireById(_selectedGameId);
 
+      final customGameName = _selectedGameId == Custom1v1Module.gameSlug
+          ? _customGameCtrl.text.trim()
+          : '';
       final scoringConfig = FootballScoringConfig(
         winPoints: winPts,
         drawPoints: drawPts,
         lossPoints: lossPts,
+        customGameName: customGameName.isEmpty ? null : customGameName,
+        scoreUnit: _selectedGameId == Custom1v1Module.gameSlug
+            ? _customScoreUnit
+            : null,
       ).toJson()..['scoreLockHours'] = _scoreLockHours;
 
       final compParticipants = <CompetitionParticipant>[
@@ -696,6 +1272,31 @@ class _CreateCompetitionScreenState
             joinedAt: now,
           ),
       ];
+
+      final squadMembers = <SquadMember>[];
+      final newPlayersMap = <String, Player>{};
+      for (var i = 0; i < _participants.length; i++) {
+        final draft = _participants[i];
+        final cp = compParticipants[i];
+        if (draft.squadMembers.isNotEmpty) {
+          for (var sIdx = 0; sIdx < draft.squadMembers.length; sIdx++) {
+            final sm = draft.squadMembers[sIdx];
+            if (sm.isNewPlayer) newPlayersMap[sm.player.id] = sm.player;
+            squadMembers.add(
+              SquadMember(
+                id: uuid.v4(),
+                competitionId: compId,
+                competitionParticipantId: cp.id,
+                playerId: sm.player.id,
+                roleLabel: sIdx == 0 ? 'Captain' : null,
+                joinedAt: now.add(Duration(milliseconds: sIdx)),
+              ),
+            );
+          }
+        } else if (draft.isNewPlayer) {
+          newPlayersMap[draft.player.id] = draft.player;
+        }
+      }
 
       if (_format == CompetitionFormat.knockout &&
           (compParticipants.length == 5 || compParticipants.length == 9)) {
@@ -742,17 +1343,13 @@ class _CreateCompetitionScreenState
             now: now,
           );
 
-      final newPlayers = _participants
-          .where((d) => d.isNewPlayer)
-          .map((d) => d.player)
-          .toList();
-
       await ref
           .read(competitionRepositoryProvider)
           .createCompetitionWithParticipants(
             competition: competition,
-            newPlayersToCreate: newPlayers,
+            newPlayersToCreate: newPlayersMap.values.toList(),
             participants: compParticipants,
+            squadMembers: squadMembers,
             generatedMatches: generated,
             gameModule: module,
           );
@@ -876,7 +1473,7 @@ class _CreateCompetitionScreenState
                                           (d) => DropdownMenuItem(
                                             value: d.player.id,
                                             child: Text(
-                                              d.player.displayName,
+                                              d.entryTitle,
                                               overflow: TextOverflow.ellipsis,
                                             ),
                                           ),
@@ -905,7 +1502,7 @@ class _CreateCompetitionScreenState
                                           (d) => DropdownMenuItem(
                                             value: d.player.id,
                                             child: Text(
-                                              d.player.displayName,
+                                              d.entryTitle,
                                               overflow: TextOverflow.ellipsis,
                                             ),
                                           ),
@@ -944,7 +1541,7 @@ class _CreateCompetitionScreenState
                                     (d) => DropdownMenuItem(
                                       value: d.player.id,
                                       child: Text(
-                                        d.player.displayName,
+                                        d.entryTitle,
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
@@ -1127,7 +1724,7 @@ class _CreateCompetitionScreenState
                                   (d) => DropdownMenuItem(
                                     value: d.player.id,
                                     child: Text(
-                                      d.player.displayName,
+                                      d.entryTitle,
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
@@ -1153,7 +1750,7 @@ class _CreateCompetitionScreenState
                                   (d) => DropdownMenuItem(
                                     value: d.player.id,
                                     child: Text(
-                                      d.player.displayName,
+                                      d.entryTitle,
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
@@ -1190,7 +1787,7 @@ class _CreateCompetitionScreenState
                             (d) => DropdownMenuItem(
                               value: d.player.id,
                               child: Text(
-                                d.player.displayName,
+                                d.entryTitle,
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),

@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../domain/games/game_module.dart';
 import '../../../domain/models/competition.dart';
+import '../../../domain/models/football_events.dart';
 import '../../../domain/models/game_definition.dart';
 import '../../../domain/models/match_record.dart';
 import '../../../domain/models/player.dart';
@@ -14,6 +15,7 @@ import '../../../domain/models/validation_result.dart';
 import '../../../domain/repositories/match_repository.dart';
 import '../../../domain/services/knockout_progression_planner.dart';
 import '../../../domain/services/tournament_winner_service.dart';
+import '../../../games/football/football_models.dart';
 import '../app_database.dart';
 import '../game_details_adapter.dart';
 
@@ -153,11 +155,69 @@ class DriftMatchRepository implements MatchRepository {
   }
 
   @override
+  Stream<List<MatchGoalEvent>> watchMatchGoalEvents(String matchId) {
+    final query = _db.select(_db.matchGoalEvents)
+      ..where((t) => t.matchId.equals(matchId));
+    return query.watch().map((rows) => rows.map(_mapGoalEvent).toList());
+  }
+
+  @override
+  Stream<List<PlayerGoalStat>> watchCompetitionPlayerGoalStats(
+    String competitionId,
+  ) {
+    final query = _db.select(_db.matchGoalEvents).join([
+      innerJoin(
+        _db.matches,
+        _db.matches.id.equalsExp(_db.matchGoalEvents.matchId),
+      ),
+    ])
+      ..where(
+        _db.matchGoalEvents.competitionId.equals(competitionId) &
+            _db.matches.status.equals(MatchStatus.completed.value),
+      );
+    return query.watch().map((rows) {
+      final grouped = <String, _PlayerGoalAccumulator>{};
+      for (final row in rows) {
+        final ev = row.readTable(_db.matchGoalEvents);
+        if (ev.goals == 0 && ev.assists == 0) continue;
+        final acc = grouped.putIfAbsent(
+          ev.scorerPlayerId,
+          () => _PlayerGoalAccumulator(
+            playerId: ev.scorerPlayerId,
+            competitionParticipantId: ev.competitionParticipantId,
+          ),
+        );
+        acc.goals += ev.goals;
+        acc.assists += ev.assists;
+      }
+      final list = grouped.values
+          .map(
+            (a) => PlayerGoalStat(
+              playerId: a.playerId,
+              competitionParticipantId: a.competitionParticipantId,
+              goals: a.goals,
+              assists: a.assists,
+            ),
+          )
+          .toList()
+        ..sort((a, b) {
+          final gCmp = b.goals.compareTo(a.goals);
+          if (gCmp != 0) return gCmp;
+          final aCmp = b.assists.compareTo(a.assists);
+          if (aCmp != 0) return aCmp;
+          return a.playerId.compareTo(b.playerId);
+        });
+      return list;
+    });
+  }
+
+  @override
   Future<void> saveMatchWithDetails<TDetails>({
     required MatchRecord match,
     required List<MatchParticipant> participants,
     required TDetails details,
     required GameModule<TDetails> gameModule,
+    List<MatchGoalEvent>? goalEvents,
     int? expectedVersion,
   }) async {
     await _db.transaction(() async {
@@ -254,6 +314,32 @@ class DriftMatchRepository implements MatchRepository {
       final adapter = _detailsRegistry.requireByGameId(comp.gameId)
           as LocalGameDetailsAdapter<TDetails>;
       await adapter.upsertDetails(_db, match.id, details);
+
+      if (goalEvents != null) {
+        _validateGoalEvents(
+          participants: participants,
+          details: details,
+          goalEvents: goalEvents,
+        );
+        await (_db.delete(_db.matchGoalEvents)
+              ..where((t) => t.matchId.equals(match.id)))
+            .go();
+        for (final ev in goalEvents) {
+          if (ev.goals == 0 && ev.assists == 0) continue;
+          await _db.into(_db.matchGoalEvents).insert(
+                MatchGoalEventsCompanion(
+                  id: Value(ev.id),
+                  matchId: Value(match.id),
+                  competitionId: Value(comp.id),
+                  competitionParticipantId: Value(ev.competitionParticipantId),
+                  scorerPlayerId: Value(ev.scorerPlayerId),
+                  goals: Value(ev.goals),
+                  assists: Value(ev.assists),
+                  updatedAt: Value(ev.updatedAt.millisecondsSinceEpoch),
+                ),
+              );
+        }
+      }
 
       await _rebuildStandingsInTx(comp: comp, gameModule: gameModule);
     });
@@ -631,6 +717,63 @@ class DriftMatchRepository implements MatchRepository {
     );
   }
 
+  void _validateGoalEvents<TDetails>({
+    required List<MatchParticipant> participants,
+    required TDetails details,
+    required List<MatchGoalEvent> goalEvents,
+  }) {
+    if (details is! FootballMatchDetails) return;
+    final slotByCp = {
+      for (final p in participants) p.competitionParticipantId: p.slot,
+    };
+    final goalsBySlot = <int, int>{1: 0, 2: 0};
+    final assistsBySlot = <int, int>{1: 0, 2: 0};
+    for (final ev in goalEvents) {
+      if (ev.goals < 0 || ev.assists < 0) {
+        throw const DomainValidationException(
+          'Player goals and assists cannot be negative.',
+          code: 'negative_player_stats',
+        );
+      }
+      final slot = slotByCp[ev.competitionParticipantId];
+      if (slot == null) {
+        throw const DomainValidationException(
+          'Goal event references a team not playing in this match.',
+          code: 'invalid_goal_event_team',
+        );
+      }
+      goalsBySlot[slot] = (goalsBySlot[slot] ?? 0) + ev.goals;
+      assistsBySlot[slot] = (assistsBySlot[slot] ?? 0) + ev.assists;
+    }
+    if ((goalsBySlot[1] ?? 0) > details.side1Goals ||
+        (goalsBySlot[2] ?? 0) > details.side2Goals) {
+      throw const DomainValidationException(
+        'Logged player goals cannot exceed the team total goals.',
+        code: 'player_goals_exceed_team_score',
+      );
+    }
+    if ((assistsBySlot[1] ?? 0) > details.side1Goals ||
+        (assistsBySlot[2] ?? 0) > details.side2Goals) {
+      throw const DomainValidationException(
+        'Logged player assists cannot exceed the team total goals.',
+        code: 'player_assists_exceed_team_score',
+      );
+    }
+  }
+
+  MatchGoalEvent _mapGoalEvent(MatchGoalEventRow row) {
+    return MatchGoalEvent(
+      id: row.id,
+      matchId: row.matchId,
+      competitionId: row.competitionId,
+      competitionParticipantId: row.competitionParticipantId,
+      scorerPlayerId: row.scorerPlayerId,
+      goals: row.goals,
+      assists: row.assists,
+      updatedAt: DateTime.fromMillisecondsSinceEpoch(row.updatedAt, isUtc: true),
+    );
+  }
+
   MatchParticipant _mapMatchParticipant(MatchParticipantRow row) {
     return MatchParticipant(
       id: row.id,
@@ -641,4 +784,16 @@ class DriftMatchRepository implements MatchRepository {
       pointsAwarded: row.pointsAwarded,
     );
   }
+}
+
+class _PlayerGoalAccumulator {
+  _PlayerGoalAccumulator({
+    required this.playerId,
+    required this.competitionParticipantId,
+  });
+
+  final String playerId;
+  final String competitionParticipantId;
+  int goals = 0;
+  int assists = 0;
 }

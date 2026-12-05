@@ -20,13 +20,15 @@ enum FootballTieBreaker {
   }
 }
 
-/// Configurable Football scoring and ranking rules per competition.
+/// Configurable head-to-head scoring and ranking rules per competition.
 class FootballScoringConfig implements ScoringConfig {
   const FootballScoringConfig({
     this.winPoints = 3,
     this.drawPoints = 1,
     this.lossPoints = 0,
     this.tieBreakers = defaultTieBreakers,
+    this.customGameName,
+    this.scoreUnit,
   });
 
   static const List<FootballTieBreaker> defaultTieBreakers = [
@@ -41,6 +43,8 @@ class FootballScoringConfig implements ScoringConfig {
   final double drawPoints;
   final double lossPoints;
   final List<FootballTieBreaker> tieBreakers;
+  final String? customGameName;
+  final String? scoreUnit;
 
   factory FootballScoringConfig.fromJson(Map<String, dynamic> json) {
     final win = (json['winPoints'] as num?)?.toDouble() ?? 3;
@@ -58,11 +62,17 @@ class FootballScoringConfig implements ScoringConfig {
             .map((e) => FootballTieBreaker.fromValue(e.toString()))
             .toList();
 
+    final customName = json['customGameName']?.toString().trim();
+    final unit = json['scoreUnit']?.toString().trim();
+
     return FootballScoringConfig(
       winPoints: win,
       drawPoints: draw,
       lossPoints: loss,
       tieBreakers: tieBreakers,
+      customGameName:
+          customName == null || customName.isEmpty ? null : customName,
+      scoreUnit: unit == null || unit.isEmpty ? null : unit,
     );
   }
 
@@ -72,6 +82,8 @@ class FootballScoringConfig implements ScoringConfig {
         'drawPoints': drawPoints,
         'lossPoints': lossPoints,
         'tieBreakers': tieBreakers.map((e) => e.value).toList(),
+        if (customGameName != null) 'customGameName': customGameName,
+        if (scoreUnit != null) 'scoreUnit': scoreUnit,
       };
 }
 

@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 
 import '../../../domain/games/game_module.dart';
 import '../../../domain/models/competition.dart';
+import '../../../domain/models/football_events.dart';
 import '../../../domain/models/game_definition.dart';
 import '../../../domain/models/match_record.dart';
 import '../../../domain/models/player.dart';
@@ -113,6 +114,7 @@ class DriftCompetitionRepository implements CompetitionRepository {
     required Competition competition,
     required List<Player> newPlayersToCreate,
     required List<CompetitionParticipant> participants,
+    List<SquadMember> squadMembers = const [],
     List<GeneratedMatch> generatedMatches = const [],
     GameModule<dynamic>? gameModule,
   }) async {
@@ -169,6 +171,19 @@ class DriftCompetitionRepository implements CompetitionRepository {
                 seed: Value(p.seed),
                 status: Value(p.status.value),
                 joinedAt: Value(p.joinedAt.millisecondsSinceEpoch),
+              ),
+            );
+      }
+
+      for (final m in squadMembers) {
+        await _db.into(_db.competitionSquadMembers).insert(
+              CompetitionSquadMembersCompanion(
+                id: Value(m.id),
+                competitionId: Value(competition.id),
+                competitionParticipantId: Value(m.competitionParticipantId),
+                playerId: Value(m.playerId),
+                roleLabel: Value(m.roleLabel),
+                joinedAt: Value(m.joinedAt.millisecondsSinceEpoch),
               ),
             );
       }
@@ -293,15 +308,60 @@ class DriftCompetitionRepository implements CompetitionRepository {
   @override
   Stream<List<ParticipantProfile>> watchParticipants(String competitionId) {
     final query = _participantsJoinQuery(competitionId);
-    return query.watch().map(
-          (rows) => rows.map(_mapJoinedParticipant).toList(),
-        );
+    return query.watch().asyncMap((rows) async {
+      final squadsByCp = await _loadSquadMembersMap(competitionId);
+      return rows
+          .map((row) => _mapJoinedParticipant(row, squadsByCp))
+          .toList();
+    });
   }
 
   @override
   Future<List<ParticipantProfile>> listParticipants(String competitionId) async {
     final rows = await _participantsJoinQuery(competitionId).get();
-    return rows.map(_mapJoinedParticipant).toList();
+    final squadsByCp = await _loadSquadMembersMap(competitionId);
+    return rows.map((row) => _mapJoinedParticipant(row, squadsByCp)).toList();
+  }
+
+  Future<Map<String, List<Player>>> _loadSquadMembersMap(
+    String competitionId,
+  ) async {
+    final squadRows = await (_db.select(_db.competitionSquadMembers).join([
+      innerJoin(
+        _db.players,
+        _db.players.id.equalsExp(_db.competitionSquadMembers.playerId),
+      ),
+    ])
+          ..where(
+            _db.competitionSquadMembers.competitionId.equals(competitionId),
+          )
+          ..orderBy([
+            OrderingTerm.asc(_db.competitionSquadMembers.joinedAt),
+          ]))
+        .get();
+    final result = <String, List<Player>>{};
+    for (final row in squadRows) {
+      final sm = row.readTable(_db.competitionSquadMembers);
+      final p = row.readTable(_db.players);
+      result.putIfAbsent(sm.competitionParticipantId, () => []).add(
+            Player(
+              id: p.id,
+              displayName: p.displayName,
+              shortCode: p.shortCode,
+              badgeColorKey: BadgeColorKey.fromValue(p.badgeColorKey),
+              isArchived: p.isArchived,
+              createdAt: DateTime.fromMillisecondsSinceEpoch(
+                p.createdAt,
+                isUtc: true,
+              ),
+              updatedAt: DateTime.fromMillisecondsSinceEpoch(
+                p.updatedAt,
+                isUtc: true,
+              ),
+            ),
+          );
+    }
+    return result;
   }
 
   JoinedSelectStatement<HasResultSet, dynamic> _participantsJoinQuery(
@@ -431,7 +491,10 @@ class DriftCompetitionRepository implements CompetitionRepository {
     );
   }
 
-  ParticipantProfile _mapJoinedParticipant(TypedResult row) {
+  ParticipantProfile _mapJoinedParticipant(
+    TypedResult row,
+    Map<String, List<Player>> squadsByCp,
+  ) {
     final cp = row.readTable(_db.competitionParticipants);
     final p = row.readTable(_db.players);
     return ParticipantProfile(
@@ -454,6 +517,7 @@ class DriftCompetitionRepository implements CompetitionRepository {
         createdAt: DateTime.fromMillisecondsSinceEpoch(p.createdAt, isUtc: true),
         updatedAt: DateTime.fromMillisecondsSinceEpoch(p.updatedAt, isUtc: true),
       ),
+      squadMembers: squadsByCp[cp.id] ?? const [],
     );
   }
 

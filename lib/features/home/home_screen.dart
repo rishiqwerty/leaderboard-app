@@ -15,6 +15,7 @@ import '../../domain/services/tournament_winner_service.dart';
 import '../../games/football/football_models.dart';
 import '../../ui/theme/varsity_cobalt_tokens.dart';
 import '../../ui/widgets/animated_entrance.dart';
+import '../../ui/widgets/game_icon.dart';
 import '../../ui/widgets/glass_app_bar.dart';
 import '../../ui/widgets/participant_avatar.dart';
 import '../../ui/widgets/status_pill.dart';
@@ -276,35 +277,71 @@ class HomeScreen extends ConsumerWidget {
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (e, _) => Text('Could not load sports: $e'),
             data: (games) {
-              final football =
-                  games.where((g) => g.isActive).toList();
-              final upcoming =
-                  games.where((g) => !g.isActive).toList();
+              final activeGames = games.where((g) => g.isActive).toList();
+              final upcoming = games.where((g) => !g.isActive).toList();
+              final primaryActive = activeGames.take(2).toList();
+              final compactActive = activeGames.skip(2).toList();
+
+              String summaryFor(GameDefinition game) {
+                final compStats = stats
+                    .where((s) => s.competition.gameId == game.id)
+                    .toList();
+                final totalPlayers = compStats.fold<int>(
+                  0,
+                  (sum, item) => sum + item.participantCount,
+                );
+                final entryWord =
+                    game.id == 'football_team' ? 'teams' : 'players';
+                return '${compStats.length} tournaments · $totalPlayers $entryWord';
+              }
 
               return Column(
                 children: [
-                  ...football.map((game) {
-                    final compStats = stats
-                        .where((s) => s.competition.gameId == game.id)
-                        .toList();
-                    final totalPlayers = compStats.fold<int>(
-                      0,
-                      (sum, item) => sum + item.participantCount,
-                    );
-                    return Padding(
+                  ...primaryActive.map(
+                    (game) => Padding(
                       padding: const EdgeInsets.only(
                         bottom: VarsityCobaltSpacing.gutterMd,
                       ),
                       child: _ActiveSportCard(
                         game: game,
-                        summaryText:
-                            '${compStats.length} tournaments · $totalPlayers players',
+                        summaryText: summaryFor(game),
                         onTap: () => context.push(
                           '${AppRoutes.competitions}?gameId=${game.id}',
                         ),
                       ),
-                    );
-                  }),
+                    ),
+                  ),
+                  if (compactActive.isNotEmpty) ...[
+                    for (var i = 0; i < compactActive.length; i += 2) ...[
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _ActiveCompactSportCard(
+                              game: compactActive[i],
+                              summaryText: summaryFor(compactActive[i]),
+                              onTap: () => context.push(
+                                '${AppRoutes.competitions}?gameId=${compactActive[i].id}',
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: VarsityCobaltSpacing.gutterMd),
+                          Expanded(
+                            child: i + 1 < compactActive.length
+                                ? _ActiveCompactSportCard(
+                                    game: compactActive[i + 1],
+                                    summaryText:
+                                        summaryFor(compactActive[i + 1]),
+                                    onTap: () => context.push(
+                                      '${AppRoutes.competitions}?gameId=${compactActive[i + 1].id}',
+                                    ),
+                                  )
+                                : const SizedBox.shrink(),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: VarsityCobaltSpacing.gutterMd),
+                    ],
+                  ],
                   if (upcoming.length >= 2)
                     Row(
                       children: [
@@ -381,7 +418,7 @@ class _StarterOrActiveTournamentCard extends StatelessWidget {
               const SizedBox(height: VarsityCobaltSpacing.gutterXs),
               Text(
                 latest == null
-                    ? 'Create an EA SPORTS FC 27 league, group cup, or knockout bracket offline.'
+                    ? 'Create a Football, FC (FIFA), Tekken, WWE, or custom 1v1 tournament offline.'
                     : '${latest.competition.format.label} · ${latest.participantCount} players · ${latest.completedMatches}/${latest.totalMatches} matches played',
                 style: textTheme.bodySmall?.copyWith(color: subInk),
               ),
@@ -443,9 +480,17 @@ class _FeaturedRecentMatchCard extends ConsumerWidget {
         compMatchesAsync.asData?.value ?? const <MatchWithDetails<dynamic>>[];
     final profileById = {for (final p in profiles) p.participant.id: p};
 
+    final registry = ref.read(gameRegistryProvider);
+    final module = comp == null ? null : registry.findById(comp.gameId);
+    final isTeamGame = module?.isTeamGame ?? false;
+    final gameLabel =
+        comp == null ? 'Match' : resolveCompetitionGameName(comp, registry);
+    final gameIcon = module != null
+        ? iconForGameKey(module.definition.iconKey)
+        : Symbols.sports_esports;
+
     TournamentWinner? tournamentWinner;
-    if (comp != null && profiles.isNotEmpty) {
-      final module = ref.read(gameRegistryProvider).requireById(comp.gameId);
+    if (comp != null && profiles.isNotEmpty && module != null) {
       tournamentWinner = ref.read(tournamentWinnerServiceProvider).resolveWinner(
             competition: comp,
             profiles: profiles,
@@ -493,14 +538,14 @@ class _FeaturedRecentMatchCard extends ConsumerWidget {
               Row(
                 children: [
                   Icon(
-                    Symbols.sports_soccer,
+                    gameIcon,
                     size: 16,
                     color: scheme.secondaryContainer,
                   ),
                   const SizedBox(width: VarsityCobaltSpacing.gutterXs),
                   Expanded(
                     child: Text(
-                      '$competitionName · Football (Digital)'.toUpperCase(),
+                      '$competitionName · $gameLabel'.toUpperCase(),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: VarsityCobaltTypography.labelSm.copyWith(color: subInk),
@@ -528,8 +573,9 @@ class _FeaturedRecentMatchCard extends ConsumerWidget {
                     ),
                     const SizedBox(height: VarsityCobaltSpacing.gutterXs),
                     ParticipantNameLabel(
-                      name: p1?.displayName ?? 'Player 1',
-                      teamLabel: p1?.teamLabel,
+                      name: p1?.primaryDisplayName(isTeamGame: isTeamGame) ??
+                          (isTeamGame ? 'Team 1' : 'Player 1'),
+                      teamLabel: p1?.secondaryDisplayLabel(isTeamGame: isTeamGame),
                       textAlign: TextAlign.center,
                       crossAxisAlignment: CrossAxisAlignment.center,
                       nameStyle: VarsityCobaltTypography.titleMd.copyWith(
@@ -583,8 +629,9 @@ class _FeaturedRecentMatchCard extends ConsumerWidget {
                     ),
                     const SizedBox(height: VarsityCobaltSpacing.gutterXs),
                     ParticipantNameLabel(
-                      name: p2?.displayName ?? 'Player 2',
-                      teamLabel: p2?.teamLabel,
+                      name: p2?.primaryDisplayName(isTeamGame: isTeamGame) ??
+                          (isTeamGame ? 'Team 2' : 'Player 2'),
+                      teamLabel: p2?.secondaryDisplayLabel(isTeamGame: isTeamGame),
                       textAlign: TextAlign.center,
                       crossAxisAlignment: CrossAxisAlignment.center,
                       nameStyle: VarsityCobaltTypography.titleMd.copyWith(
@@ -621,8 +668,8 @@ class _FeaturedRecentMatchCard extends ConsumerWidget {
                       Expanded(
                         child: Text(
                           comp?.format == CompetitionFormat.league
-                              ? 'Winner: ${tournamentWinner.profile.displayName} · ${tournamentWinner.summaryLabel.split('·').last.trim()}'
-                              : 'Winner: ${tournamentWinner.profile.displayName} · $shortScore',
+                              ? 'Winner: ${tournamentWinner.profile.primaryDisplayName(isTeamGame: isTeamGame)} · ${tournamentWinner.summaryLabel.split('·').last.trim()}'
+                              : 'Winner: ${tournamentWinner.profile.primaryDisplayName(isTeamGame: isTeamGame)} · $shortScore',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: VarsityCobaltTypography.titleMd.copyWith(
@@ -706,10 +753,21 @@ class _CompactRecentMatchRow extends ConsumerWidget {
         mp1 == null ? null : profileById[mp1.competitionParticipantId];
     final p2Profile =
         mp2 == null ? null : profileById[mp2.competitionParticipantId];
-    final p1 = p1Profile?.displayName ?? 'P1';
-    final p2 = p2Profile?.displayName ?? 'P2';
-    final t1 = p1Profile?.teamLabel;
-    final t2 = p2Profile?.teamLabel;
+    final comp = ref
+        .watch(competitionByIdProvider(bundle.match.competitionId))
+        .asData
+        ?.value;
+    final module = comp == null
+        ? null
+        : ref.read(gameRegistryProvider).findById(comp.gameId);
+    final isTeamGame = module?.isTeamGame ?? false;
+    final icon = module != null
+        ? iconForGameKey(module.definition.iconKey)
+        : Symbols.sports_esports;
+    final p1 = p1Profile?.primaryDisplayName(isTeamGame: isTeamGame) ?? 'P1';
+    final p2 = p2Profile?.primaryDisplayName(isTeamGame: isTeamGame) ?? 'P2';
+    final t1 = p1Profile?.secondaryDisplayLabel(isTeamGame: isTeamGame);
+    final t2 = p2Profile?.secondaryDisplayLabel(isTeamGame: isTeamGame);
 
     return InkWell(
       onTap: onTap,
@@ -731,7 +789,7 @@ class _CompactRecentMatchRow extends ConsumerWidget {
                 shape: BoxShape.circle,
               ),
               child: Icon(
-                Symbols.sports_soccer,
+                icon,
                 size: 18,
                 color: scheme.primary,
               ),
@@ -832,7 +890,7 @@ class _ActiveSportCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
                 ),
                 child: Icon(
-                  Symbols.sports_soccer,
+                  iconForGameKey(game.iconKey),
                   size: 24,
                   color: scheme.onPrimary,
                 ),
@@ -891,6 +949,86 @@ class _ActiveSportCard extends StatelessWidget {
   }
 }
 
+class _ActiveCompactSportCard extends StatelessWidget {
+  const _ActiveCompactSportCard({
+    required this.game,
+    required this.summaryText,
+    required this.onTap,
+  });
+
+  final GameDefinition game;
+  final String summaryText;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
+    return Material(
+      color: scheme.surfaceContainerLowest,
+      borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
+        child: Container(
+          padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterMd),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
+            border: Border.all(color: scheme.primary.withValues(alpha: 0.35)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: scheme.primary,
+                      borderRadius: BorderRadius.circular(
+                        VarsityCobaltRadii.standard,
+                      ),
+                    ),
+                    child: Icon(
+                      iconForGameKey(game.iconKey),
+                      size: 20,
+                      color: scheme.onPrimary,
+                    ),
+                  ),
+                  const StatusPill(
+                    label: 'Live',
+                    tone: StatusPillTone.success,
+                    uppercase: true,
+                  ),
+                ],
+              ),
+              const SizedBox(height: VarsityCobaltSpacing.gutterMd),
+              Text(
+                game.name,
+                style: textTheme.titleMedium,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 2),
+              Text(
+                summaryText,
+                style: textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _ComingSoonCompactCard extends StatelessWidget {
   const _ComingSoonCompactCard({required this.game});
 
@@ -900,9 +1038,7 @@ class _ComingSoonCompactCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final icon = game.iconKey == 'sports_basketball'
-        ? Symbols.sports_basketball
-        : Symbols.sports_tennis;
+    final icon = iconForGameKey(game.iconKey);
 
     return Container(
       padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterMd),

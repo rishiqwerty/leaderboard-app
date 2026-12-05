@@ -22,9 +22,11 @@ class DriftBackupRepository implements BackupRepository {
     final players = await _db.select(_db.players).get();
     final competitions = await _db.select(_db.competitions).get();
     final compParticipants = await _db.select(_db.competitionParticipants).get();
+    final squadMembers = await _db.select(_db.competitionSquadMembers).get();
     final matches = await _db.select(_db.matches).get();
     final matchParticipants = await _db.select(_db.matchParticipants).get();
     final footballDetails = await _db.select(_db.footballMatchDetailsTable).get();
+    final matchGoalEvents = await _db.select(_db.matchGoalEvents).get();
     final adjustments = await _db.select(_db.pointAdjustments).get();
     final settings = await _db.select(_db.appSettingsTable).get();
 
@@ -69,6 +71,16 @@ class DriftBackupRepository implements BackupRepository {
                   'joinedAt': cp.joinedAt,
                 })
             .toList(),
+        'competitionSquadMembers': squadMembers
+            .map((sm) => {
+                  'id': sm.id,
+                  'competitionId': sm.competitionId,
+                  'competitionParticipantId': sm.competitionParticipantId,
+                  'playerId': sm.playerId,
+                  'roleLabel': sm.roleLabel,
+                  'joinedAt': sm.joinedAt,
+                })
+            .toList(),
         'matches': matches
             .map((m) => {
                   'id': m.id,
@@ -109,6 +121,18 @@ class DriftBackupRepository implements BackupRepository {
                   'penaltiesSide1': d.penaltiesSide1,
                   'penaltiesSide2': d.penaltiesSide2,
                   'updatedAt': d.updatedAt,
+                })
+            .toList(),
+        'matchGoalEvents': matchGoalEvents
+            .map((e) => {
+                  'id': e.id,
+                  'matchId': e.matchId,
+                  'competitionId': e.competitionId,
+                  'competitionParticipantId': e.competitionParticipantId,
+                  'scorerPlayerId': e.scorerPlayerId,
+                  'goals': e.goals,
+                  'assists': e.assists,
+                  'updatedAt': e.updatedAt,
                 })
             .toList(),
         'pointAdjustments': adjustments
@@ -165,6 +189,8 @@ class DriftBackupRepository implements BackupRepository {
     final matches = _requireList(data, 'matches');
     final matchParticipants = _requireList(data, 'matchParticipants');
     final footballDetails = _requireList(data, 'footballMatchDetails');
+    final squadMembers = _requireList(data, 'competitionSquadMembers');
+    final matchGoalEvents = _requireList(data, 'matchGoalEvents');
     final adjustments = _requireList(data, 'pointAdjustments');
     final settings = _requireList(data, 'appSettings');
 
@@ -181,9 +207,11 @@ class DriftBackupRepository implements BackupRepository {
     await _db.transaction(() async {
       await _db.delete(_db.standingsSnapshots).go();
       await _db.delete(_db.pointAdjustments).go();
+      await _db.delete(_db.matchGoalEvents).go();
       await _db.delete(_db.footballMatchDetailsTable).go();
       await _db.delete(_db.matchParticipants).go();
       await _db.delete(_db.matches).go();
+      await _db.delete(_db.competitionSquadMembers).go();
       await _db.delete(_db.competitionParticipants).go();
       await _db.delete(_db.competitions).go();
       await _db.delete(_db.players).go();
@@ -231,6 +259,20 @@ class DriftBackupRepository implements BackupRepository {
                 seed: Value(cp['seed'] as int?),
                 status: Value(cp['status'] as String),
                 joinedAt: Value(cp['joinedAt'] as int),
+              ),
+            );
+      }
+
+      for (final sm in squadMembers) {
+        await _db.into(_db.competitionSquadMembers).insert(
+              CompetitionSquadMembersCompanion(
+                id: Value(sm['id'] as String),
+                competitionId: Value(sm['competitionId'] as String),
+                competitionParticipantId:
+                    Value(sm['competitionParticipantId'] as String),
+                playerId: Value(sm['playerId'] as String),
+                roleLabel: Value(sm['roleLabel'] as String?),
+                joinedAt: Value(sm['joinedAt'] as int),
               ),
             );
       }
@@ -283,6 +325,22 @@ class DriftBackupRepository implements BackupRepository {
                 penaltiesSide1: Value(d['penaltiesSide1'] as int?),
                 penaltiesSide2: Value(d['penaltiesSide2'] as int?),
                 updatedAt: Value(d['updatedAt'] as int),
+              ),
+            );
+      }
+
+      for (final e in matchGoalEvents) {
+        await _db.into(_db.matchGoalEvents).insert(
+              MatchGoalEventsCompanion(
+                id: Value(e['id'] as String),
+                matchId: Value(e['matchId'] as String),
+                competitionId: Value(e['competitionId'] as String),
+                competitionParticipantId:
+                    Value(e['competitionParticipantId'] as String),
+                scorerPlayerId: Value(e['scorerPlayerId'] as String),
+                goals: Value(e['goals'] as int),
+                assists: Value(e['assists'] as int),
+                updatedAt: Value(e['updatedAt'] as int),
               ),
             );
       }

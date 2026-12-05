@@ -312,7 +312,7 @@ class _KnockoutBracketTabState extends State<KnockoutBracketTab> {
                     child: Text(
                       _highlightedParticipantId == null
                           ? 'Pinch to zoom · Tap a player to trace their path'
-                          : 'Tracing ${profileById[_highlightedParticipantId]?.displayName ?? 'player'}\'s path',
+                          : 'Tracing ${profileById[_highlightedParticipantId]?.primaryLabel ?? 'player'}\'s path',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: textTheme.bodySmall?.copyWith(
@@ -356,7 +356,7 @@ class _KnockoutBracketTabState extends State<KnockoutBracketTab> {
                             colorKey: profile.player.badgeColorKey,
                             size: 20,
                           ),
-                          label: Text(profile.displayName),
+                          label: Text(profile.primaryLabel),
                           selected: selected,
                           selectedColor: scheme.secondaryContainer,
                           labelStyle: VarsityCobaltTypography.labelSm.copyWith(
@@ -785,8 +785,8 @@ class _ChartPlayerSlot extends StatelessWidget {
             ],
             Expanded(
               child: ParticipantNameLabel(
-                name: profile?.displayName ?? placeholder,
-                teamLabel: profile?.teamLabel,
+                name: profile?.primaryLabel ?? placeholder,
+                teamLabel: profile?.secondaryLabel,
                 nameStyle: VarsityCobaltTypography.bodySm.copyWith(
                   fontSize: 12,
                   fontWeight: isHighlighted ? FontWeight.w700 : FontWeight.w600,
@@ -966,8 +966,8 @@ class _TieParticipantRow extends StatelessWidget {
           ],
           Expanded(
             child: ParticipantNameLabel(
-              name: profile?.displayName ?? placeholder,
-              teamLabel: profile?.teamLabel,
+              name: profile?.primaryLabel ?? placeholder,
+              teamLabel: profile?.secondaryLabel,
               nameStyle: VarsityCobaltTypography.bodyMd.copyWith(
                 fontWeight: isWinner ? FontWeight.w700 : FontWeight.w500,
                 color: profile == null
@@ -1039,14 +1039,14 @@ class _FinalSpotlightCard extends StatelessWidget {
     String? championName;
     if (isCompleted && details != null && p1 != null && p2 != null) {
       if (details.side1Goals > details.side2Goals) {
-        championName = p1.displayName;
+        championName = p1.primaryLabel;
       } else if (details.side2Goals > details.side1Goals) {
-        championName = p2.displayName;
+        championName = p2.primaryLabel;
       } else if ((details.penaltiesSide1 ?? 0) >
           (details.penaltiesSide2 ?? 0)) {
-        championName = p1.displayName;
+        championName = p1.primaryLabel;
       } else {
-        championName = p2.displayName;
+        championName = p2.primaryLabel;
       }
     }
 
@@ -1085,17 +1085,17 @@ class _FinalSpotlightCard extends StatelessWidget {
           ),
           const SizedBox(height: VarsityCobaltSpacing.gutterXs),
           Text(
-            '${p1?.displayName ?? 'Winner SF 1'} vs ${p2?.displayName ?? 'Winner SF 2'}',
+            '${p1?.primaryLabel ?? 'Winner SF 1'} vs ${p2?.primaryLabel ?? 'Winner SF 2'}',
             textAlign: TextAlign.center,
             style: VarsityCobaltTypography.bodySm.copyWith(
               color: Colors.white,
               fontWeight: FontWeight.w600,
             ),
           ),
-          if (p1?.teamLabel != null || p2?.teamLabel != null) ...[
+          if (p1?.secondaryLabel != null || p2?.secondaryLabel != null) ...[
             const SizedBox(height: 2),
             Text(
-              '${p1?.teamLabel ?? p1?.displayName ?? 'SF 1'} vs ${p2?.teamLabel ?? p2?.displayName ?? 'SF 2'}',
+              '${p1?.secondaryLabel ?? p1?.primaryLabel ?? 'SF 1'} vs ${p2?.secondaryLabel ?? p2?.primaryLabel ?? 'SF 2'}',
               textAlign: TextAlign.center,
               style: VarsityCobaltTypography.labelSm.copyWith(
                 color: subInk,

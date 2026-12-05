@@ -1,4 +1,5 @@
 import '../games/game_module.dart';
+import '../models/football_events.dart';
 import '../models/match_record.dart';
 
 abstract interface class MatchRepository {
@@ -11,6 +12,12 @@ abstract interface class MatchRepository {
   Stream<List<MatchWithDetails<dynamic>>> watchRecentMatchBundles({
     int limit = 5,
   });
+
+  Stream<List<MatchGoalEvent>> watchMatchGoalEvents(String matchId);
+
+  Stream<List<PlayerGoalStat>> watchCompetitionPlayerGoalStats(
+    String competitionId,
+  );
 
   Future<List<MatchRecord>> listCompetitionMatches(String competitionId);
 
@@ -25,6 +32,7 @@ abstract interface class MatchRepository {
     required List<MatchParticipant> participants,
     required TDetails details,
     required GameModule<TDetails> gameModule,
+    List<MatchGoalEvent>? goalEvents,
     int? expectedVersion,
   });
 

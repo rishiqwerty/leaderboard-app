@@ -209,7 +209,7 @@ class _CompetitionWorkspaceScreenState
           }
         }
 
-        final sportName = module.definition.name;
+        final sportName = module.displayTitleFor(competition);
         final subtitle = switch (_currentTab) {
           0 => '$sportName · Overview',
           1 => '$sportName · Points Table',
@@ -260,6 +260,7 @@ class _CompetitionWorkspaceScreenState
                   OverviewTab(
                     key: const ValueKey('overview'),
                     competition: competition,
+                    gameTitle: sportName,
                     profiles: profiles,
                     standings: standings,
                     matches: matches,

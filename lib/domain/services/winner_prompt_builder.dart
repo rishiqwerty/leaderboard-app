@@ -47,11 +47,12 @@ class WinnerPromptBuilder {
     PosterStyle style = PosterStyle.varsityCobalt,
     PosterAspectRatio aspectRatio = PosterAspectRatio.story9x16,
     String customInstructions = '',
+    String gameTitle = 'Football (Digital)',
   }) {
     final profileById = {for (final p in profiles) p.participant.id: p};
     final buffer = StringBuffer()
       ..writeln(
-        'Create a clean, high-resolution ${aspectRatio.promptDescription} sports championship chart and winner graphic for the tournament "${competition.name}" (${competition.format.label}, Football (Digital)).',
+        'Create a clean, high-resolution ${aspectRatio.promptDescription} sports championship chart and winner graphic for the tournament "${competition.name}" (${competition.format.label}, $gameTitle).',
       )
       ..writeln()
       ..writeln('CHAMPION HIGHLIGHT:')

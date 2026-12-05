@@ -12,6 +12,7 @@ import '../data/local/repositories/drift_settings_repository.dart';
 import '../domain/games/game_module.dart';
 import '../domain/models/app_settings.dart';
 import '../domain/models/competition.dart';
+import '../domain/models/football_events.dart';
 import '../domain/models/game_definition.dart';
 import '../domain/models/player.dart';
 import '../domain/models/standings.dart';
@@ -41,13 +42,21 @@ final tournamentWinnerServiceProvider = Provider<TournamentWinnerService>(
 
 final gameRegistryProvider = Provider<GameRegistry>((ref) {
   return GameRegistry(const [
+    FootballTeamModule(),
     FootballModule(),
+    TekkenModule(),
+    WweModule(),
+    Custom1v1Module(),
   ]);
 });
 
 final gameDetailsRegistryProvider = Provider<LocalGameDetailsRegistry>((ref) {
   return LocalGameDetailsRegistry(const [
-    FootballLocalDetailsAdapter(),
+    FootballLocalDetailsAdapter(gameId: FootballTeamModule.gameSlug),
+    FootballLocalDetailsAdapter(gameId: FootballModule.gameSlug),
+    FootballLocalDetailsAdapter(gameId: TekkenModule.gameSlug),
+    FootballLocalDetailsAdapter(gameId: WweModule.gameSlug),
+    FootballLocalDetailsAdapter(gameId: Custom1v1Module.gameSlug),
   ]);
 });
 
@@ -134,4 +143,16 @@ final competitionMatchBundlesProvider =
 final recentMatchBundlesProvider =
     StreamProvider<List<MatchWithDetails<dynamic>>>((ref) {
   return ref.watch(matchRepositoryProvider).watchRecentMatchBundles(limit: 5);
+});
+
+final matchGoalEventsProvider =
+    StreamProvider.family<List<MatchGoalEvent>, String>((ref, matchId) {
+  return ref.watch(matchRepositoryProvider).watchMatchGoalEvents(matchId);
+});
+
+final competitionPlayerGoalStatsProvider =
+    StreamProvider.family<List<PlayerGoalStat>, String>((ref, competitionId) {
+  return ref
+      .watch(matchRepositoryProvider)
+      .watchCompetitionPlayerGoalStats(competitionId);
 });

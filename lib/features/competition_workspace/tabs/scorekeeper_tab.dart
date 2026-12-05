@@ -5,6 +5,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../../app/providers.dart';
 import '../../../domain/games/game_module.dart';
 import '../../../domain/models/competition.dart';
+import '../../../domain/models/football_events.dart';
 import '../../../domain/models/match_record.dart';
 import '../../../domain/models/validation_result.dart';
 import '../../../games/football/football_models.dart';
@@ -37,6 +38,7 @@ class ScorekeeperTab extends ConsumerStatefulWidget {
 
 class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
   String? _loadedMatchId;
+  String? _syncedEventsMatchId;
   int _homeGoals = 0;
   int _awayGoals = 0;
   int _homePens = 0;
@@ -44,6 +46,7 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
   bool _usePenalties = false;
   bool _isLive = false;
   bool _isEditingCompleted = false;
+  final Map<String, ({int goals, int assists, String cpId})> _goalDrafts = {};
   final _notesCtrl = TextEditingController();
   bool _isSaving = false;
   String? _toastMessage;
@@ -91,7 +94,22 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
     _isLive = bundle.match.status == MatchStatus.inProgress;
     _isEditingCompleted = false;
     _notesCtrl.text = bundle.match.notes ?? '';
+    _syncedEventsMatchId = null;
+    _goalDrafts.clear();
     _errorMessage = null;
+  }
+
+  void _syncGoalEvents(String matchId, List<MatchGoalEvent> events) {
+    if (_syncedEventsMatchId == matchId) return;
+    _syncedEventsMatchId = matchId;
+    _goalDrafts.clear();
+    for (final ev in events) {
+      _goalDrafts[ev.scorerPlayerId] = (
+        goals: ev.goals,
+        assists: ev.assists,
+        cpId: ev.competitionParticipantId,
+      );
+    }
   }
 
   MatchWithDetails<dynamic>? _findNextMatch(MatchWithDetails<dynamic> current) {
@@ -139,6 +157,18 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
 
     final active = _resolveActiveMatch();
     _syncFromBundle(active);
+    final module = ref
+        .read(gameRegistryProvider)
+        .requireById(widget.competition.gameId);
+    final isTeamGame = module.isTeamGame;
+    final tiebreakerLabel = module.defaultTiebreakerLabel;
+    if (isTeamGame && active != null) {
+      final eventsAsync = ref.watch(matchGoalEventsProvider(active.match.id));
+      final events = eventsAsync.asData?.value;
+      if (events != null) {
+        _syncGoalEvents(active.match.id, events);
+      }
+    }
     final isScoreLocked =
         widget.competition.isScoreLockedAt(DateTime.now().toUtc());
 
@@ -242,6 +272,8 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
             scheme,
             textTheme,
             isScoreLocked: isScoreLocked,
+            isTeamGame: isTeamGame,
+            tiebreakerLabel: tiebreakerLabel,
           ),
           const SizedBox(height: VarsityCobaltSpacing.section),
         ],
@@ -324,10 +356,10 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
                   final p2 = mp2 == null
                       ? null
                       : profileById[mp2.competitionParticipantId];
-                  final name1 = p1?.displayName ?? (mp1 == null ? 'TBD' : 'Player 1');
-                  final name2 = p2?.displayName ?? (mp2 == null ? 'TBD' : 'Player 2');
-                  final team1 = p1?.teamLabel;
-                  final team2 = p2?.teamLabel;
+                  final name1 = p1?.primaryLabel ?? (mp1 == null ? 'TBD' : 'Player 1');
+                  final name2 = p2?.primaryLabel ?? (mp2 == null ? 'TBD' : 'Player 2');
+                  final team1 = p1?.secondaryLabel;
+                  final team2 = p2?.secondaryLabel;
                   final ready = bundle.participants.length == 2 &&
                       bundle.match.status != MatchStatus.cancelled;
 
@@ -435,6 +467,8 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
     ColorScheme scheme,
     TextTheme textTheme, {
     required bool isScoreLocked,
+    required bool isTeamGame,
+    required String tiebreakerLabel,
   }) {
     final mp1 = bundle.participants.firstWhere((p) => p.slot == 1);
     final mp2 = bundle.participants.firstWhere((p) => p.slot == 2);
@@ -544,7 +578,7 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
             const SizedBox(height: VarsityCobaltSpacing.gutterSm),
             Center(
               child: StatusPill(
-                label: 'Penalties: $_homePens - $_awayPens',
+                label: '$tiebreakerLabel: $_homePens - $_awayPens',
                 tone: StatusPillTone.primary,
               ),
             ),
@@ -566,7 +600,7 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
                     children: [
                       Expanded(
                         child: Text(
-                          'Knockout tie — Penalties',
+                          'Knockout tie — $tiebreakerLabel',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: VarsityCobaltTypography.labelSm.copyWith(
@@ -607,6 +641,22 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
                   ],
                 ],
               ),
+            ),
+          ],
+
+          if (isTeamGame &&
+              (p1?.squadMembers.isNotEmpty == true ||
+                  p2?.squadMembers.isNotEmpty == true) &&
+              (showEditControls ||
+                  _goalDrafts.values.any((v) => v.goals > 0 || v.assists > 0))) ...[
+            const SizedBox(height: VarsityCobaltSpacing.gutterMd),
+            _buildPlayerGoalsSection(
+              context,
+              scheme,
+              textTheme,
+              p1: p1,
+              p2: p2,
+              editable: showEditControls,
             ),
           ],
 
@@ -803,11 +853,29 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
         updatedAt: now,
       );
 
+      final goalEvents = module.isTeamGame
+          ? [
+              for (final entry in _goalDrafts.entries)
+                if (entry.value.goals > 0 || entry.value.assists > 0)
+                  MatchGoalEvent(
+                    id: ref.read(uuidProvider).v4(),
+                    matchId: bundle.match.id,
+                    competitionId: bundle.match.competitionId,
+                    competitionParticipantId: entry.value.cpId,
+                    scorerPlayerId: entry.key,
+                    goals: entry.value.goals,
+                    assists: entry.value.assists,
+                    updatedAt: now,
+                  ),
+            ]
+          : null;
+
       await ref.read(matchRepositoryProvider).saveMatchWithDetails(
             match: updatedMatch,
             participants: bundle.participants,
             details: details,
             gameModule: module,
+            goalEvents: goalEvents,
             expectedVersion: bundle.match.version,
           );
 
@@ -859,9 +927,171 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
       _homePens = 0;
       _awayPens = 0;
       _usePenalties = false;
+      _goalDrafts.clear();
       _errorMessage = null;
       _toastMessage = null;
     });
+  }
+
+  Widget _buildPlayerGoalsSection(
+    BuildContext context,
+    ColorScheme scheme,
+    TextTheme textTheme, {
+    required ParticipantProfile? p1,
+    required ParticipantProfile? p2,
+    required bool editable,
+  }) {
+    Widget sideSection(ParticipantProfile? profile, int slot) {
+      if (profile == null || profile.squadMembers.isEmpty) {
+        return const SizedBox.shrink();
+      }
+      final teamGoals = slot == 1 ? _homeGoals : _awayGoals;
+      final loggedGoals = profile.squadMembers.fold<int>(
+        0,
+        (sum, m) => sum + (_goalDrafts[m.id]?.goals ?? 0),
+      );
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Text(
+                  profile.primaryLabel,
+                  style: textTheme.labelLarge,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              Text(
+                'Logged: $loggedGoals / $teamGoals goals',
+                style: VarsityCobaltTypography.labelSm.copyWith(
+                  color: loggedGoals > teamGoals
+                      ? scheme.error
+                      : scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: VarsityCobaltSpacing.gutterXs),
+          ...profile.squadMembers.map((player) {
+            final current = _goalDrafts[player.id] ??
+                (goals: 0, assists: 0, cpId: profile.participant.id);
+            if (!editable && current.goals == 0 && current.assists == 0) {
+              return const SizedBox.shrink();
+            }
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      player.displayName,
+                      style: textTheme.bodySmall,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  _StatMiniStepper(
+                    label: 'G',
+                    value: current.goals,
+                    editable: editable,
+                    onMinus: () {
+                      if (current.goals <= 0) return;
+                      setState(() {
+                        _goalDrafts[player.id] = (
+                          goals: current.goals - 1,
+                          assists: current.assists,
+                          cpId: profile.participant.id,
+                        );
+                      });
+                    },
+                    onPlus: () {
+                      setState(() {
+                        final nextGoals = current.goals + 1;
+                        _goalDrafts[player.id] = (
+                          goals: nextGoals,
+                          assists: current.assists,
+                          cpId: profile.participant.id,
+                        );
+                        final newTotal = loggedGoals + 1;
+                        if (slot == 1 && newTotal > _homeGoals) {
+                          _homeGoals = newTotal;
+                        } else if (slot == 2 && newTotal > _awayGoals) {
+                          _awayGoals = newTotal;
+                        }
+                      });
+                    },
+                  ),
+                  const SizedBox(width: 6),
+                  _StatMiniStepper(
+                    label: 'A',
+                    value: current.assists,
+                    editable: editable,
+                    onMinus: () {
+                      if (current.assists <= 0) return;
+                      setState(() {
+                        _goalDrafts[player.id] = (
+                          goals: current.goals,
+                          assists: current.assists - 1,
+                          cpId: profile.participant.id,
+                        );
+                      });
+                    },
+                    onPlus: () {
+                      setState(() {
+                        final loggedAssists = profile.squadMembers.fold<int>(
+                          0,
+                          (sum, m) => sum + (_goalDrafts[m.id]?.assists ?? 0),
+                        );
+                        if (loggedAssists + 1 > teamGoals) {
+                          if (slot == 1) {
+                            _homeGoals = loggedAssists + 1;
+                          } else {
+                            _awayGoals = loggedAssists + 1;
+                          }
+                        }
+                        _goalDrafts[player.id] = (
+                          goals: current.goals,
+                          assists: current.assists + 1,
+                          cpId: profile.participant.id,
+                        );
+                      });
+                    },
+                  ),
+                ],
+              ),
+            );
+          }),
+        ],
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterMd),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(VarsityCobaltRadii.standard),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'PLAYER GOALS & ASSISTS (OPTIONAL)',
+            style: VarsityCobaltTypography.labelSm.copyWith(
+              color: scheme.primary,
+            ),
+          ),
+          const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+          sideSection(p1, 1),
+          if (p1?.squadMembers.isNotEmpty == true &&
+              p2?.squadMembers.isNotEmpty == true)
+            const Divider(height: VarsityCobaltSpacing.gutterMd),
+          sideSection(p2, 2),
+        ],
+      ),
+    );
   }
 
   Future<void> _handleMatchAction(
@@ -998,8 +1228,8 @@ class _StepperBox extends StatelessWidget {
             ),
           const SizedBox(height: VarsityCobaltSpacing.gutterSm),
           ParticipantNameLabel(
-            name: profile?.displayName ?? fallbackName,
-            teamLabel: profile?.teamLabel,
+            name: profile?.primaryLabel ?? fallbackName,
+            teamLabel: profile?.secondaryLabel,
             textAlign: TextAlign.center,
             crossAxisAlignment: CrossAxisAlignment.center,
             nameStyle: VarsityCobaltTypography.titleMd.copyWith(
@@ -1127,6 +1357,71 @@ class _CompactCounter extends StatelessWidget {
           visualDensity: VisualDensity.compact,
         ),
       ],
+    );
+  }
+}
+
+class _StatMiniStepper extends StatelessWidget {
+  const _StatMiniStepper({
+    required this.label,
+    required this.value,
+    required this.editable,
+    required this.onMinus,
+    required this.onPlus,
+  });
+
+  final String label;
+  final int value;
+  final bool editable;
+  final VoidCallback onMinus;
+  final VoidCallback onPlus;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(VarsityCobaltRadii.sm),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            '$label ',
+            style: VarsityCobaltTypography.labelSm.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          if (editable)
+            InkWell(
+              onTap: onMinus,
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 3),
+                child: Icon(Symbols.remove, size: 14),
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 3),
+            child: Text(
+              '$value',
+              style: VarsityCobaltTypography.monoSm.copyWith(
+                color: value > 0 ? scheme.primary : scheme.onSurface,
+              ),
+            ),
+          ),
+          if (editable)
+            InkWell(
+              onTap: onPlus,
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 3),
+                child: Icon(Symbols.add, size: 14),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

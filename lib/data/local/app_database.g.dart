@@ -2052,6 +2052,464 @@ class CompetitionParticipantsCompanion
   }
 }
 
+class $CompetitionSquadMembersTable extends CompetitionSquadMembers
+    with TableInfo<$CompetitionSquadMembersTable, CompetitionSquadMemberRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CompetitionSquadMembersTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _competitionIdMeta = const VerificationMeta(
+    'competitionId',
+  );
+  @override
+  late final GeneratedColumn<String> competitionId = GeneratedColumn<String>(
+    'competition_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES competitions (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _competitionParticipantIdMeta =
+      const VerificationMeta('competitionParticipantId');
+  @override
+  late final GeneratedColumn<String> competitionParticipantId =
+      GeneratedColumn<String>(
+        'competition_participant_id',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+        defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'REFERENCES competition_participants (id) ON DELETE CASCADE',
+        ),
+      );
+  static const VerificationMeta _playerIdMeta = const VerificationMeta(
+    'playerId',
+  );
+  @override
+  late final GeneratedColumn<String> playerId = GeneratedColumn<String>(
+    'player_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES players (id) ON DELETE RESTRICT',
+    ),
+  );
+  static const VerificationMeta _roleLabelMeta = const VerificationMeta(
+    'roleLabel',
+  );
+  @override
+  late final GeneratedColumn<String> roleLabel = GeneratedColumn<String>(
+    'role_label',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _joinedAtMeta = const VerificationMeta(
+    'joinedAt',
+  );
+  @override
+  late final GeneratedColumn<int> joinedAt = GeneratedColumn<int>(
+    'joined_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    competitionId,
+    competitionParticipantId,
+    playerId,
+    roleLabel,
+    joinedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'competition_squad_members';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CompetitionSquadMemberRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('competition_id')) {
+      context.handle(
+        _competitionIdMeta,
+        competitionId.isAcceptableOrUnknown(
+          data['competition_id']!,
+          _competitionIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_competitionIdMeta);
+    }
+    if (data.containsKey('competition_participant_id')) {
+      context.handle(
+        _competitionParticipantIdMeta,
+        competitionParticipantId.isAcceptableOrUnknown(
+          data['competition_participant_id']!,
+          _competitionParticipantIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_competitionParticipantIdMeta);
+    }
+    if (data.containsKey('player_id')) {
+      context.handle(
+        _playerIdMeta,
+        playerId.isAcceptableOrUnknown(data['player_id']!, _playerIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_playerIdMeta);
+    }
+    if (data.containsKey('role_label')) {
+      context.handle(
+        _roleLabelMeta,
+        roleLabel.isAcceptableOrUnknown(data['role_label']!, _roleLabelMeta),
+      );
+    }
+    if (data.containsKey('joined_at')) {
+      context.handle(
+        _joinedAtMeta,
+        joinedAt.isAcceptableOrUnknown(data['joined_at']!, _joinedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_joinedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {competitionId, playerId},
+  ];
+  @override
+  CompetitionSquadMemberRow map(
+    Map<String, dynamic> data, {
+    String? tablePrefix,
+  }) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CompetitionSquadMemberRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      competitionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}competition_id'],
+      )!,
+      competitionParticipantId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}competition_participant_id'],
+      )!,
+      playerId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}player_id'],
+      )!,
+      roleLabel: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}role_label'],
+      ),
+      joinedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}joined_at'],
+      )!,
+    );
+  }
+
+  @override
+  $CompetitionSquadMembersTable createAlias(String alias) {
+    return $CompetitionSquadMembersTable(attachedDatabase, alias);
+  }
+}
+
+class CompetitionSquadMemberRow extends DataClass
+    implements Insertable<CompetitionSquadMemberRow> {
+  final String id;
+  final String competitionId;
+  final String competitionParticipantId;
+  final String playerId;
+  final String? roleLabel;
+  final int joinedAt;
+  const CompetitionSquadMemberRow({
+    required this.id,
+    required this.competitionId,
+    required this.competitionParticipantId,
+    required this.playerId,
+    this.roleLabel,
+    required this.joinedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['competition_id'] = Variable<String>(competitionId);
+    map['competition_participant_id'] = Variable<String>(
+      competitionParticipantId,
+    );
+    map['player_id'] = Variable<String>(playerId);
+    if (!nullToAbsent || roleLabel != null) {
+      map['role_label'] = Variable<String>(roleLabel);
+    }
+    map['joined_at'] = Variable<int>(joinedAt);
+    return map;
+  }
+
+  CompetitionSquadMembersCompanion toCompanion(bool nullToAbsent) {
+    return CompetitionSquadMembersCompanion(
+      id: Value(id),
+      competitionId: Value(competitionId),
+      competitionParticipantId: Value(competitionParticipantId),
+      playerId: Value(playerId),
+      roleLabel: roleLabel == null && nullToAbsent
+          ? const Value.absent()
+          : Value(roleLabel),
+      joinedAt: Value(joinedAt),
+    );
+  }
+
+  factory CompetitionSquadMemberRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CompetitionSquadMemberRow(
+      id: serializer.fromJson<String>(json['id']),
+      competitionId: serializer.fromJson<String>(json['competitionId']),
+      competitionParticipantId: serializer.fromJson<String>(
+        json['competitionParticipantId'],
+      ),
+      playerId: serializer.fromJson<String>(json['playerId']),
+      roleLabel: serializer.fromJson<String?>(json['roleLabel']),
+      joinedAt: serializer.fromJson<int>(json['joinedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'competitionId': serializer.toJson<String>(competitionId),
+      'competitionParticipantId': serializer.toJson<String>(
+        competitionParticipantId,
+      ),
+      'playerId': serializer.toJson<String>(playerId),
+      'roleLabel': serializer.toJson<String?>(roleLabel),
+      'joinedAt': serializer.toJson<int>(joinedAt),
+    };
+  }
+
+  CompetitionSquadMemberRow copyWith({
+    String? id,
+    String? competitionId,
+    String? competitionParticipantId,
+    String? playerId,
+    Value<String?> roleLabel = const Value.absent(),
+    int? joinedAt,
+  }) => CompetitionSquadMemberRow(
+    id: id ?? this.id,
+    competitionId: competitionId ?? this.competitionId,
+    competitionParticipantId:
+        competitionParticipantId ?? this.competitionParticipantId,
+    playerId: playerId ?? this.playerId,
+    roleLabel: roleLabel.present ? roleLabel.value : this.roleLabel,
+    joinedAt: joinedAt ?? this.joinedAt,
+  );
+  CompetitionSquadMemberRow copyWithCompanion(
+    CompetitionSquadMembersCompanion data,
+  ) {
+    return CompetitionSquadMemberRow(
+      id: data.id.present ? data.id.value : this.id,
+      competitionId: data.competitionId.present
+          ? data.competitionId.value
+          : this.competitionId,
+      competitionParticipantId: data.competitionParticipantId.present
+          ? data.competitionParticipantId.value
+          : this.competitionParticipantId,
+      playerId: data.playerId.present ? data.playerId.value : this.playerId,
+      roleLabel: data.roleLabel.present ? data.roleLabel.value : this.roleLabel,
+      joinedAt: data.joinedAt.present ? data.joinedAt.value : this.joinedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CompetitionSquadMemberRow(')
+          ..write('id: $id, ')
+          ..write('competitionId: $competitionId, ')
+          ..write('competitionParticipantId: $competitionParticipantId, ')
+          ..write('playerId: $playerId, ')
+          ..write('roleLabel: $roleLabel, ')
+          ..write('joinedAt: $joinedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    competitionId,
+    competitionParticipantId,
+    playerId,
+    roleLabel,
+    joinedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CompetitionSquadMemberRow &&
+          other.id == this.id &&
+          other.competitionId == this.competitionId &&
+          other.competitionParticipantId == this.competitionParticipantId &&
+          other.playerId == this.playerId &&
+          other.roleLabel == this.roleLabel &&
+          other.joinedAt == this.joinedAt);
+}
+
+class CompetitionSquadMembersCompanion
+    extends UpdateCompanion<CompetitionSquadMemberRow> {
+  final Value<String> id;
+  final Value<String> competitionId;
+  final Value<String> competitionParticipantId;
+  final Value<String> playerId;
+  final Value<String?> roleLabel;
+  final Value<int> joinedAt;
+  final Value<int> rowid;
+  const CompetitionSquadMembersCompanion({
+    this.id = const Value.absent(),
+    this.competitionId = const Value.absent(),
+    this.competitionParticipantId = const Value.absent(),
+    this.playerId = const Value.absent(),
+    this.roleLabel = const Value.absent(),
+    this.joinedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CompetitionSquadMembersCompanion.insert({
+    required String id,
+    required String competitionId,
+    required String competitionParticipantId,
+    required String playerId,
+    this.roleLabel = const Value.absent(),
+    required int joinedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       competitionId = Value(competitionId),
+       competitionParticipantId = Value(competitionParticipantId),
+       playerId = Value(playerId),
+       joinedAt = Value(joinedAt);
+  static Insertable<CompetitionSquadMemberRow> custom({
+    Expression<String>? id,
+    Expression<String>? competitionId,
+    Expression<String>? competitionParticipantId,
+    Expression<String>? playerId,
+    Expression<String>? roleLabel,
+    Expression<int>? joinedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (competitionId != null) 'competition_id': competitionId,
+      if (competitionParticipantId != null)
+        'competition_participant_id': competitionParticipantId,
+      if (playerId != null) 'player_id': playerId,
+      if (roleLabel != null) 'role_label': roleLabel,
+      if (joinedAt != null) 'joined_at': joinedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CompetitionSquadMembersCompanion copyWith({
+    Value<String>? id,
+    Value<String>? competitionId,
+    Value<String>? competitionParticipantId,
+    Value<String>? playerId,
+    Value<String?>? roleLabel,
+    Value<int>? joinedAt,
+    Value<int>? rowid,
+  }) {
+    return CompetitionSquadMembersCompanion(
+      id: id ?? this.id,
+      competitionId: competitionId ?? this.competitionId,
+      competitionParticipantId:
+          competitionParticipantId ?? this.competitionParticipantId,
+      playerId: playerId ?? this.playerId,
+      roleLabel: roleLabel ?? this.roleLabel,
+      joinedAt: joinedAt ?? this.joinedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (competitionId.present) {
+      map['competition_id'] = Variable<String>(competitionId.value);
+    }
+    if (competitionParticipantId.present) {
+      map['competition_participant_id'] = Variable<String>(
+        competitionParticipantId.value,
+      );
+    }
+    if (playerId.present) {
+      map['player_id'] = Variable<String>(playerId.value);
+    }
+    if (roleLabel.present) {
+      map['role_label'] = Variable<String>(roleLabel.value);
+    }
+    if (joinedAt.present) {
+      map['joined_at'] = Variable<int>(joinedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CompetitionSquadMembersCompanion(')
+          ..write('id: $id, ')
+          ..write('competitionId: $competitionId, ')
+          ..write('competitionParticipantId: $competitionParticipantId, ')
+          ..write('playerId: $playerId, ')
+          ..write('roleLabel: $roleLabel, ')
+          ..write('joinedAt: $joinedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $MatchesTable extends Matches with TableInfo<$MatchesTable, MatchRow> {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -3449,6 +3907,557 @@ class MatchParticipantsCompanion extends UpdateCompanion<MatchParticipantRow> {
           ..write('slot: $slot, ')
           ..write('outcome: $outcome, ')
           ..write('pointsAwarded: $pointsAwarded, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $MatchGoalEventsTable extends MatchGoalEvents
+    with TableInfo<$MatchGoalEventsTable, MatchGoalEventRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MatchGoalEventsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _matchIdMeta = const VerificationMeta(
+    'matchId',
+  );
+  @override
+  late final GeneratedColumn<String> matchId = GeneratedColumn<String>(
+    'match_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES matches (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _competitionIdMeta = const VerificationMeta(
+    'competitionId',
+  );
+  @override
+  late final GeneratedColumn<String> competitionId = GeneratedColumn<String>(
+    'competition_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES competitions (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _competitionParticipantIdMeta =
+      const VerificationMeta('competitionParticipantId');
+  @override
+  late final GeneratedColumn<String> competitionParticipantId =
+      GeneratedColumn<String>(
+        'competition_participant_id',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+        defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'REFERENCES competition_participants (id) ON DELETE CASCADE',
+        ),
+      );
+  static const VerificationMeta _scorerPlayerIdMeta = const VerificationMeta(
+    'scorerPlayerId',
+  );
+  @override
+  late final GeneratedColumn<String> scorerPlayerId = GeneratedColumn<String>(
+    'scorer_player_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES players (id) ON DELETE RESTRICT',
+    ),
+  );
+  static const VerificationMeta _goalsMeta = const VerificationMeta('goals');
+  @override
+  late final GeneratedColumn<int> goals = GeneratedColumn<int>(
+    'goals',
+    aliasedName,
+    false,
+    check: () => ComparableExpr(goals).isBiggerOrEqualValue(0),
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _assistsMeta = const VerificationMeta(
+    'assists',
+  );
+  @override
+  late final GeneratedColumn<int> assists = GeneratedColumn<int>(
+    'assists',
+    aliasedName,
+    false,
+    check: () => ComparableExpr(assists).isBiggerOrEqualValue(0),
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    matchId,
+    competitionId,
+    competitionParticipantId,
+    scorerPlayerId,
+    goals,
+    assists,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'match_goal_events';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<MatchGoalEventRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('match_id')) {
+      context.handle(
+        _matchIdMeta,
+        matchId.isAcceptableOrUnknown(data['match_id']!, _matchIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_matchIdMeta);
+    }
+    if (data.containsKey('competition_id')) {
+      context.handle(
+        _competitionIdMeta,
+        competitionId.isAcceptableOrUnknown(
+          data['competition_id']!,
+          _competitionIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_competitionIdMeta);
+    }
+    if (data.containsKey('competition_participant_id')) {
+      context.handle(
+        _competitionParticipantIdMeta,
+        competitionParticipantId.isAcceptableOrUnknown(
+          data['competition_participant_id']!,
+          _competitionParticipantIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_competitionParticipantIdMeta);
+    }
+    if (data.containsKey('scorer_player_id')) {
+      context.handle(
+        _scorerPlayerIdMeta,
+        scorerPlayerId.isAcceptableOrUnknown(
+          data['scorer_player_id']!,
+          _scorerPlayerIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_scorerPlayerIdMeta);
+    }
+    if (data.containsKey('goals')) {
+      context.handle(
+        _goalsMeta,
+        goals.isAcceptableOrUnknown(data['goals']!, _goalsMeta),
+      );
+    }
+    if (data.containsKey('assists')) {
+      context.handle(
+        _assistsMeta,
+        assists.isAcceptableOrUnknown(data['assists']!, _assistsMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {matchId, scorerPlayerId},
+  ];
+  @override
+  MatchGoalEventRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MatchGoalEventRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      matchId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}match_id'],
+      )!,
+      competitionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}competition_id'],
+      )!,
+      competitionParticipantId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}competition_participant_id'],
+      )!,
+      scorerPlayerId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}scorer_player_id'],
+      )!,
+      goals: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}goals'],
+      )!,
+      assists: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}assists'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $MatchGoalEventsTable createAlias(String alias) {
+    return $MatchGoalEventsTable(attachedDatabase, alias);
+  }
+}
+
+class MatchGoalEventRow extends DataClass
+    implements Insertable<MatchGoalEventRow> {
+  final String id;
+  final String matchId;
+  final String competitionId;
+  final String competitionParticipantId;
+  final String scorerPlayerId;
+  final int goals;
+  final int assists;
+  final int updatedAt;
+  const MatchGoalEventRow({
+    required this.id,
+    required this.matchId,
+    required this.competitionId,
+    required this.competitionParticipantId,
+    required this.scorerPlayerId,
+    required this.goals,
+    required this.assists,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['match_id'] = Variable<String>(matchId);
+    map['competition_id'] = Variable<String>(competitionId);
+    map['competition_participant_id'] = Variable<String>(
+      competitionParticipantId,
+    );
+    map['scorer_player_id'] = Variable<String>(scorerPlayerId);
+    map['goals'] = Variable<int>(goals);
+    map['assists'] = Variable<int>(assists);
+    map['updated_at'] = Variable<int>(updatedAt);
+    return map;
+  }
+
+  MatchGoalEventsCompanion toCompanion(bool nullToAbsent) {
+    return MatchGoalEventsCompanion(
+      id: Value(id),
+      matchId: Value(matchId),
+      competitionId: Value(competitionId),
+      competitionParticipantId: Value(competitionParticipantId),
+      scorerPlayerId: Value(scorerPlayerId),
+      goals: Value(goals),
+      assists: Value(assists),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory MatchGoalEventRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MatchGoalEventRow(
+      id: serializer.fromJson<String>(json['id']),
+      matchId: serializer.fromJson<String>(json['matchId']),
+      competitionId: serializer.fromJson<String>(json['competitionId']),
+      competitionParticipantId: serializer.fromJson<String>(
+        json['competitionParticipantId'],
+      ),
+      scorerPlayerId: serializer.fromJson<String>(json['scorerPlayerId']),
+      goals: serializer.fromJson<int>(json['goals']),
+      assists: serializer.fromJson<int>(json['assists']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'matchId': serializer.toJson<String>(matchId),
+      'competitionId': serializer.toJson<String>(competitionId),
+      'competitionParticipantId': serializer.toJson<String>(
+        competitionParticipantId,
+      ),
+      'scorerPlayerId': serializer.toJson<String>(scorerPlayerId),
+      'goals': serializer.toJson<int>(goals),
+      'assists': serializer.toJson<int>(assists),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+    };
+  }
+
+  MatchGoalEventRow copyWith({
+    String? id,
+    String? matchId,
+    String? competitionId,
+    String? competitionParticipantId,
+    String? scorerPlayerId,
+    int? goals,
+    int? assists,
+    int? updatedAt,
+  }) => MatchGoalEventRow(
+    id: id ?? this.id,
+    matchId: matchId ?? this.matchId,
+    competitionId: competitionId ?? this.competitionId,
+    competitionParticipantId:
+        competitionParticipantId ?? this.competitionParticipantId,
+    scorerPlayerId: scorerPlayerId ?? this.scorerPlayerId,
+    goals: goals ?? this.goals,
+    assists: assists ?? this.assists,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  MatchGoalEventRow copyWithCompanion(MatchGoalEventsCompanion data) {
+    return MatchGoalEventRow(
+      id: data.id.present ? data.id.value : this.id,
+      matchId: data.matchId.present ? data.matchId.value : this.matchId,
+      competitionId: data.competitionId.present
+          ? data.competitionId.value
+          : this.competitionId,
+      competitionParticipantId: data.competitionParticipantId.present
+          ? data.competitionParticipantId.value
+          : this.competitionParticipantId,
+      scorerPlayerId: data.scorerPlayerId.present
+          ? data.scorerPlayerId.value
+          : this.scorerPlayerId,
+      goals: data.goals.present ? data.goals.value : this.goals,
+      assists: data.assists.present ? data.assists.value : this.assists,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MatchGoalEventRow(')
+          ..write('id: $id, ')
+          ..write('matchId: $matchId, ')
+          ..write('competitionId: $competitionId, ')
+          ..write('competitionParticipantId: $competitionParticipantId, ')
+          ..write('scorerPlayerId: $scorerPlayerId, ')
+          ..write('goals: $goals, ')
+          ..write('assists: $assists, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    matchId,
+    competitionId,
+    competitionParticipantId,
+    scorerPlayerId,
+    goals,
+    assists,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MatchGoalEventRow &&
+          other.id == this.id &&
+          other.matchId == this.matchId &&
+          other.competitionId == this.competitionId &&
+          other.competitionParticipantId == this.competitionParticipantId &&
+          other.scorerPlayerId == this.scorerPlayerId &&
+          other.goals == this.goals &&
+          other.assists == this.assists &&
+          other.updatedAt == this.updatedAt);
+}
+
+class MatchGoalEventsCompanion extends UpdateCompanion<MatchGoalEventRow> {
+  final Value<String> id;
+  final Value<String> matchId;
+  final Value<String> competitionId;
+  final Value<String> competitionParticipantId;
+  final Value<String> scorerPlayerId;
+  final Value<int> goals;
+  final Value<int> assists;
+  final Value<int> updatedAt;
+  final Value<int> rowid;
+  const MatchGoalEventsCompanion({
+    this.id = const Value.absent(),
+    this.matchId = const Value.absent(),
+    this.competitionId = const Value.absent(),
+    this.competitionParticipantId = const Value.absent(),
+    this.scorerPlayerId = const Value.absent(),
+    this.goals = const Value.absent(),
+    this.assists = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  MatchGoalEventsCompanion.insert({
+    required String id,
+    required String matchId,
+    required String competitionId,
+    required String competitionParticipantId,
+    required String scorerPlayerId,
+    this.goals = const Value.absent(),
+    this.assists = const Value.absent(),
+    required int updatedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       matchId = Value(matchId),
+       competitionId = Value(competitionId),
+       competitionParticipantId = Value(competitionParticipantId),
+       scorerPlayerId = Value(scorerPlayerId),
+       updatedAt = Value(updatedAt);
+  static Insertable<MatchGoalEventRow> custom({
+    Expression<String>? id,
+    Expression<String>? matchId,
+    Expression<String>? competitionId,
+    Expression<String>? competitionParticipantId,
+    Expression<String>? scorerPlayerId,
+    Expression<int>? goals,
+    Expression<int>? assists,
+    Expression<int>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (matchId != null) 'match_id': matchId,
+      if (competitionId != null) 'competition_id': competitionId,
+      if (competitionParticipantId != null)
+        'competition_participant_id': competitionParticipantId,
+      if (scorerPlayerId != null) 'scorer_player_id': scorerPlayerId,
+      if (goals != null) 'goals': goals,
+      if (assists != null) 'assists': assists,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  MatchGoalEventsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? matchId,
+    Value<String>? competitionId,
+    Value<String>? competitionParticipantId,
+    Value<String>? scorerPlayerId,
+    Value<int>? goals,
+    Value<int>? assists,
+    Value<int>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return MatchGoalEventsCompanion(
+      id: id ?? this.id,
+      matchId: matchId ?? this.matchId,
+      competitionId: competitionId ?? this.competitionId,
+      competitionParticipantId:
+          competitionParticipantId ?? this.competitionParticipantId,
+      scorerPlayerId: scorerPlayerId ?? this.scorerPlayerId,
+      goals: goals ?? this.goals,
+      assists: assists ?? this.assists,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (matchId.present) {
+      map['match_id'] = Variable<String>(matchId.value);
+    }
+    if (competitionId.present) {
+      map['competition_id'] = Variable<String>(competitionId.value);
+    }
+    if (competitionParticipantId.present) {
+      map['competition_participant_id'] = Variable<String>(
+        competitionParticipantId.value,
+      );
+    }
+    if (scorerPlayerId.present) {
+      map['scorer_player_id'] = Variable<String>(scorerPlayerId.value);
+    }
+    if (goals.present) {
+      map['goals'] = Variable<int>(goals.value);
+    }
+    if (assists.present) {
+      map['assists'] = Variable<int>(assists.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MatchGoalEventsCompanion(')
+          ..write('id: $id, ')
+          ..write('matchId: $matchId, ')
+          ..write('competitionId: $competitionId, ')
+          ..write('competitionParticipantId: $competitionParticipantId, ')
+          ..write('scorerPlayerId: $scorerPlayerId, ')
+          ..write('goals: $goals, ')
+          ..write('assists: $assists, ')
+          ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -5409,9 +6418,14 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $CompetitionsTable competitions = $CompetitionsTable(this);
   late final $CompetitionParticipantsTable competitionParticipants =
       $CompetitionParticipantsTable(this);
+  late final $CompetitionSquadMembersTable competitionSquadMembers =
+      $CompetitionSquadMembersTable(this);
   late final $MatchesTable matches = $MatchesTable(this);
   late final $MatchParticipantsTable matchParticipants =
       $MatchParticipantsTable(this);
+  late final $MatchGoalEventsTable matchGoalEvents = $MatchGoalEventsTable(
+    this,
+  );
   late final $FootballMatchDetailsTableTable footballMatchDetailsTable =
       $FootballMatchDetailsTableTable(this);
   late final $PointAdjustmentsTable pointAdjustments = $PointAdjustmentsTable(
@@ -5431,8 +6445,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     players,
     competitions,
     competitionParticipants,
+    competitionSquadMembers,
     matches,
     matchParticipants,
+    matchGoalEvents,
     footballMatchDetailsTable,
     pointAdjustments,
     standingsSnapshots,
@@ -5454,6 +6470,24 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         'competitions',
         limitUpdateKind: UpdateKind.delete,
       ),
+      result: [
+        TableUpdate('competition_squad_members', kind: UpdateKind.delete),
+      ],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'competition_participants',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [
+        TableUpdate('competition_squad_members', kind: UpdateKind.delete),
+      ],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'competitions',
+        limitUpdateKind: UpdateKind.delete,
+      ),
       result: [TableUpdate('matches', kind: UpdateKind.delete)],
     ),
     WritePropagation(
@@ -5462,6 +6496,27 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('match_participants', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'matches',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('match_goal_events', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'competitions',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('match_goal_events', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'competition_participants',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('match_goal_events', kind: UpdateKind.delete)],
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
@@ -5860,6 +6915,51 @@ final class $$PlayersTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<
+    $CompetitionSquadMembersTable,
+    List<CompetitionSquadMemberRow>
+  >
+  _competitionSquadMembersRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.competitionSquadMembers,
+        aliasName: 'players__id__competition_squad_members__player_id',
+      );
+
+  $$CompetitionSquadMembersTableProcessedTableManager
+  get competitionSquadMembersRefs {
+    final manager = $$CompetitionSquadMembersTableTableManager(
+      $_db,
+      $_db.competitionSquadMembers,
+    ).filter((f) => f.playerId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _competitionSquadMembersRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$MatchGoalEventsTable, List<MatchGoalEventRow>>
+  _matchGoalEventsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.matchGoalEvents,
+    aliasName: 'players__id__match_goal_events__scorer_player_id',
+  );
+
+  $$MatchGoalEventsTableProcessedTableManager get matchGoalEventsRefs {
+    final manager = $$MatchGoalEventsTableTableManager(
+      $_db,
+      $_db.matchGoalEvents,
+    ).filter((f) => f.scorerPlayerId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _matchGoalEventsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$PlayersTableFilterComposer
@@ -5929,6 +7029,57 @@ class $$PlayersTableFilterComposer
                     $removeJoinBuilderFromRootComposer,
               ),
         );
+    return f(composer);
+  }
+
+  Expression<bool> competitionSquadMembersRefs(
+    Expression<bool> Function($$CompetitionSquadMembersTableFilterComposer f) f,
+  ) {
+    final $$CompetitionSquadMembersTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.competitionSquadMembers,
+          getReferencedColumn: (t) => t.playerId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$CompetitionSquadMembersTableFilterComposer(
+                $db: $db,
+                $table: $db.competitionSquadMembers,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+
+  Expression<bool> matchGoalEventsRefs(
+    Expression<bool> Function($$MatchGoalEventsTableFilterComposer f) f,
+  ) {
+    final $$MatchGoalEventsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.matchGoalEvents,
+      getReferencedColumn: (t) => t.scorerPlayerId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MatchGoalEventsTableFilterComposer(
+            $db: $db,
+            $table: $db.matchGoalEvents,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
     return f(composer);
   }
 }
@@ -6040,6 +7191,58 @@ class $$PlayersTableAnnotationComposer
         );
     return f(composer);
   }
+
+  Expression<T> competitionSquadMembersRefs<T extends Object>(
+    Expression<T> Function($$CompetitionSquadMembersTableAnnotationComposer a)
+    f,
+  ) {
+    final $$CompetitionSquadMembersTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.competitionSquadMembers,
+          getReferencedColumn: (t) => t.playerId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$CompetitionSquadMembersTableAnnotationComposer(
+                $db: $db,
+                $table: $db.competitionSquadMembers,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+
+  Expression<T> matchGoalEventsRefs<T extends Object>(
+    Expression<T> Function($$MatchGoalEventsTableAnnotationComposer a) f,
+  ) {
+    final $$MatchGoalEventsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.matchGoalEvents,
+      getReferencedColumn: (t) => t.scorerPlayerId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MatchGoalEventsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.matchGoalEvents,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$PlayersTableTableManager
@@ -6055,7 +7258,11 @@ class $$PlayersTableTableManager
           $$PlayersTableUpdateCompanionBuilder,
           (PlayerRow, $$PlayersTableReferences),
           PlayerRow,
-          PrefetchHooks Function({bool competitionParticipantsRefs})
+          PrefetchHooks Function({
+            bool competitionParticipantsRefs,
+            bool competitionSquadMembersRefs,
+            bool matchGoalEventsRefs,
+          })
         > {
   $$PlayersTableTableManager(_$AppDatabase db, $PlayersTable table)
     : super(
@@ -6116,38 +7323,86 @@ class $$PlayersTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({competitionParticipantsRefs = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [
-                if (competitionParticipantsRefs) db.competitionParticipants,
-              ],
-              addJoins: null,
-              getPrefetchedDataCallback: (items) async {
-                return [
-                  if (competitionParticipantsRefs)
-                    await $_getPrefetchedDataByColumns<
-                      PlayerRow,
-                      $PlayersTable,
-                      CompetitionParticipantRow,
-                      $CompetitionParticipantsTable
-                    >(
-                      currentTable: table,
-                      referencedTable: $$PlayersTableReferences
-                          ._competitionParticipantsRefsTable(db),
-                      managerFromTypedResult: (p0) => $$PlayersTableReferences(
-                        db,
-                        table,
-                        p0,
-                      ).competitionParticipantsRefs,
-                      currentColumn: 'id',
-                      referencedColumn: 'player_id',
-                      typedResults: items,
-                    ),
-                ];
+          prefetchHooksCallback:
+              ({
+                competitionParticipantsRefs = false,
+                competitionSquadMembersRefs = false,
+                matchGoalEventsRefs = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (competitionParticipantsRefs) db.competitionParticipants,
+                    if (competitionSquadMembersRefs) db.competitionSquadMembers,
+                    if (matchGoalEventsRefs) db.matchGoalEvents,
+                  ],
+                  addJoins: null,
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (competitionParticipantsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          PlayerRow,
+                          $PlayersTable,
+                          CompetitionParticipantRow,
+                          $CompetitionParticipantsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$PlayersTableReferences
+                              ._competitionParticipantsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$PlayersTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).competitionParticipantsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'player_id',
+                          typedResults: items,
+                        ),
+                      if (competitionSquadMembersRefs)
+                        await $_getPrefetchedDataByColumns<
+                          PlayerRow,
+                          $PlayersTable,
+                          CompetitionSquadMemberRow,
+                          $CompetitionSquadMembersTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$PlayersTableReferences
+                              ._competitionSquadMembersRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$PlayersTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).competitionSquadMembersRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'player_id',
+                          typedResults: items,
+                        ),
+                      if (matchGoalEventsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          PlayerRow,
+                          $PlayersTable,
+                          MatchGoalEventRow,
+                          $MatchGoalEventsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$PlayersTableReferences
+                              ._matchGoalEventsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$PlayersTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).matchGoalEventsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'scorer_player_id',
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
               },
-            );
-          },
         ),
       );
 }
@@ -6164,7 +7419,11 @@ typedef $$PlayersTableProcessedTableManager =
       $$PlayersTableUpdateCompanionBuilder,
       (PlayerRow, $$PlayersTableReferences),
       PlayerRow,
-      PrefetchHooks Function({bool competitionParticipantsRefs})
+      PrefetchHooks Function({
+        bool competitionParticipantsRefs,
+        bool competitionSquadMembersRefs,
+        bool matchGoalEventsRefs,
+      })
     >;
 typedef $$CompetitionsTableCreateCompanionBuilder =
     CompetitionsCompanion Function({
@@ -6241,6 +7500,32 @@ final class $$CompetitionsTableReferences
     );
   }
 
+  static MultiTypedResultKey<
+    $CompetitionSquadMembersTable,
+    List<CompetitionSquadMemberRow>
+  >
+  _competitionSquadMembersRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.competitionSquadMembers,
+        aliasName:
+            'competitions__id__competition_squad_members__competition_id',
+      );
+
+  $$CompetitionSquadMembersTableProcessedTableManager
+  get competitionSquadMembersRefs {
+    final manager = $$CompetitionSquadMembersTableTableManager(
+      $_db,
+      $_db.competitionSquadMembers,
+    ).filter((f) => f.competitionId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _competitionSquadMembersRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
   static MultiTypedResultKey<$MatchesTable, List<MatchRow>> _matchesRefsTable(
     _$AppDatabase db,
   ) => MultiTypedResultKey.fromTable(
@@ -6255,6 +7540,26 @@ final class $$CompetitionsTableReferences
     ).filter((f) => f.competitionId.id.sqlEquals($_itemColumn<String>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_matchesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$MatchGoalEventsTable, List<MatchGoalEventRow>>
+  _matchGoalEventsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.matchGoalEvents,
+    aliasName: 'competitions__id__match_goal_events__competition_id',
+  );
+
+  $$MatchGoalEventsTableProcessedTableManager get matchGoalEventsRefs {
+    final manager = $$MatchGoalEventsTableTableManager(
+      $_db,
+      $_db.matchGoalEvents,
+    ).filter((f) => f.competitionId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _matchGoalEventsRefsTable($_db),
+    );
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -6408,6 +7713,32 @@ class $$CompetitionsTableFilterComposer
     return f(composer);
   }
 
+  Expression<bool> competitionSquadMembersRefs(
+    Expression<bool> Function($$CompetitionSquadMembersTableFilterComposer f) f,
+  ) {
+    final $$CompetitionSquadMembersTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.competitionSquadMembers,
+          getReferencedColumn: (t) => t.competitionId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$CompetitionSquadMembersTableFilterComposer(
+                $db: $db,
+                $table: $db.competitionSquadMembers,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+
   Expression<bool> matchesRefs(
     Expression<bool> Function($$MatchesTableFilterComposer f) f,
   ) {
@@ -6424,6 +7755,31 @@ class $$CompetitionsTableFilterComposer
           }) => $$MatchesTableFilterComposer(
             $db: $db,
             $table: $db.matches,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> matchGoalEventsRefs(
+    Expression<bool> Function($$MatchGoalEventsTableFilterComposer f) f,
+  ) {
+    final $$MatchGoalEventsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.matchGoalEvents,
+      getReferencedColumn: (t) => t.competitionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MatchGoalEventsTableFilterComposer(
+            $db: $db,
+            $table: $db.matchGoalEvents,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -6654,6 +8010,33 @@ class $$CompetitionsTableAnnotationComposer
     return f(composer);
   }
 
+  Expression<T> competitionSquadMembersRefs<T extends Object>(
+    Expression<T> Function($$CompetitionSquadMembersTableAnnotationComposer a)
+    f,
+  ) {
+    final $$CompetitionSquadMembersTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.competitionSquadMembers,
+          getReferencedColumn: (t) => t.competitionId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$CompetitionSquadMembersTableAnnotationComposer(
+                $db: $db,
+                $table: $db.competitionSquadMembers,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+
   Expression<T> matchesRefs<T extends Object>(
     Expression<T> Function($$MatchesTableAnnotationComposer a) f,
   ) {
@@ -6670,6 +8053,31 @@ class $$CompetitionsTableAnnotationComposer
           }) => $$MatchesTableAnnotationComposer(
             $db: $db,
             $table: $db.matches,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> matchGoalEventsRefs<T extends Object>(
+    Expression<T> Function($$MatchGoalEventsTableAnnotationComposer a) f,
+  ) {
+    final $$MatchGoalEventsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.matchGoalEvents,
+      getReferencedColumn: (t) => t.competitionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MatchGoalEventsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.matchGoalEvents,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -6747,7 +8155,9 @@ class $$CompetitionsTableTableManager
           PrefetchHooks Function({
             bool gameId,
             bool competitionParticipantsRefs,
+            bool competitionSquadMembersRefs,
             bool matchesRefs,
+            bool matchGoalEventsRefs,
             bool pointAdjustmentsRefs,
             bool standingsSnapshotsRefs,
           })
@@ -6827,7 +8237,9 @@ class $$CompetitionsTableTableManager
               ({
                 gameId = false,
                 competitionParticipantsRefs = false,
+                competitionSquadMembersRefs = false,
                 matchesRefs = false,
+                matchGoalEventsRefs = false,
                 pointAdjustmentsRefs = false,
                 standingsSnapshotsRefs = false,
               }) {
@@ -6835,7 +8247,9 @@ class $$CompetitionsTableTableManager
                   db: db,
                   explicitlyWatchedTables: [
                     if (competitionParticipantsRefs) db.competitionParticipants,
+                    if (competitionSquadMembersRefs) db.competitionSquadMembers,
                     if (matchesRefs) db.matches,
+                    if (matchGoalEventsRefs) db.matchGoalEvents,
                     if (pointAdjustmentsRefs) db.pointAdjustments,
                     if (standingsSnapshotsRefs) db.standingsSnapshots,
                   ],
@@ -6891,6 +8305,26 @@ class $$CompetitionsTableTableManager
                           referencedColumn: 'competition_id',
                           typedResults: items,
                         ),
+                      if (competitionSquadMembersRefs)
+                        await $_getPrefetchedDataByColumns<
+                          CompetitionRow,
+                          $CompetitionsTable,
+                          CompetitionSquadMemberRow,
+                          $CompetitionSquadMembersTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$CompetitionsTableReferences
+                              ._competitionSquadMembersRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$CompetitionsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).competitionSquadMembersRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'competition_id',
+                          typedResults: items,
+                        ),
                       if (matchesRefs)
                         await $_getPrefetchedDataByColumns<
                           CompetitionRow,
@@ -6907,6 +8341,26 @@ class $$CompetitionsTableTableManager
                                 table,
                                 p0,
                               ).matchesRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'competition_id',
+                          typedResults: items,
+                        ),
+                      if (matchGoalEventsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          CompetitionRow,
+                          $CompetitionsTable,
+                          MatchGoalEventRow,
+                          $MatchGoalEventsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$CompetitionsTableReferences
+                              ._matchGoalEventsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$CompetitionsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).matchGoalEventsRefs,
                           currentColumn: 'id',
                           referencedColumn: 'competition_id',
                           typedResults: items,
@@ -6974,7 +8428,9 @@ typedef $$CompetitionsTableProcessedTableManager =
       PrefetchHooks Function({
         bool gameId,
         bool competitionParticipantsRefs,
+        bool competitionSquadMembersRefs,
         bool matchesRefs,
+        bool matchGoalEventsRefs,
         bool pointAdjustmentsRefs,
         bool standingsSnapshotsRefs,
       })
@@ -7053,6 +8509,36 @@ final class $$CompetitionParticipantsTableReferences
     );
   }
 
+  static MultiTypedResultKey<
+    $CompetitionSquadMembersTable,
+    List<CompetitionSquadMemberRow>
+  >
+  _competitionSquadMembersRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.competitionSquadMembers,
+        aliasName: 'competition_participants__id__competition_squad_members__competition_participant_id',
+      );
+
+  $$CompetitionSquadMembersTableProcessedTableManager
+  get competitionSquadMembersRefs {
+    final manager =
+        $$CompetitionSquadMembersTableTableManager(
+          $_db,
+          $_db.competitionSquadMembers,
+        ).filter(
+          (f) => f.competitionParticipantId.id.sqlEquals(
+            $_itemColumn<String>('id')!,
+          ),
+        );
+
+    final cache = $_typedResult.readTableOrNull(
+      _competitionSquadMembersRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
   static MultiTypedResultKey<$MatchParticipantsTable, List<MatchParticipantRow>>
   _matchParticipantsRefsTable(_$AppDatabase db) =>
       MultiTypedResultKey.fromTable(
@@ -7073,6 +8559,28 @@ final class $$CompetitionParticipantsTableReferences
 
     final cache = $_typedResult.readTableOrNull(
       _matchParticipantsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$MatchGoalEventsTable, List<MatchGoalEventRow>>
+  _matchGoalEventsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.matchGoalEvents,
+    aliasName: 'competition_participants__id__match_goal_events__competition_participant_id',
+  );
+
+  $$MatchGoalEventsTableProcessedTableManager get matchGoalEventsRefs {
+    final manager =
+        $$MatchGoalEventsTableTableManager($_db, $_db.matchGoalEvents).filter(
+          (f) => f.competitionParticipantId.id.sqlEquals(
+            $_itemColumn<String>('id')!,
+          ),
+        );
+
+    final cache = $_typedResult.readTableOrNull(
+      _matchGoalEventsRefsTable($_db),
     );
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
@@ -7216,6 +8724,32 @@ class $$CompetitionParticipantsTableFilterComposer
     return composer;
   }
 
+  Expression<bool> competitionSquadMembersRefs(
+    Expression<bool> Function($$CompetitionSquadMembersTableFilterComposer f) f,
+  ) {
+    final $$CompetitionSquadMembersTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.competitionSquadMembers,
+          getReferencedColumn: (t) => t.competitionParticipantId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$CompetitionSquadMembersTableFilterComposer(
+                $db: $db,
+                $table: $db.competitionSquadMembers,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+
   Expression<bool> matchParticipantsRefs(
     Expression<bool> Function($$MatchParticipantsTableFilterComposer f) f,
   ) {
@@ -7232,6 +8766,31 @@ class $$CompetitionParticipantsTableFilterComposer
           }) => $$MatchParticipantsTableFilterComposer(
             $db: $db,
             $table: $db.matchParticipants,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> matchGoalEventsRefs(
+    Expression<bool> Function($$MatchGoalEventsTableFilterComposer f) f,
+  ) {
+    final $$MatchGoalEventsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.matchGoalEvents,
+      getReferencedColumn: (t) => t.competitionParticipantId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MatchGoalEventsTableFilterComposer(
+            $db: $db,
+            $table: $db.matchGoalEvents,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -7455,6 +9014,33 @@ class $$CompetitionParticipantsTableAnnotationComposer
     return composer;
   }
 
+  Expression<T> competitionSquadMembersRefs<T extends Object>(
+    Expression<T> Function($$CompetitionSquadMembersTableAnnotationComposer a)
+    f,
+  ) {
+    final $$CompetitionSquadMembersTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.competitionSquadMembers,
+          getReferencedColumn: (t) => t.competitionParticipantId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$CompetitionSquadMembersTableAnnotationComposer(
+                $db: $db,
+                $table: $db.competitionSquadMembers,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+
   Expression<T> matchParticipantsRefs<T extends Object>(
     Expression<T> Function($$MatchParticipantsTableAnnotationComposer a) f,
   ) {
@@ -7478,6 +9064,31 @@ class $$CompetitionParticipantsTableAnnotationComposer
                     $removeJoinBuilderFromRootComposer,
               ),
         );
+    return f(composer);
+  }
+
+  Expression<T> matchGoalEventsRefs<T extends Object>(
+    Expression<T> Function($$MatchGoalEventsTableAnnotationComposer a) f,
+  ) {
+    final $$MatchGoalEventsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.matchGoalEvents,
+      getReferencedColumn: (t) => t.competitionParticipantId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MatchGoalEventsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.matchGoalEvents,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
     return f(composer);
   }
 
@@ -7549,7 +9160,9 @@ class $$CompetitionParticipantsTableTableManager
           PrefetchHooks Function({
             bool competitionId,
             bool playerId,
+            bool competitionSquadMembersRefs,
             bool matchParticipantsRefs,
+            bool matchGoalEventsRefs,
             bool pointAdjustmentsRefs,
             bool standingsSnapshotsRefs,
           })
@@ -7635,14 +9248,18 @@ class $$CompetitionParticipantsTableTableManager
               ({
                 competitionId = false,
                 playerId = false,
+                competitionSquadMembersRefs = false,
                 matchParticipantsRefs = false,
+                matchGoalEventsRefs = false,
                 pointAdjustmentsRefs = false,
                 standingsSnapshotsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
+                    if (competitionSquadMembersRefs) db.competitionSquadMembers,
                     if (matchParticipantsRefs) db.matchParticipants,
+                    if (matchGoalEventsRefs) db.matchGoalEvents,
                     if (pointAdjustmentsRefs) db.pointAdjustments,
                     if (standingsSnapshotsRefs) db.standingsSnapshots,
                   ],
@@ -7693,6 +9310,27 @@ class $$CompetitionParticipantsTableTableManager
                       },
                   getPrefetchedDataCallback: (items) async {
                     return [
+                      if (competitionSquadMembersRefs)
+                        await $_getPrefetchedDataByColumns<
+                          CompetitionParticipantRow,
+                          $CompetitionParticipantsTable,
+                          CompetitionSquadMemberRow,
+                          $CompetitionSquadMembersTable
+                        >(
+                          currentTable: table,
+                          referencedTable:
+                              $$CompetitionParticipantsTableReferences
+                                  ._competitionSquadMembersRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$CompetitionParticipantsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).competitionSquadMembersRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'competition_participant_id',
+                          typedResults: items,
+                        ),
                       if (matchParticipantsRefs)
                         await $_getPrefetchedDataByColumns<
                           CompetitionParticipantRow,
@@ -7710,6 +9348,27 @@ class $$CompetitionParticipantsTableTableManager
                                 table,
                                 p0,
                               ).matchParticipantsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'competition_participant_id',
+                          typedResults: items,
+                        ),
+                      if (matchGoalEventsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          CompetitionParticipantRow,
+                          $CompetitionParticipantsTable,
+                          MatchGoalEventRow,
+                          $MatchGoalEventsTable
+                        >(
+                          currentTable: table,
+                          referencedTable:
+                              $$CompetitionParticipantsTableReferences
+                                  ._matchGoalEventsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$CompetitionParticipantsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).matchGoalEventsRefs,
                           currentColumn: 'id',
                           referencedColumn: 'competition_participant_id',
                           typedResults: items,
@@ -7779,9 +9438,567 @@ typedef $$CompetitionParticipantsTableProcessedTableManager =
       PrefetchHooks Function({
         bool competitionId,
         bool playerId,
+        bool competitionSquadMembersRefs,
         bool matchParticipantsRefs,
+        bool matchGoalEventsRefs,
         bool pointAdjustmentsRefs,
         bool standingsSnapshotsRefs,
+      })
+    >;
+typedef $$CompetitionSquadMembersTableCreateCompanionBuilder =
+    CompetitionSquadMembersCompanion Function({
+      required String id,
+      required String competitionId,
+      required String competitionParticipantId,
+      required String playerId,
+      Value<String?> roleLabel,
+      required int joinedAt,
+      Value<int> rowid,
+    });
+typedef $$CompetitionSquadMembersTableUpdateCompanionBuilder =
+    CompetitionSquadMembersCompanion Function({
+      Value<String> id,
+      Value<String> competitionId,
+      Value<String> competitionParticipantId,
+      Value<String> playerId,
+      Value<String?> roleLabel,
+      Value<int> joinedAt,
+      Value<int> rowid,
+    });
+
+final class $$CompetitionSquadMembersTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $CompetitionSquadMembersTable,
+          CompetitionSquadMemberRow
+        > {
+  $$CompetitionSquadMembersTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $CompetitionsTable _competitionIdTable(_$AppDatabase db) =>
+      db.competitions.createAlias(
+        'competition_squad_members__competition_id__competitions__id',
+      );
+
+  $$CompetitionsTableProcessedTableManager get competitionId {
+    final $_column = $_itemColumn<String>('competition_id')!;
+
+    final manager = $$CompetitionsTableTableManager(
+      $_db,
+      $_db.competitions,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_competitionIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $CompetitionParticipantsTable _competitionParticipantIdTable(
+    _$AppDatabase db,
+  ) => db.competitionParticipants.createAlias(
+    'competition_squad_members__competition_participant_id__competition_participants__id',
+  );
+
+  $$CompetitionParticipantsTableProcessedTableManager
+  get competitionParticipantId {
+    final $_column = $_itemColumn<String>('competition_participant_id')!;
+
+    final manager = $$CompetitionParticipantsTableTableManager(
+      $_db,
+      $_db.competitionParticipants,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(
+      _competitionParticipantIdTable($_db),
+    );
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $PlayersTable _playerIdTable(_$AppDatabase db) => db.players
+      .createAlias('competition_squad_members__player_id__players__id');
+
+  $$PlayersTableProcessedTableManager get playerId {
+    final $_column = $_itemColumn<String>('player_id')!;
+
+    final manager = $$PlayersTableTableManager(
+      $_db,
+      $_db.players,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_playerIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$CompetitionSquadMembersTableFilterComposer
+    extends Composer<_$AppDatabase, $CompetitionSquadMembersTable> {
+  $$CompetitionSquadMembersTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get roleLabel => $composableBuilder(
+    column: $table.roleLabel,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get joinedAt => $composableBuilder(
+    column: $table.joinedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$CompetitionsTableFilterComposer get competitionId {
+    final $$CompetitionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.competitionId,
+      referencedTable: $db.competitions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CompetitionsTableFilterComposer(
+            $db: $db,
+            $table: $db.competitions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$CompetitionParticipantsTableFilterComposer get competitionParticipantId {
+    final $$CompetitionParticipantsTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.competitionParticipantId,
+          referencedTable: $db.competitionParticipants,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$CompetitionParticipantsTableFilterComposer(
+                $db: $db,
+                $table: $db.competitionParticipants,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+
+  $$PlayersTableFilterComposer get playerId {
+    final $$PlayersTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.playerId,
+      referencedTable: $db.players,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PlayersTableFilterComposer(
+            $db: $db,
+            $table: $db.players,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$CompetitionSquadMembersTableOrderingComposer
+    extends Composer<_$AppDatabase, $CompetitionSquadMembersTable> {
+  $$CompetitionSquadMembersTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get roleLabel => $composableBuilder(
+    column: $table.roleLabel,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get joinedAt => $composableBuilder(
+    column: $table.joinedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$CompetitionsTableOrderingComposer get competitionId {
+    final $$CompetitionsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.competitionId,
+      referencedTable: $db.competitions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CompetitionsTableOrderingComposer(
+            $db: $db,
+            $table: $db.competitions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$CompetitionParticipantsTableOrderingComposer get competitionParticipantId {
+    final $$CompetitionParticipantsTableOrderingComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.competitionParticipantId,
+          referencedTable: $db.competitionParticipants,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$CompetitionParticipantsTableOrderingComposer(
+                $db: $db,
+                $table: $db.competitionParticipants,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+
+  $$PlayersTableOrderingComposer get playerId {
+    final $$PlayersTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.playerId,
+      referencedTable: $db.players,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PlayersTableOrderingComposer(
+            $db: $db,
+            $table: $db.players,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$CompetitionSquadMembersTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CompetitionSquadMembersTable> {
+  $$CompetitionSquadMembersTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get roleLabel =>
+      $composableBuilder(column: $table.roleLabel, builder: (column) => column);
+
+  GeneratedColumn<int> get joinedAt =>
+      $composableBuilder(column: $table.joinedAt, builder: (column) => column);
+
+  $$CompetitionsTableAnnotationComposer get competitionId {
+    final $$CompetitionsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.competitionId,
+      referencedTable: $db.competitions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CompetitionsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.competitions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$CompetitionParticipantsTableAnnotationComposer
+  get competitionParticipantId {
+    final $$CompetitionParticipantsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.competitionParticipantId,
+          referencedTable: $db.competitionParticipants,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$CompetitionParticipantsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.competitionParticipants,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+
+  $$PlayersTableAnnotationComposer get playerId {
+    final $$PlayersTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.playerId,
+      referencedTable: $db.players,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PlayersTableAnnotationComposer(
+            $db: $db,
+            $table: $db.players,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$CompetitionSquadMembersTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $CompetitionSquadMembersTable,
+          CompetitionSquadMemberRow,
+          $$CompetitionSquadMembersTableFilterComposer,
+          $$CompetitionSquadMembersTableOrderingComposer,
+          $$CompetitionSquadMembersTableAnnotationComposer,
+          $$CompetitionSquadMembersTableCreateCompanionBuilder,
+          $$CompetitionSquadMembersTableUpdateCompanionBuilder,
+          (CompetitionSquadMemberRow, $$CompetitionSquadMembersTableReferences),
+          CompetitionSquadMemberRow,
+          PrefetchHooks Function({
+            bool competitionId,
+            bool competitionParticipantId,
+            bool playerId,
+          })
+        > {
+  $$CompetitionSquadMembersTableTableManager(
+    _$AppDatabase db,
+    $CompetitionSquadMembersTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CompetitionSquadMembersTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$CompetitionSquadMembersTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$CompetitionSquadMembersTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> competitionId = const Value.absent(),
+                Value<String> competitionParticipantId = const Value.absent(),
+                Value<String> playerId = const Value.absent(),
+                Value<String?> roleLabel = const Value.absent(),
+                Value<int> joinedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CompetitionSquadMembersCompanion(
+                id: id,
+                competitionId: competitionId,
+                competitionParticipantId: competitionParticipantId,
+                playerId: playerId,
+                roleLabel: roleLabel,
+                joinedAt: joinedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String competitionId,
+                required String competitionParticipantId,
+                required String playerId,
+                Value<String?> roleLabel = const Value.absent(),
+                required int joinedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => CompetitionSquadMembersCompanion.insert(
+                id: id,
+                competitionId: competitionId,
+                competitionParticipantId: competitionParticipantId,
+                playerId: playerId,
+                roleLabel: roleLabel,
+                joinedAt: joinedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $CompetitionSquadMembersTable,
+                    CompetitionSquadMemberRow
+                  >(table),
+                  $$CompetitionSquadMembersTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({
+                competitionId = false,
+                competitionParticipantId = false,
+                playerId = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (competitionId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.competitionId,
+                            referencedTable:
+                                $$CompetitionSquadMembersTableReferences
+                                    ._competitionIdTable(db),
+                            referencedColumn:
+                                $$CompetitionSquadMembersTableReferences
+                                    ._competitionIdTable(db)
+                                    .id,
+                          ) as T;
+                        }
+                        if (competitionParticipantId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.competitionParticipantId,
+                            referencedTable:
+                                $$CompetitionSquadMembersTableReferences
+                                    ._competitionParticipantIdTable(db),
+                            referencedColumn:
+                                $$CompetitionSquadMembersTableReferences
+                                    ._competitionParticipantIdTable(db)
+                                    .id,
+                          ) as T;
+                        }
+                        if (playerId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.playerId,
+                            referencedTable:
+                                $$CompetitionSquadMembersTableReferences
+                                    ._playerIdTable(db),
+                            referencedColumn:
+                                $$CompetitionSquadMembersTableReferences
+                                    ._playerIdTable(db)
+                                    .id,
+                          ) as T;
+                        }
+
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$CompetitionSquadMembersTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $CompetitionSquadMembersTable,
+      CompetitionSquadMemberRow,
+      $$CompetitionSquadMembersTableFilterComposer,
+      $$CompetitionSquadMembersTableOrderingComposer,
+      $$CompetitionSquadMembersTableAnnotationComposer,
+      $$CompetitionSquadMembersTableCreateCompanionBuilder,
+      $$CompetitionSquadMembersTableUpdateCompanionBuilder,
+      (CompetitionSquadMemberRow, $$CompetitionSquadMembersTableReferences),
+      CompetitionSquadMemberRow,
+      PrefetchHooks Function({
+        bool competitionId,
+        bool competitionParticipantId,
+        bool playerId,
       })
     >;
 typedef $$MatchesTableCreateCompanionBuilder = MatchesCompanion Function({
@@ -7859,6 +10076,26 @@ final class $$MatchesTableReferences
 
     final cache = $_typedResult.readTableOrNull(
       _matchParticipantsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$MatchGoalEventsTable, List<MatchGoalEventRow>>
+  _matchGoalEventsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.matchGoalEvents,
+    aliasName: 'matches__id__match_goal_events__match_id',
+  );
+
+  $$MatchGoalEventsTableProcessedTableManager get matchGoalEventsRefs {
+    final manager = $$MatchGoalEventsTableTableManager(
+      $_db,
+      $_db.matchGoalEvents,
+    ).filter((f) => f.matchId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _matchGoalEventsRefsTable($_db),
     );
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
@@ -8014,6 +10251,31 @@ class $$MatchesTableFilterComposer
           }) => $$MatchParticipantsTableFilterComposer(
             $db: $db,
             $table: $db.matchParticipants,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> matchGoalEventsRefs(
+    Expression<bool> Function($$MatchGoalEventsTableFilterComposer f) f,
+  ) {
+    final $$MatchGoalEventsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.matchGoalEvents,
+      getReferencedColumn: (t) => t.matchId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MatchGoalEventsTableFilterComposer(
+            $db: $db,
+            $table: $db.matchGoalEvents,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -8276,6 +10538,31 @@ class $$MatchesTableAnnotationComposer
     return f(composer);
   }
 
+  Expression<T> matchGoalEventsRefs<T extends Object>(
+    Expression<T> Function($$MatchGoalEventsTableAnnotationComposer a) f,
+  ) {
+    final $$MatchGoalEventsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.matchGoalEvents,
+      getReferencedColumn: (t) => t.matchId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MatchGoalEventsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.matchGoalEvents,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
   Expression<T> footballMatchDetailsTableRefs<T extends Object>(
     Expression<T> Function($$FootballMatchDetailsTableTableAnnotationComposer a)
     f,
@@ -8320,6 +10607,7 @@ class $$MatchesTableTableManager
           PrefetchHooks Function({
             bool competitionId,
             bool matchParticipantsRefs,
+            bool matchGoalEventsRefs,
             bool footballMatchDetailsTableRefs,
           })
         > {
@@ -8422,12 +10710,14 @@ class $$MatchesTableTableManager
               ({
                 competitionId = false,
                 matchParticipantsRefs = false,
+                matchGoalEventsRefs = false,
                 footballMatchDetailsTableRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
                     if (matchParticipantsRefs) db.matchParticipants,
+                    if (matchGoalEventsRefs) db.matchGoalEvents,
                     if (footballMatchDetailsTableRefs)
                       db.footballMatchDetailsTable,
                   ],
@@ -8483,6 +10773,26 @@ class $$MatchesTableTableManager
                           referencedColumn: 'match_id',
                           typedResults: items,
                         ),
+                      if (matchGoalEventsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          MatchRow,
+                          $MatchesTable,
+                          MatchGoalEventRow,
+                          $MatchGoalEventsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$MatchesTableReferences
+                              ._matchGoalEventsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$MatchesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).matchGoalEventsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'match_id',
+                          typedResults: items,
+                        ),
                       if (footballMatchDetailsTableRefs)
                         await $_getPrefetchedDataByColumns<
                           MatchRow,
@@ -8526,6 +10836,7 @@ typedef $$MatchesTableProcessedTableManager =
       PrefetchHooks Function({
         bool competitionId,
         bool matchParticipantsRefs,
+        bool matchGoalEventsRefs,
         bool footballMatchDetailsTableRefs,
       })
     >;
@@ -8975,6 +11286,668 @@ typedef $$MatchParticipantsTableProcessedTableManager =
       (MatchParticipantRow, $$MatchParticipantsTableReferences),
       MatchParticipantRow,
       PrefetchHooks Function({bool matchId, bool competitionParticipantId})
+    >;
+typedef $$MatchGoalEventsTableCreateCompanionBuilder =
+    MatchGoalEventsCompanion Function({
+      required String id,
+      required String matchId,
+      required String competitionId,
+      required String competitionParticipantId,
+      required String scorerPlayerId,
+      Value<int> goals,
+      Value<int> assists,
+      required int updatedAt,
+      Value<int> rowid,
+    });
+typedef $$MatchGoalEventsTableUpdateCompanionBuilder =
+    MatchGoalEventsCompanion Function({
+      Value<String> id,
+      Value<String> matchId,
+      Value<String> competitionId,
+      Value<String> competitionParticipantId,
+      Value<String> scorerPlayerId,
+      Value<int> goals,
+      Value<int> assists,
+      Value<int> updatedAt,
+      Value<int> rowid,
+    });
+
+final class $$MatchGoalEventsTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $MatchGoalEventsTable,
+          MatchGoalEventRow
+        > {
+  $$MatchGoalEventsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $MatchesTable _matchIdTable(_$AppDatabase db) =>
+      db.matches.createAlias('match_goal_events__match_id__matches__id');
+
+  $$MatchesTableProcessedTableManager get matchId {
+    final $_column = $_itemColumn<String>('match_id')!;
+
+    final manager = $$MatchesTableTableManager(
+      $_db,
+      $_db.matches,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_matchIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $CompetitionsTable _competitionIdTable(_$AppDatabase db) => db
+      .competitions
+      .createAlias('match_goal_events__competition_id__competitions__id');
+
+  $$CompetitionsTableProcessedTableManager get competitionId {
+    final $_column = $_itemColumn<String>('competition_id')!;
+
+    final manager = $$CompetitionsTableTableManager(
+      $_db,
+      $_db.competitions,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_competitionIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $CompetitionParticipantsTable _competitionParticipantIdTable(
+    _$AppDatabase db,
+  ) => db.competitionParticipants.createAlias(
+    'match_goal_events__competition_participant_id__competition_participants__id',
+  );
+
+  $$CompetitionParticipantsTableProcessedTableManager
+  get competitionParticipantId {
+    final $_column = $_itemColumn<String>('competition_participant_id')!;
+
+    final manager = $$CompetitionParticipantsTableTableManager(
+      $_db,
+      $_db.competitionParticipants,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(
+      _competitionParticipantIdTable($_db),
+    );
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $PlayersTable _scorerPlayerIdTable(_$AppDatabase db) => db.players
+      .createAlias('match_goal_events__scorer_player_id__players__id');
+
+  $$PlayersTableProcessedTableManager get scorerPlayerId {
+    final $_column = $_itemColumn<String>('scorer_player_id')!;
+
+    final manager = $$PlayersTableTableManager(
+      $_db,
+      $_db.players,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_scorerPlayerIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$MatchGoalEventsTableFilterComposer
+    extends Composer<_$AppDatabase, $MatchGoalEventsTable> {
+  $$MatchGoalEventsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get goals => $composableBuilder(
+    column: $table.goals,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get assists => $composableBuilder(
+    column: $table.assists,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$MatchesTableFilterComposer get matchId {
+    final $$MatchesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.matchId,
+      referencedTable: $db.matches,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MatchesTableFilterComposer(
+            $db: $db,
+            $table: $db.matches,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$CompetitionsTableFilterComposer get competitionId {
+    final $$CompetitionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.competitionId,
+      referencedTable: $db.competitions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CompetitionsTableFilterComposer(
+            $db: $db,
+            $table: $db.competitions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$CompetitionParticipantsTableFilterComposer get competitionParticipantId {
+    final $$CompetitionParticipantsTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.competitionParticipantId,
+          referencedTable: $db.competitionParticipants,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$CompetitionParticipantsTableFilterComposer(
+                $db: $db,
+                $table: $db.competitionParticipants,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+
+  $$PlayersTableFilterComposer get scorerPlayerId {
+    final $$PlayersTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.scorerPlayerId,
+      referencedTable: $db.players,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PlayersTableFilterComposer(
+            $db: $db,
+            $table: $db.players,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$MatchGoalEventsTableOrderingComposer
+    extends Composer<_$AppDatabase, $MatchGoalEventsTable> {
+  $$MatchGoalEventsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get goals => $composableBuilder(
+    column: $table.goals,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get assists => $composableBuilder(
+    column: $table.assists,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$MatchesTableOrderingComposer get matchId {
+    final $$MatchesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.matchId,
+      referencedTable: $db.matches,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MatchesTableOrderingComposer(
+            $db: $db,
+            $table: $db.matches,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$CompetitionsTableOrderingComposer get competitionId {
+    final $$CompetitionsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.competitionId,
+      referencedTable: $db.competitions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CompetitionsTableOrderingComposer(
+            $db: $db,
+            $table: $db.competitions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$CompetitionParticipantsTableOrderingComposer get competitionParticipantId {
+    final $$CompetitionParticipantsTableOrderingComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.competitionParticipantId,
+          referencedTable: $db.competitionParticipants,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$CompetitionParticipantsTableOrderingComposer(
+                $db: $db,
+                $table: $db.competitionParticipants,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+
+  $$PlayersTableOrderingComposer get scorerPlayerId {
+    final $$PlayersTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.scorerPlayerId,
+      referencedTable: $db.players,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PlayersTableOrderingComposer(
+            $db: $db,
+            $table: $db.players,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$MatchGoalEventsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $MatchGoalEventsTable> {
+  $$MatchGoalEventsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get goals =>
+      $composableBuilder(column: $table.goals, builder: (column) => column);
+
+  GeneratedColumn<int> get assists =>
+      $composableBuilder(column: $table.assists, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  $$MatchesTableAnnotationComposer get matchId {
+    final $$MatchesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.matchId,
+      referencedTable: $db.matches,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MatchesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.matches,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$CompetitionsTableAnnotationComposer get competitionId {
+    final $$CompetitionsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.competitionId,
+      referencedTable: $db.competitions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CompetitionsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.competitions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$CompetitionParticipantsTableAnnotationComposer
+  get competitionParticipantId {
+    final $$CompetitionParticipantsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.competitionParticipantId,
+          referencedTable: $db.competitionParticipants,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$CompetitionParticipantsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.competitionParticipants,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+
+  $$PlayersTableAnnotationComposer get scorerPlayerId {
+    final $$PlayersTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.scorerPlayerId,
+      referencedTable: $db.players,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PlayersTableAnnotationComposer(
+            $db: $db,
+            $table: $db.players,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$MatchGoalEventsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $MatchGoalEventsTable,
+          MatchGoalEventRow,
+          $$MatchGoalEventsTableFilterComposer,
+          $$MatchGoalEventsTableOrderingComposer,
+          $$MatchGoalEventsTableAnnotationComposer,
+          $$MatchGoalEventsTableCreateCompanionBuilder,
+          $$MatchGoalEventsTableUpdateCompanionBuilder,
+          (MatchGoalEventRow, $$MatchGoalEventsTableReferences),
+          MatchGoalEventRow,
+          PrefetchHooks Function({
+            bool matchId,
+            bool competitionId,
+            bool competitionParticipantId,
+            bool scorerPlayerId,
+          })
+        > {
+  $$MatchGoalEventsTableTableManager(
+    _$AppDatabase db,
+    $MatchGoalEventsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$MatchGoalEventsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$MatchGoalEventsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$MatchGoalEventsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> matchId = const Value.absent(),
+                Value<String> competitionId = const Value.absent(),
+                Value<String> competitionParticipantId = const Value.absent(),
+                Value<String> scorerPlayerId = const Value.absent(),
+                Value<int> goals = const Value.absent(),
+                Value<int> assists = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MatchGoalEventsCompanion(
+                id: id,
+                matchId: matchId,
+                competitionId: competitionId,
+                competitionParticipantId: competitionParticipantId,
+                scorerPlayerId: scorerPlayerId,
+                goals: goals,
+                assists: assists,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String matchId,
+                required String competitionId,
+                required String competitionParticipantId,
+                required String scorerPlayerId,
+                Value<int> goals = const Value.absent(),
+                Value<int> assists = const Value.absent(),
+                required int updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => MatchGoalEventsCompanion.insert(
+                id: id,
+                matchId: matchId,
+                competitionId: competitionId,
+                competitionParticipantId: competitionParticipantId,
+                scorerPlayerId: scorerPlayerId,
+                goals: goals,
+                assists: assists,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$MatchGoalEventsTable, MatchGoalEventRow>(table),
+                  $$MatchGoalEventsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({
+                matchId = false,
+                competitionId = false,
+                competitionParticipantId = false,
+                scorerPlayerId = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (matchId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.matchId,
+                            referencedTable: $$MatchGoalEventsTableReferences
+                                ._matchIdTable(db),
+                            referencedColumn: $$MatchGoalEventsTableReferences
+                                ._matchIdTable(db)
+                                .id,
+                          ) as T;
+                        }
+                        if (competitionId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.competitionId,
+                            referencedTable: $$MatchGoalEventsTableReferences
+                                ._competitionIdTable(db),
+                            referencedColumn: $$MatchGoalEventsTableReferences
+                                ._competitionIdTable(db)
+                                .id,
+                          ) as T;
+                        }
+                        if (competitionParticipantId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.competitionParticipantId,
+                            referencedTable: $$MatchGoalEventsTableReferences
+                                ._competitionParticipantIdTable(db),
+                            referencedColumn: $$MatchGoalEventsTableReferences
+                                ._competitionParticipantIdTable(db)
+                                .id,
+                          ) as T;
+                        }
+                        if (scorerPlayerId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.scorerPlayerId,
+                            referencedTable: $$MatchGoalEventsTableReferences
+                                ._scorerPlayerIdTable(db),
+                            referencedColumn: $$MatchGoalEventsTableReferences
+                                ._scorerPlayerIdTable(db)
+                                .id,
+                          ) as T;
+                        }
+
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$MatchGoalEventsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $MatchGoalEventsTable,
+      MatchGoalEventRow,
+      $$MatchGoalEventsTableFilterComposer,
+      $$MatchGoalEventsTableOrderingComposer,
+      $$MatchGoalEventsTableAnnotationComposer,
+      $$MatchGoalEventsTableCreateCompanionBuilder,
+      $$MatchGoalEventsTableUpdateCompanionBuilder,
+      (MatchGoalEventRow, $$MatchGoalEventsTableReferences),
+      MatchGoalEventRow,
+      PrefetchHooks Function({
+        bool matchId,
+        bool competitionId,
+        bool competitionParticipantId,
+        bool scorerPlayerId,
+      })
     >;
 typedef $$FootballMatchDetailsTableTableCreateCompanionBuilder =
     FootballMatchDetailsTableCompanion Function({
@@ -10581,10 +13554,17 @@ class $AppDatabaseManager {
         _db,
         _db.competitionParticipants,
       );
+  $$CompetitionSquadMembersTableTableManager get competitionSquadMembers =>
+      $$CompetitionSquadMembersTableTableManager(
+        _db,
+        _db.competitionSquadMembers,
+      );
   $$MatchesTableTableManager get matches =>
       $$MatchesTableTableManager(_db, _db.matches);
   $$MatchParticipantsTableTableManager get matchParticipants =>
       $$MatchParticipantsTableTableManager(_db, _db.matchParticipants);
+  $$MatchGoalEventsTableTableManager get matchGoalEvents =>
+      $$MatchGoalEventsTableTableManager(_db, _db.matchGoalEvents);
   $$FootballMatchDetailsTableTableTableManager get footballMatchDetailsTable =>
       $$FootballMatchDetailsTableTableTableManager(
         _db,

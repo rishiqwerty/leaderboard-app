@@ -53,9 +53,14 @@ All notable project changes should be recorded here in reverse chronological ord
   - Completed HTML design audit in `docs/design-audit.md`.
   - Added accepted ADRs in `docs/decisions/` (`0001`–`0003`).
 
+### Added
+- **Multi-Player Team Football (`football_team`)**: Added real Football team squads (`CompetitionSquadMembers` in schema v4) and optional per-player match goal & assist tallying (`MatchGoalEvents`) with domain validation (`logged <= team goals/assists`), team squad builder & editor in `CreateCompetitionScreen`, team-focused `ScorekeeperTab` goal/assist steppers, and a canonical `Top scorers & assists` leaderboard in `PointsTableTab`.
+- **Generic 1v1 Digital Sports Engine & Presets**: Generalized `FootballModule` into `HeadToHeadScoreModule` powering active presets `FC (FIFA)` (`football_fc27`, preserving legacy data), `Tekken` (`tekken`), `WWE` (`wwe`), and `Custom 1v1 Game` (`custom_1v1` with custom game title & score unit), with adaptive scorekeeper tiebreaker/unit labels and Home sport cards (`iconForGameKey`).
+- **Existing-Player Team Label Editing**: Added inline editing (`Edit team / label`) for any selected participant — including existing local players picked from quick chips — directly inside `CreateCompetitionScreen`.
+
 ### Changed
 - Added `GlassAppBar.nestedTabTopPadding` (`MediaQuery.paddingOf(context).top + 28dp`) and applied it uniformly across `OverviewTab`, `PointsTableTab`, `ScorekeeperTab`, and `KnockoutBracketTab` so competition workspace content starts lower and cleanly clears the top bar and scroll-blend fade zone.
-- Updated `architecture.md`, `database.md`, `docs/design-audit.md`, `PROGRESS.md`, and `README.md` with Phase 1 and Phase 2 deliverables and setup commands.
+- Updated `architecture.md`, `database.md`, `docs/design-audit.md`, `PROGRESS.md`, and `README.md` with Phase 1–4 deliverables, schema v4 multi-player squads/goal events, generalized 1v1 game presets, and setup commands.
 
 ### Fixed
 - Fixed top-bar scroll cutoff seam in `GlassAppBar` (`Soft Blur`) by replacing clipped `BackdropFilter` bands on the soft-blur path with `SoftHeaderScrollBlend` (`ShaderMask` with `BlendMode.dstIn` dissolving scrolling body content seamlessly below the header subtitle) paired with a smooth top-to-bottom `GlassAppBar` surface mist gradient across all extended-app-bar screens.
