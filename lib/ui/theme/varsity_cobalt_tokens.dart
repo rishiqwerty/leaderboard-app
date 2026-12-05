@@ -38,40 +38,40 @@ abstract final class VarsityCobaltColors {
   static const lightInverseOnSurface = Color(0xFFEFF1F4);
   static const lightInversePrimary = Color(0xFFB7C4FF);
 
-  // Dark Palette
+  // Dark Palette (high-contrast pitch-side legibility)
   static const darkPrimary = Color(0xFFB7C4FF);
   static const darkOnPrimary = Color(0xFF002682);
-  static const darkPrimaryContainer = Color(0xFF1D4ED8);
-  static const darkOnPrimaryContainer = Color(0xFFCAD3FF);
-  static const darkSecondary = Color(0xFF68DBA9);
+  static const darkPrimaryContainer = Color(0xFF2859E8);
+  static const darkOnPrimaryContainer = Color(0xFFE4EAFF);
+  static const darkSecondary = Color(0xFF72E8B5);
   static const darkOnSecondary = Color(0xFF003825);
-  static const darkSecondaryContainer = Color(0xFF25A475);
-  static const darkOnSecondaryContainer = Color(0xFF002114);
-  static const darkTertiary = Color(0xFFFFB59C);
+  static const darkSecondaryContainer = Color(0xFF1E8F64);
+  static const darkOnSecondaryContainer = Color(0xFFE8FFF4);
+  static const darkTertiary = Color(0xFFFFC1AB);
   static const darkOnTertiary = Color(0xFF5C1900);
-  static const darkTertiaryContainer = Color(0xFFA73400);
-  static const darkOnTertiaryContainer = Color(0xFFFFC9B7);
+  static const darkTertiaryContainer = Color(0xFFB43B00);
+  static const darkOnTertiaryContainer = Color(0xFFFFE5DC);
   static const darkError = Color(0xFFFFB4AB);
   static const darkOnError = Color(0xFF690005);
   static const darkErrorContainer = Color(0xFF93000A);
   static const darkOnErrorContainer = Color(0xFFFFDAD6);
-  static const darkBackground = Color(0xFF101416);
-  static const darkOnBackground = Color(0xFFE0E3E6);
-  static const darkSurface = Color(0xFF101416);
-  static const darkSurfaceDim = Color(0xFF101416);
+  static const darkBackground = Color(0xFF0E1215);
+  static const darkOnBackground = Color(0xFFF4F6FA);
+  static const darkSurface = Color(0xFF0E1215);
+  static const darkSurfaceDim = Color(0xFF0B0E11);
   static const darkSurfaceBright = Color(0xFF363A3C);
-  static const darkSurfaceContainerLowest = Color(0xFF0B0F11);
-  static const darkSurfaceContainerLow = Color(0xFF191C1E);
-  static const darkSurfaceContainer = Color(0xFF1D2022);
-  static const darkSurfaceContainerHigh = Color(0xFF272A2D);
-  static const darkSurfaceContainerHighest = Color(0xFF323538);
-  static const darkOnSurface = Color(0xFFE0E3E6);
-  static const darkSurfaceVariant = Color(0xFF434655);
-  static const darkOnSurfaceVariant = Color(0xFFC4C5D7);
-  static const darkOutline = Color(0xFF8E90A0);
-  static const darkOutlineVariant = Color(0xFF434655);
-  static const darkInverseSurface = Color(0xFFE0E3E6);
-  static const darkInverseOnSurface = Color(0xFF2D3133);
+  static const darkSurfaceContainerLowest = Color(0xFF151A1F);
+  static const darkSurfaceContainerLow = Color(0xFF1B2026);
+  static const darkSurfaceContainer = Color(0xFF222830);
+  static const darkSurfaceContainerHigh = Color(0xFF2A3038);
+  static const darkSurfaceContainerHighest = Color(0xFF343B45);
+  static const darkOnSurface = Color(0xFFF4F6FA);
+  static const darkSurfaceVariant = Color(0xFF434859);
+  static const darkOnSurfaceVariant = Color(0xFFD5DAE8);
+  static const darkOutline = Color(0xFFA0A5B8);
+  static const darkOutlineVariant = Color(0xFF495062);
+  static const darkInverseSurface = Color(0xFFF4F6FA);
+  static const darkInverseOnSurface = Color(0xFF1E2226);
   static const darkInversePrimary = Color(0xFF2151DA);
 }
 

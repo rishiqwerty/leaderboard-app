@@ -1,30 +1,46 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../domain/models/app_settings.dart';
 import '../ui/theme/varsity_cobalt_theme.dart';
 import 'providers.dart';
 import 'router.dart';
 
-class PointsTableApp extends ConsumerWidget {
+class PointsTableApp extends ConsumerStatefulWidget {
   const PointsTableApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<PointsTableApp> createState() => _PointsTableAppState();
+}
+
+class _PointsTableAppState extends ConsumerState<PointsTableApp> {
+  late final GoRouter _router = createAppRouter();
+
+  @override
+  void dispose() {
+    _router.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final settingsAsync = ref.watch(appSettingsProvider);
-    final themeMode = switch (settingsAsync.asData?.value.themeMode) {
+    final settings = settingsAsync.asData?.value;
+    final themeMode = switch (settings?.themeMode) {
       AppThemeMode.dark => ThemeMode.dark,
       AppThemeMode.system => ThemeMode.system,
       _ => ThemeMode.light,
     };
+    final accent = settings?.accentPreset ?? AppAccentPreset.varsityCobalt;
 
     return MaterialApp.router(
       title: 'Points Table',
       debugShowCheckedModeBanner: false,
-      theme: VarsityCobaltTheme.light(),
-      darkTheme: VarsityCobaltTheme.dark(),
+      theme: VarsityCobaltTheme.light(accent: accent),
+      darkTheme: VarsityCobaltTheme.dark(accent: accent),
       themeMode: themeMode,
-      routerConfig: createAppRouter(),
+      routerConfig: _router,
     );
   }
 }

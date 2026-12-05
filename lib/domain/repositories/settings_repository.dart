@@ -7,5 +7,7 @@ abstract interface class SettingsRepository {
 
   Future<void> setThemeMode(AppThemeMode mode);
 
+  Future<void> setAccentPreset(AppAccentPreset preset);
+
   Future<void> setLastSelectedCompetitionId(String? competitionId);
 }

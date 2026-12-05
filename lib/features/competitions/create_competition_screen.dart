@@ -56,6 +56,7 @@ class _CreateCompetitionScreenState
   String? _playInPlayer2Id;
   String? _extraPlayerId;
   bool _hasConfirmedOddChoice = false;
+  int? _scoreLockHours = 12;
   BadgeColorKey _inlineColor = BadgeColorKey.primary;
   final List<_DraftParticipant> _participants = [];
   bool _isSaving = false;
@@ -264,6 +265,38 @@ class _CreateCompetitionScreenState
             ),
             const SizedBox(height: VarsityCobaltSpacing.gutterLg),
           ],
+
+          // Score lock after completion (default 12h)
+          Text(
+            'Lock scores after completion',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: VarsityCobaltSpacing.gutterXs),
+          Text(
+            'Prevents accidental score changes after tournament ends (name stays editable).',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+          ),
+          const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+          Wrap(
+            spacing: VarsityCobaltSpacing.gutterSm,
+            children: [
+              for (final option in [
+                (hours: 12, label: '12 hours'),
+                (hours: 24, label: '24 hours'),
+                (hours: 48, label: '48 hours'),
+                (hours: null, label: 'Never'),
+              ])
+                ChoiceChip(
+                  label: Text(option.label),
+                  selected: _scoreLockHours == option.hours,
+                  onSelected: (_) =>
+                      setState(() => _scoreLockHours = option.hours),
+                ),
+            ],
+          ),
+          const SizedBox(height: VarsityCobaltSpacing.gutterLg),
 
           // Inline Player Entry (Manual fill during tournament creation)
           Text(
@@ -545,7 +578,8 @@ class _CreateCompetitionScreenState
         winPoints: winPts,
         drawPoints: drawPts,
         lossPoints: lossPts,
-      ).toJson();
+      ).toJson()
+        ..['scoreLockHours'] = _scoreLockHours;
 
       final compParticipants = <CompetitionParticipant>[
         for (var i = 0; i < _participants.length; i++)

@@ -37,7 +37,7 @@ class AppDatabase extends _$AppDatabase {
   factory AppDatabase.inMemory() => AppDatabase(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -50,6 +50,9 @@ class AppDatabase extends _$AppDatabase {
           if (from < 2) {
             await m.alterTable(TableMigration(matches));
             await _createIndexes();
+          }
+          if (from < 3) {
+            await m.addColumn(competitions, competitions.completedAt);
           }
         },
         beforeOpen: (OpeningDetails details) async {

@@ -14,6 +14,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../app/providers.dart';
 import '../../domain/models/app_settings.dart';
 import '../../domain/models/validation_result.dart';
+import '../../ui/theme/varsity_cobalt_theme.dart';
 import '../../ui/theme/varsity_cobalt_tokens.dart';
 import '../../ui/widgets/glass_app_bar.dart';
 
@@ -31,7 +32,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final settingsAsync = ref.watch(appSettingsProvider);
-    final currentTheme = settingsAsync.asData?.value.themeMode ?? AppThemeMode.light;
+    final settings = settingsAsync.asData?.value;
+    final currentTheme = settings?.themeMode ?? AppThemeMode.light;
+    final currentAccent =
+        settings?.accentPreset ?? AppAccentPreset.varsityCobalt;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
       appBar: GlassAppBar(
@@ -88,6 +93,40 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   onSelectionChanged: (selection) {
                     ref.read(settingsRepositoryProvider).setThemeMode(selection.first);
                   },
+                ),
+                const SizedBox(height: VarsityCobaltSpacing.gutterLg),
+                Text(
+                  'Color theme',
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+                const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+                Wrap(
+                  spacing: VarsityCobaltSpacing.gutterSm,
+                  runSpacing: VarsityCobaltSpacing.gutterSm,
+                  children: AppAccentPreset.values.map((preset) {
+                    final selected = preset == currentAccent;
+                    final swatch = VarsityCobaltTheme.accentPreviewColor(
+                      preset,
+                      isDark: isDark,
+                    );
+                    return ChoiceChip(
+                      avatar: Container(
+                        width: 14,
+                        height: 14,
+                        decoration: BoxDecoration(
+                          color: swatch,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      label: Text(preset.label),
+                      selected: selected,
+                      onSelected: (_) {
+                        ref
+                            .read(settingsRepositoryProvider)
+                            .setAccentPreset(preset);
+                      },
+                    );
+                  }).toList(),
                 ),
               ],
             ),

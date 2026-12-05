@@ -101,6 +101,14 @@ class DriftCompetitionRepository implements CompetitionRepository {
   }
 
   @override
+  Stream<Competition?> watchById(String id) {
+    final query = _db.select(_db.competitions)..where((t) => t.id.equals(id));
+    return query
+        .watchSingleOrNull()
+        .map((row) => row == null ? null : _mapCompetition(row));
+  }
+
+  @override
   Future<void> createCompetitionWithParticipants({
     required Competition competition,
     required List<Player> newPlayersToCreate,
@@ -144,6 +152,7 @@ class DriftCompetitionRepository implements CompetitionRepository {
               status: Value(competition.status.value),
               qualificationCutoff: Value(competition.qualificationCutoff),
               scoringConfigJson: Value(jsonEncode(competition.scoringConfigJson)),
+              completedAt: Value(competition.completedAt?.millisecondsSinceEpoch),
               createdAt: Value(competition.createdAt.millisecondsSinceEpoch),
               updatedAt: Value(competition.updatedAt.millisecondsSinceEpoch),
             ),
@@ -275,6 +284,7 @@ class DriftCompetitionRepository implements CompetitionRepository {
         status: Value(competition.status.value),
         qualificationCutoff: Value(competition.qualificationCutoff),
         scoringConfigJson: Value(jsonEncode(competition.scoringConfigJson)),
+        completedAt: Value(competition.completedAt?.millisecondsSinceEpoch),
         updatedAt: Value(competition.updatedAt.millisecondsSinceEpoch),
       ),
     );
@@ -413,6 +423,9 @@ class DriftCompetitionRepository implements CompetitionRepository {
       status: CompetitionStatus.fromValue(row.status),
       qualificationCutoff: row.qualificationCutoff,
       scoringConfigJson: jsonDecode(row.scoringConfigJson) as Map<String, dynamic>,
+      completedAt: row.completedAt == null
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(row.completedAt!, isUtc: true),
       createdAt: DateTime.fromMillisecondsSinceEpoch(row.createdAt, isUtc: true),
       updatedAt: DateTime.fromMillisecondsSinceEpoch(row.updatedAt, isUtc: true),
     );

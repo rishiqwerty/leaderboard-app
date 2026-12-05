@@ -18,7 +18,9 @@ import 'package:points_table/domain/models/game_definition.dart';
 import 'package:points_table/domain/models/match_record.dart';
 import 'package:points_table/domain/models/player.dart';
 import 'package:points_table/domain/models/validation_result.dart';
+import 'package:points_table/domain/services/knockout_progression_planner.dart';
 import 'package:points_table/domain/services/schedule_generator.dart';
+import 'package:points_table/domain/services/tournament_winner_service.dart';
 import 'package:points_table/games/football/football_models.dart';
 import 'package:points_table/games/football/football_module.dart';
 import 'package:sqlite3/sqlite3.dart' as sql;
@@ -286,6 +288,7 @@ void main() {
     bindRepos(AppDatabase(NativeDatabase(dbFile)));
 
     await settingsRepo.setThemeMode(AppThemeMode.dark);
+    await settingsRepo.setAccentPreset(AppAccentPreset.pitchEmerald);
     await compRepo.createCompetitionWithParticipants(
       competition: Competition(
         id: 'c-persist',
@@ -345,10 +348,14 @@ void main() {
     expect(summary.competitionsCount, 1);
     expect((await compRepo.findById('c-persist'))?.name, 'Northside 7s Cup');
     expect((await settingsRepo.loadSettings()).themeMode, AppThemeMode.dark);
+    expect(
+      (await settingsRepo.loadSettings()).accentPreset,
+      AppAccentPreset.pitchEmerald,
+    );
   });
 
-  test('enforces SQLite foreign keys, CHECK constraints, and schemaVersion v1', () async {
-    expect(db.schemaVersion, 2);
+  test('enforces SQLite foreign keys, CHECK constraints, and schemaVersion v3', () async {
+    expect(db.schemaVersion, 3);
     final fkResult = await db.customSelect('PRAGMA foreign_keys').getSingle();
     expect(fkResult.data['foreign_keys'], 1);
 
@@ -617,5 +624,147 @@ void main() {
     );
 
     expect((await matchRepo.findMatchById('m-playin'))?.stage, MatchStage.playIn);
+  });
+
+  test('locks scores 12h after tournament completion while allowing name edits', () async {
+    var currentClock = DateTime.utc(2026, 12, 5, 12, 0);
+    final clockedMatchRepo = DriftMatchRepository(
+      db,
+      detailsRegistry,
+      const KnockoutProgressionPlanner(),
+      const TournamentWinnerService(),
+      () => currentClock,
+    );
+
+    final p1 = Player(
+      id: 'pl-1',
+      displayName: 'Alpha',
+      shortCode: 'AL',
+      badgeColorKey: BadgeColorKey.primary,
+      isArchived: false,
+      createdAt: currentClock,
+      updatedAt: currentClock,
+    );
+    final p2 = Player(
+      id: 'pl-2',
+      displayName: 'Beta',
+      shortCode: 'BE',
+      badgeColorKey: BadgeColorKey.secondary,
+      isArchived: false,
+      createdAt: currentClock,
+      updatedAt: currentClock,
+    );
+    final comp = Competition(
+      id: 'c-lock',
+      gameId: FootballModule.gameSlug,
+      name: 'Lock Cup',
+      format: CompetitionFormat.league,
+      status: CompetitionStatus.active,
+      scoringConfigJson: football.defaultScoringConfigJson()
+        ..['scoreLockHours'] = 12,
+      createdAt: currentClock,
+      updatedAt: currentClock,
+    );
+    final cps = [
+      CompetitionParticipant(
+        id: 'cpl-1',
+        competitionId: comp.id,
+        playerId: p1.id,
+        status: ParticipantStatus.active,
+        joinedAt: currentClock,
+      ),
+      CompetitionParticipant(
+        id: 'cpl-2',
+        competitionId: comp.id,
+        playerId: p2.id,
+        status: ParticipantStatus.active,
+        joinedAt: currentClock,
+      ),
+    ];
+
+    await compRepo.createCompetitionWithParticipants(
+      competition: comp,
+      newPlayersToCreate: [p1, p2],
+      participants: cps,
+    );
+
+    final match = MatchRecord(
+      id: 'ml-1',
+      competitionId: comp.id,
+      stage: MatchStage.league,
+      roundNumber: 1,
+      status: MatchStatus.completed,
+      playedAt: currentClock,
+      version: 1,
+      createdAt: currentClock,
+      updatedAt: currentClock,
+    );
+    const parts = [
+      MatchParticipant(
+        id: 'mpl-1',
+        matchId: 'ml-1',
+        competitionParticipantId: 'cpl-1',
+        slot: 1,
+      ),
+      MatchParticipant(
+        id: 'mpl-2',
+        matchId: 'ml-1',
+        competitionParticipantId: 'cpl-2',
+        slot: 2,
+      ),
+    ];
+
+    await clockedMatchRepo.saveMatchWithDetails(
+      match: match,
+      participants: parts,
+      details: FootballMatchDetails(
+        matchId: 'ml-1',
+        side1Goals: 2,
+        side2Goals: 0,
+        updatedAt: currentClock,
+      ),
+      gameModule: football,
+    );
+
+    final completedComp = (await compRepo.findById(comp.id))!;
+    expect(completedComp.status, CompetitionStatus.completed);
+    expect(completedComp.completedAt, currentClock);
+
+    // 11 hours later: score edit still allowed.
+    currentClock = currentClock.add(const Duration(hours: 11));
+    await clockedMatchRepo.saveMatchWithDetails(
+      match: match,
+      participants: parts,
+      details: FootballMatchDetails(
+        matchId: 'ml-1',
+        side1Goals: 3,
+        side2Goals: 1,
+        updatedAt: currentClock,
+      ),
+      gameModule: football,
+    );
+
+    // 12 hours + 5 minutes after completion: score update blocked.
+    currentClock = completedComp.completedAt!.add(const Duration(hours: 12, minutes: 5));
+    await expectLater(
+      () => clockedMatchRepo.saveMatchWithDetails(
+        match: match,
+        participants: parts,
+        details: FootballMatchDetails(
+          matchId: 'ml-1',
+          side1Goals: 0,
+          side2Goals: 1,
+          updatedAt: currentClock,
+        ),
+        gameModule: football,
+      ),
+      throwsA(isA<DomainValidationException>()),
+    );
+
+    // Editing tournament name still works after scores are locked.
+    await compRepo.updateCompetition(
+      completedComp.copyWith(name: 'Renamed Lock Cup', updatedAt: currentClock),
+    );
+    expect((await compRepo.findById(comp.id))?.name, 'Renamed Lock Cup');
   });
 }

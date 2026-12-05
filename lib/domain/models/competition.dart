@@ -49,6 +49,7 @@ class Competition {
     required this.status,
     this.qualificationCutoff,
     required this.scoringConfigJson,
+    this.completedAt,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -60,8 +61,25 @@ class Competition {
   final CompetitionStatus status;
   final int? qualificationCutoff;
   final Map<String, dynamic> scoringConfigJson;
+  final DateTime? completedAt;
   final DateTime createdAt;
   final DateTime updatedAt;
+
+  /// Hours after completion before score edits lock. Defaults to 12; null means never lock.
+  int? get scoreLockHours {
+    if (!scoringConfigJson.containsKey('scoreLockHours')) return 12;
+    final raw = scoringConfigJson['scoreLockHours'];
+    return raw == null ? null : (raw as num).toInt();
+  }
+
+  bool isScoreLockedAt(DateTime now) {
+    if (status != CompetitionStatus.completed || completedAt == null) {
+      return false;
+    }
+    final hours = scoreLockHours;
+    if (hours == null) return false;
+    return now.isAfter(completedAt!.add(Duration(hours: hours)));
+  }
 
   Competition copyWith({
     String? name,
@@ -70,6 +88,8 @@ class Competition {
     int? qualificationCutoff,
     bool clearQualificationCutoff = false,
     Map<String, dynamic>? scoringConfigJson,
+    DateTime? completedAt,
+    bool clearCompletedAt = false,
     DateTime? updatedAt,
   }) {
     return Competition(
@@ -81,6 +101,7 @@ class Competition {
       qualificationCutoff:
           clearQualificationCutoff ? null : (qualificationCutoff ?? this.qualificationCutoff),
       scoringConfigJson: scoringConfigJson ?? this.scoringConfigJson,
+      completedAt: clearCompletedAt ? null : (completedAt ?? this.completedAt),
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );

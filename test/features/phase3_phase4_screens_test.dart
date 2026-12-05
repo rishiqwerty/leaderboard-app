@@ -75,6 +75,7 @@ void main() {
 
     expect(find.text('Points table'), findsOneWidget);
     expect(find.text('0/1'), findsOneWidget);
+    expect(find.text('Generate Winner Chart Prompt'), findsNothing);
 
     // Switch to Matches (Scorekeeper) tab and increment home score twice (2 - 0).
     await tester.tap(find.text('Matches'));
@@ -102,6 +103,103 @@ void main() {
     expect(find.text('Top scorers'), findsOneWidget);
     expect(find.text('+2'), findsOneWidget);
     expect(find.text('3'), findsOneWidget);
+
+    // Switch back to Overview tab -> verify Winner Trophy card & Edit Name work.
+    await tester.tap(find.text('Overview'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('TOURNAMENT WINNER'), findsOneWidget);
+    expect(find.text('League Champion · 3 pts'), findsOneWidget);
+    expect(find.text('Generate Winner Chart Prompt'), findsOneWidget);
+
+    // Open Winner Chart Prompt sheet, customize instructions, and close.
+    final promptBtn = find.text('Generate Winner Chart Prompt');
+    await tester.ensureVisible(promptBtn);
+    await tester.pumpAndSettle();
+    await tester.tap(promptBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Winner chart image prompt'), findsOneWidget);
+    await tester.enterText(
+      find.byType(TextField).last,
+      'Golden trophy with rain',
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Pitchside Derby'), findsWidgets);
+    expect(find.textContaining('Dorm Utd'), findsWidgets);
+    expect(find.textContaining('Golden trophy with rain'), findsWidgets);
+
+    await tester.tap(find.text('Copy Prompt'));
+    await tester.pumpAndSettle();
+    expect(find.text('Winner chart image prompt'), findsNothing);
+
+    await tester.tap(find.byTooltip('Edit tournament name'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Tournament Name'),
+      'Pitchside Champions',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pitchside Champions'), findsOneWidget);
+
+    await disposeApp(tester, db);
+  });
+
+  testWidgets('Knockout Bracket switches to zoomable Chart view and highlights player path', (
+    tester,
+  ) async {
+    final db = AppDatabase.inMemory();
+    await pumpMobileApp(tester, db);
+
+    await tester.tap(find.text('New'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Tournament Name'),
+      'Chart Cup',
+    );
+    await tester.tap(find.text('Knockout'));
+    await tester.pumpAndSettle();
+
+    final addIcon = find.byIcon(Symbols.person_add);
+    for (final name in ['Alice', 'Bob', 'Cara', 'Dan']) {
+      await tester.enterText(
+        find.widgetWithText(TextField, 'New player name'),
+        name,
+      );
+      await tester.ensureVisible(addIcon);
+      await tester.pumpAndSettle();
+      await tester.tap(addIcon);
+      await tester.pumpAndSettle();
+    }
+
+    final createBtn = find.widgetWithText(
+      FilledButton,
+      'Create Tournament & Generate Fixtures',
+    );
+    await tester.drag(find.byType(ListView), const Offset(0, -600));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(createBtn);
+    await tester.pumpAndSettle();
+    await tester.tap(createBtn);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Open Tournament'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Bracket'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Chart'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(InteractiveViewer), findsOneWidget);
+    expect(find.text('Pinch to zoom · Tap a player to trace their path'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilterChip, 'Alice'));
+    await tester.pumpAndSettle();
+    expect(find.text("Tracing Alice's path"), findsOneWidget);
 
     await disposeApp(tester, db);
   });
@@ -164,6 +262,26 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Nine Cup'), findsWidgets);
+
+    await disposeApp(tester, db);
+  });
+
+  testWidgets('Dark mode renders Settings, Home, and Overview cleanly', (
+    tester,
+  ) async {
+    final db = AppDatabase.inMemory();
+    await pumpMobileApp(tester, db);
+
+    await tester.tap(find.byTooltip('Settings & backup'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Dark'));
+    await tester.pumpAndSettle();
+
+    Navigator.of(tester.element(find.text('Settings & backup'))).pop();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Points Table'), findsOneWidget);
+    expect(find.text('Recent games'), findsOneWidget);
 
     await disposeApp(tester, db);
   });

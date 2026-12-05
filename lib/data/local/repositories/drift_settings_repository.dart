@@ -8,6 +8,7 @@ class DriftSettingsRepository implements SettingsRepository {
   DriftSettingsRepository(this._db);
 
   static const _themeKey = 'theme_mode';
+  static const _accentKey = 'accent_preset';
   static const _lastCompetitionKey = 'last_selected_competition_id';
 
   final AppDatabase _db;
@@ -26,6 +27,11 @@ class DriftSettingsRepository implements SettingsRepository {
   @override
   Future<void> setThemeMode(AppThemeMode mode) async {
     await _upsert(_themeKey, mode.value);
+  }
+
+  @override
+  Future<void> setAccentPreset(AppAccentPreset preset) async {
+    await _upsert(_accentKey, preset.value);
   }
 
   @override
@@ -55,6 +61,7 @@ class DriftSettingsRepository implements SettingsRepository {
       themeMode: map.containsKey(_themeKey)
           ? AppThemeMode.fromValue(map[_themeKey]!)
           : AppThemeMode.light,
+      accentPreset: AppAccentPreset.fromValue(map[_accentKey]),
       lastSelectedCompetitionId: map[_lastCompetitionKey],
     );
   }

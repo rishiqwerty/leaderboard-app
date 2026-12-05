@@ -11,7 +11,15 @@ All notable project changes should be recorded here in reverse chronological ord
   - Implemented `KnockoutProgressionPlanner` (`lib/domain/services/knockout_progression_planner.dart`) wired into `DriftMatchRepository` transactions for automatic winner advancement, Groups+KO seeding, and downstream edit/void protection.
   - Built 4-tab `CompetitionWorkspaceScreen` (`OverviewTab`, `PointsTableTab`, `ScorekeeperTab`, `KnockoutBracketTab`) and upgraded `HomeScreen` with `Recent games` live/completed cards matching `docs/design/`.
   - Added manual point adjustments with mandatory audit reason and full participant stats modal (`L`, `GF`, `GA`, `GD`, `Win %`).
-  - Added `knockout_progression_test.dart`, `v1 → v2` migration test, and `phase3_phase4_screens_test.dart`.
+  - Added zoomable/pannable Knockout `Chart` view (`InteractiveViewer` + `CustomPaint` orthogonal tree connectors) with dramatic player-path highlighting (`Rounds` / `Chart` toggle in `KnockoutBracketTab`).
+  - Added `TournamentWinnerService`, `ConfettiBurstOverlay`, and `OverviewTab` Winner Trophy card + celebratory confetti whenever entering or finishing a completed tournament.
+  - Added Drift schema `v3` (`competitions.completed_at`), configurable post-completion score lock (`scoreLockHours`, default `12h`) in `CreateCompetitionScreen` & `DriftMatchRepository`, and persistent `Edit tournament name` support even after scores lock.
+  - Brightened dark-mode text/surface tokens (`#F4F6FA` / `#D5DAE8`), added explicit theme styles for inputs/dialogs/segmented buttons/lists, and added 4 selectable color presets (`Varsity Cobalt`, `Pitch Emerald`, `Crimson Derby`, `Floodlight Amber`) in `SettingsScreen`.
+  - Added `PointsTableApp` persistent `GoRouter` state so theme/color changes in Settings preserve the active route.
+  - Added purposeful UI motion (`lib/ui/widgets/animated_entrance.dart`: `StaggeredEntrance`, `AnimatedScoreDigit`, `TactileScale`) across Home, Overview cards, and Scorekeeper steppers.
+  - Added offline-safe `WinnerPromptBuilder` (`lib/domain/services/winner_prompt_builder.dart`) and sticky-action `WinnerPromptSheet` (`lib/features/competition_workspace/widgets/winner_prompt_sheet.dart`) unlocked only after tournament completion (`winner != null`), allowing style/aspect-ratio selection, custom instructions, live preview, clipboard copy, and native share.
+  - Added a `Shuffle` action in `CreateCompetitionScreen` (visible once >=2 players are added) to randomize participant/seed order and rebalance Group A/B assignments.
+  - Added `knockout_progression_test.dart`, `winner_prompt_builder_test.dart`, `v1 → v2` migration test, 12h score-lock test, dark-mode widget coverage, and `phase3_phase4_screens_test.dart`.
 
 ### Added (Earlier)
 - **Phase 2 — Shared Local Platform & Management Screens**:
@@ -42,7 +50,8 @@ All notable project changes should be recorded here in reverse chronological ord
 - Generalized Play-In & Best-Winner Knockout scheduling and progression to support both 5-player and 9-player brackets.
 - Filtered automatic Round-1 Bye placeholders out of `ScorekeeperTab` fixtures, rendered bye advancements cleanly as `AUTO-ADVANCES` in `KnockoutBracketTab`, and kept the just-saved match selected in `ScorekeeperTab` after saving.
 - Wrapped `HomeScreen` header rows and `CreateCompetitionScreen` sport `DropdownButtonFormField` with overflow guards (`Expanded`/`Flexible`, `isExpanded: true`) to prevent 390px mobile viewport overflows.
+- Fixed remaining dark-mode contrast issues where hero cards (`HomeScreen`, `OverviewTab`, `KnockoutBracketTab`) rendered near-white text on light pastel `scheme.primary` (now switched to deep `scheme.primaryContainer` + `Colors.white` in dark mode), added explicit `chipTheme`, `radioTheme`, `textButtonTheme`, and `outlinedButtonTheme` in `VarsityCobaltTheme`, and ensured `color: scheme.onSurface` / `onSurfaceVariant` on `PointsTableTab`, `ScorekeeperTab`, and `OverviewTab` typography spans.
 
 ### Tests
 - `flutter analyze`: 0 issues found.
-- `flutter test`: 24/24 tests passed (`schedule_generator_test.dart`, `knockout_progression_test.dart`, `football_module_test.dart`, `database_foundation_test.dart`, `phase2_screens_test.dart`, `phase3_phase4_screens_test.dart`, `widget_test.dart`).
+- `flutter test`: 29/29 tests passed (`schedule_generator_test.dart`, `knockout_progression_test.dart`, `winner_prompt_builder_test.dart`, `football_module_test.dart`, `database_foundation_test.dart`, `phase2_screens_test.dart`, `phase3_phase4_screens_test.dart`, `widget_test.dart`).

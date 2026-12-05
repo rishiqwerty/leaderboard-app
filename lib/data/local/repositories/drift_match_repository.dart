@@ -13,19 +13,26 @@ import '../../../domain/models/standings.dart';
 import '../../../domain/models/validation_result.dart';
 import '../../../domain/repositories/match_repository.dart';
 import '../../../domain/services/knockout_progression_planner.dart';
+import '../../../domain/services/tournament_winner_service.dart';
 import '../app_database.dart';
 import '../game_details_adapter.dart';
+
+DateTime _defaultUtcClock() => DateTime.now().toUtc();
 
 class DriftMatchRepository implements MatchRepository {
   DriftMatchRepository(
     this._db,
     this._detailsRegistry, [
     this._progressionPlanner = const KnockoutProgressionPlanner(),
+    this._winnerService = const TournamentWinnerService(),
+    this._clock = _defaultUtcClock,
   ]);
 
   final AppDatabase _db;
   final LocalGameDetailsRegistry _detailsRegistry;
   final KnockoutProgressionPlanner _progressionPlanner;
+  final TournamentWinnerService _winnerService;
+  final DateTime Function() _clock;
   static const _uuid = Uuid();
 
   @override
@@ -155,6 +162,12 @@ class DriftMatchRepository implements MatchRepository {
   }) async {
     await _db.transaction(() async {
       final comp = await _requireCompetition(match.competitionId);
+      if (comp.isScoreLockedAt(_clock())) {
+        throw DomainValidationException(
+          'Scores are locked ${comp.scoreLockHours}h after tournament completion.',
+          code: 'tournament_score_locked',
+        );
+      }
       gameModule.validateMatch(
         competition: comp,
         match: match,
@@ -262,6 +275,12 @@ class DriftMatchRepository implements MatchRepository {
       }
 
       final comp = await _requireCompetition(existing.competitionId);
+      if (comp.isScoreLockedAt(_clock())) {
+        throw DomainValidationException(
+          'Scores are locked ${comp.scoreLockHours}h after tournament completion.',
+          code: 'tournament_score_locked',
+        );
+      }
       final participants = await listMatchParticipants(matchId);
       final adapter = _detailsRegistry.requireByGameId(comp.gameId)
           as LocalGameDetailsAdapter<TDetails>;
@@ -468,25 +487,24 @@ class DriftMatchRepository implements MatchRepository {
           );
     }
 
-    // Reconcile knockout bracket slots whenever standings or match results change.
+    // Reconcile knockout bracket slots & competition completion timestamp.
+    final allMatchesRows = await (_db.select(_db.matches)
+          ..where((t) => t.competitionId.equals(comp.id)))
+        .get();
+    final allMatches = allMatchesRows.map(_mapMatch).toList();
+    final allIds = allMatches.map((m) => m.id).toList();
+    final allMpRows = allIds.isEmpty
+        ? const <MatchParticipantRow>[]
+        : await (_db.select(_db.matchParticipants)
+              ..where((t) => t.matchId.isIn(allIds)))
+            .get();
+    final allMpMap = <String, List<MatchParticipant>>{};
+    for (final r in allMpRows) {
+      allMpMap.putIfAbsent(r.matchId, () => []).add(_mapMatchParticipant(r));
+    }
+    final allDetailsMap = await adapter.loadDetailsForMatches(_db, allIds);
+
     if (comp.format.hasKnockoutBracket) {
-      final allMatchesRows = await (_db.select(_db.matches)
-            ..where((t) => t.competitionId.equals(comp.id)))
-          .get();
-      final allMatches = allMatchesRows.map(_mapMatch).toList();
-      final allIds = allMatches.map((m) => m.id).toList();
-
-      final allMpRows = allIds.isEmpty
-          ? const <MatchParticipantRow>[]
-          : await (_db.select(_db.matchParticipants)
-                ..where((t) => t.matchId.isIn(allIds)))
-              .get();
-      final allMpMap = <String, List<MatchParticipant>>{};
-      for (final r in allMpRows) {
-        allMpMap.putIfAbsent(r.matchId, () => []).add(_mapMatchParticipant(r));
-      }
-      final allDetailsMap = await adapter.loadDetailsForMatches(_db, allIds);
-
       final slotUpdates = _progressionPlanner.planUpdates(
         competition: comp,
         matches: allMatches,
@@ -523,6 +541,46 @@ class DriftMatchRepository implements MatchRepository {
         }
       }
     }
+
+    if (comp.status != CompetitionStatus.archived) {
+      final allBundles = [
+        for (final m in allMatches)
+          MatchWithDetails<dynamic>(
+            match: m,
+            participants: allMpMap[m.id] ?? const [],
+            details: allDetailsMap[m.id],
+          ),
+      ];
+      final isDone = _winnerService.isCompetitionCompleted(
+        competition: comp,
+        matches: allBundles,
+      );
+      if (isDone) {
+        final completedTime = comp.completedAt ?? _clock();
+        if (comp.status != CompetitionStatus.completed ||
+            comp.completedAt == null) {
+          await (_db.update(_db.competitions)
+                ..where((t) => t.id.equals(comp.id)))
+              .write(
+            CompetitionsCompanion(
+              status: Value(CompetitionStatus.completed.value),
+              completedAt: Value(completedTime.millisecondsSinceEpoch),
+              updatedAt: Value(_clock().millisecondsSinceEpoch),
+            ),
+          );
+        }
+      } else if (comp.status == CompetitionStatus.completed) {
+        await (_db.update(_db.competitions)
+              ..where((t) => t.id.equals(comp.id)))
+            .write(
+          CompetitionsCompanion(
+            status: Value(CompetitionStatus.active.value),
+            completedAt: const Value(null),
+            updatedAt: Value(_clock().millisecondsSinceEpoch),
+          ),
+        );
+      }
+    }
   }
 
   Future<Competition> _requireCompetition(String competitionId) async {
@@ -540,6 +598,9 @@ class DriftMatchRepository implements MatchRepository {
       status: CompetitionStatus.fromValue(row.status),
       qualificationCutoff: row.qualificationCutoff,
       scoringConfigJson: jsonDecode(row.scoringConfigJson) as Map<String, dynamic>,
+      completedAt: row.completedAt == null
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(row.completedAt!, isUtc: true),
       createdAt: DateTime.fromMillisecondsSinceEpoch(row.createdAt, isUtc: true),
       updatedAt: DateTime.fromMillisecondsSinceEpoch(row.updatedAt, isUtc: true),
     );

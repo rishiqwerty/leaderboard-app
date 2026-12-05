@@ -31,6 +31,8 @@ abstract interface class CompetitionRepository {
 
   Future<Competition?> findById(String id);
 
+  Stream<Competition?> watchById(String id);
+
   Future<void> createCompetitionWithParticipants({
     required Competition competition,
     required List<Player> newPlayersToCreate,

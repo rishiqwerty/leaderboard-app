@@ -5,8 +5,10 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../../app/providers.dart';
 import '../../domain/games/game_module.dart';
+import '../../domain/models/competition.dart';
 import '../../domain/models/standings.dart';
 import '../../ui/theme/varsity_cobalt_tokens.dart';
+import '../../ui/widgets/confetti_burst.dart';
 import '../../ui/widgets/glass_app_bar.dart';
 import 'tabs/knockout_bracket_tab.dart';
 import 'tabs/overview_tab.dart';
@@ -34,6 +36,7 @@ class _CompetitionWorkspaceScreenState
     extends ConsumerState<CompetitionWorkspaceScreen> {
   late int _currentTab;
   String? _selectedMatchId;
+  String? _confettiTriggerKey;
 
   @override
   void initState() {
@@ -51,6 +54,56 @@ class _CompetitionWorkspaceScreenState
 
   void _switchTab(int index) {
     setState(() => _currentTab = index.clamp(0, 3));
+  }
+
+  Future<void> _openEditNameDialog(Competition competition) async {
+    final controller = TextEditingController(text: competition.name);
+    final updatedName = await showDialog<String>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('Edit tournament name'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(
+            labelText: 'Tournament Name',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final trimmed = controller.text.trim();
+              if (trimmed.isNotEmpty) {
+                Navigator.of(dialogCtx).pop(trimmed);
+              }
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+
+    if (updatedName != null &&
+        updatedName != competition.name &&
+        mounted) {
+      await ref.read(competitionRepositoryProvider).updateCompetition(
+            competition.copyWith(
+              name: updatedName,
+              updatedAt: DateTime.now().toUtc(),
+            ),
+          );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Renamed tournament to "$updatedName".')),
+        );
+      }
+    }
   }
 
   @override
@@ -102,6 +155,29 @@ class _CompetitionWorkspaceScreenState
         final matches =
             matchesAsync.asData?.value ?? const <MatchWithDetails<dynamic>>[];
 
+        final module =
+            ref.read(gameRegistryProvider).requireById(competition.gameId);
+        final winner = ref.read(tournamentWinnerServiceProvider).resolveWinner(
+              competition: competition,
+              profiles: profiles,
+              standings: standings,
+              matches: matches,
+              gameModule: module,
+            );
+
+        // Trigger celebratory confetti once when entering or completing a tournament with a winner.
+        if (winner != null) {
+          final triggerId =
+              '${competition.id}_${winner.profile.participant.id}';
+          if (_confettiTriggerKey != triggerId) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) {
+                setState(() => _confettiTriggerKey = triggerId);
+              }
+            });
+          }
+        }
+
         final subtitle = switch (_currentTab) {
           0 => 'Football · Overview',
           1 => 'Football · Points Table',
@@ -109,65 +185,82 @@ class _CompetitionWorkspaceScreenState
           _ => 'Football · Bracket',
         };
 
-        return Scaffold(
-          appBar: GlassAppBar(
-            title: competition.name,
-            subtitle: subtitle,
-            leading: GlassCircleButton(
-              icon: Symbols.arrow_back,
-              tooltip: 'Back to all sports',
-              onPressed: () => context.pop(),
-            ),
-            actions: [
-              GlassCircleButton(
-                icon: Symbols.add,
-                tooltip: 'Log match score',
-                filled: true,
-                onPressed: () => _openScorekeeperForMatch(_selectedMatchId),
+        return Stack(
+          children: [
+            Scaffold(
+              appBar: GlassAppBar(
+                title: competition.name,
+                subtitle: subtitle,
+                leading: GlassCircleButton(
+                  icon: Symbols.arrow_back,
+                  tooltip: 'Back to all sports',
+                  onPressed: () => context.pop(),
+                ),
+                actions: [
+                  GlassCircleButton(
+                    icon: Symbols.edit,
+                    tooltip: 'Edit tournament name',
+                    onPressed: () => _openEditNameDialog(competition),
+                  ),
+                  const SizedBox(width: VarsityCobaltSpacing.gutterXs),
+                  GlassCircleButton(
+                    icon: Symbols.add,
+                    tooltip: 'Log match score',
+                    filled: true,
+                    onPressed: () =>
+                        _openScorekeeperForMatch(_selectedMatchId),
+                  ),
+                ],
               ),
-            ],
-          ),
-          body: AnimatedSwitcher(
-            duration: VarsityCobaltMotion.surfaceEnter,
-            child: switch (_currentTab) {
-              0 => OverviewTab(
-                  key: const ValueKey('overview'),
-                  competition: competition,
-                  profiles: profiles,
-                  standings: standings,
-                  matches: matches,
-                  onViewFullTable: () => _switchTab(1),
-                  onViewBracket: () => _switchTab(3),
-                  onOpenMatch: _openScorekeeperForMatch,
-                ),
-              1 => PointsTableTab(
-                  key: const ValueKey('table'),
-                  competition: competition,
-                  profiles: profiles,
-                  standings: standings,
-                ),
-              2 => ScorekeeperTab(
-                  key: const ValueKey('matches'),
-                  competition: competition,
-                  profiles: profiles,
-                  matches: matches,
-                  selectedMatchId: _selectedMatchId,
-                  onSelectMatch: (id) => setState(() => _selectedMatchId = id),
-                ),
-              _ => KnockoutBracketTab(
-                  key: const ValueKey('bracket'),
-                  competition: competition,
-                  profiles: profiles,
-                  matches: matches,
-                  onOpenMatch: _openScorekeeperForMatch,
-                ),
-            },
-          ),
-          bottomNavigationBar: _CompetitionBottomNav(
-            currentIndex: _currentTab,
-            onSelect: _switchTab,
-            scheme: scheme,
-          ),
+              body: AnimatedSwitcher(
+                duration: VarsityCobaltMotion.surfaceEnter,
+                child: switch (_currentTab) {
+                  0 => OverviewTab(
+                      key: const ValueKey('overview'),
+                      competition: competition,
+                      profiles: profiles,
+                      standings: standings,
+                      matches: matches,
+                      winner: winner,
+                      onEditName: () => _openEditNameDialog(competition),
+                      onViewFullTable: () => _switchTab(1),
+                      onViewBracket: () => _switchTab(3),
+                      onOpenMatch: _openScorekeeperForMatch,
+                    ),
+                  1 => PointsTableTab(
+                      key: const ValueKey('table'),
+                      competition: competition,
+                      profiles: profiles,
+                      standings: standings,
+                    ),
+                  2 => ScorekeeperTab(
+                      key: const ValueKey('matches'),
+                      competition: competition,
+                      profiles: profiles,
+                      matches: matches,
+                      selectedMatchId: _selectedMatchId,
+                      onSelectMatch: (id) =>
+                          setState(() => _selectedMatchId = id),
+                    ),
+                  _ => KnockoutBracketTab(
+                      key: const ValueKey('bracket'),
+                      competition: competition,
+                      profiles: profiles,
+                      matches: matches,
+                      onOpenMatch: _openScorekeeperForMatch,
+                    ),
+                },
+              ),
+              bottomNavigationBar: _CompetitionBottomNav(
+                currentIndex: _currentTab,
+                onSelect: _switchTab,
+                scheme: scheme,
+              ),
+            ),
+            Positioned.fill(
+              child: ConfettiBurstOverlay(triggerKey: _confettiTriggerKey),
+            ),
+          ],
         );
       },
     );

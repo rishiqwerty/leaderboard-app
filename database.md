@@ -1,6 +1,6 @@
 # Local Database Design
 
-> Status: **Accepted (Phase 3/4)** — Schema v2 implemented in Drift with v1→v2 migration.
+> Status: **Accepted (Phase 4+)** — Schema v3 implemented in Drift with v1→v2 and v2→v3 migrations.
 
 ## Scope
 
@@ -66,7 +66,8 @@ games (1) ────────< competitions (N)
 | `format` | TEXT | NOT NULL CHECK (`format IN ('league','groups_knockout','knockout')`) | Competition format |
 | `status` | TEXT | NOT NULL CHECK (`status IN ('draft','active','completed','archived')`) | Lifecycle status |
 | `qualification_cutoff` | INTEGER | NULLABLE CHECK (`qualification_cutoff IS NULL OR qualification_cutoff >= 1`) | e.g. `4` for "Top 4 qualify" badge |
-| `scoring_config_json` | TEXT | NOT NULL | Validated JSON for game-specific scoring/tie-breaks (e.g., `winPts: 3, drawPts: 1, lossPts: 0, tieBreakers: [...]`) |
+| `scoring_config_json` | TEXT | NOT NULL | Validated JSON for game-specific scoring/tie-breaks, knockout rules, and `scoreLockHours` (default `12`) |
+| `completed_at` | INTEGER | NULLABLE | UTC epoch millis when tournament completed (used for score lock) |
 | `created_at` | INTEGER | NOT NULL | UTC epoch millis |
 | `updated_at` | INTEGER | NOT NULL | UTC epoch millis |
 
@@ -173,8 +174,9 @@ Unique constraints:
 
 ## Migrations & data retention
 
-- **Migrations**: Managed via Drift's `schemaVersion` (`2`) and `MigrationStrategy(onCreate, onUpgrade)`.
+- **Migrations**: Managed via Drift's `schemaVersion` (`3`) and `MigrationStrategy(onCreate, onUpgrade)`.
   - `v1 → v2`: Uses `TableMigration(matches)` to expand `matches.stage` CHECK constraint to include `'play_in'` and `'round_of_16'` while preserving all existing matches and dependent child rows. Tested in `database_foundation_test.dart`.
+  - `v2 → v3`: Adds `competitions.completed_at` (`INTEGER NULL`) via `m.addColumn(competitions, competitions.completedAt)` to support configurable post-completion score locking.
 - **Deletion vs. archiving**:
   - Deleting a player who has participated in any competition is blocked by `ON DELETE RESTRICT`; the UI offers **Archive Player** (`is_archived = 1`), preserving all historical matches and standings.
   - Deleting a competition with completed matches requires explicit confirmation or defaults to **Archive** (`status = 'archived'`).

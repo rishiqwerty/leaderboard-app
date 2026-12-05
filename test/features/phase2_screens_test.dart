@@ -60,10 +60,18 @@ void main() {
     expect(find.text('Settings & backup'), findsOneWidget);
     await tester.tap(find.text('Dark'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Pitch Emerald'));
+    await tester.pumpAndSettle();
 
     final rows = await db.select(db.appSettingsTable).get();
     expect(
       rows.any((r) => r.key == 'theme_mode' && r.value == AppThemeMode.dark.value),
+      isTrue,
+    );
+    expect(
+      rows.any((r) =>
+          r.key == 'accent_preset' &&
+          r.value == AppAccentPreset.pitchEmerald.value),
       isTrue,
     );
 
@@ -113,6 +121,14 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Add players (2 selected)'), findsOneWidget);
+    expect(find.text('Shuffle'), findsOneWidget);
+    await tester.tap(find.text('Shuffle'));
+    await tester.pumpAndSettle();
+    // Dismiss the "Players shuffled" snackbar so it does not cover the bottom submit button.
+    ScaffoldMessenger.of(
+      tester.element(find.text('Add players (2 selected)')),
+    ).hideCurrentSnackBar();
+    await tester.pumpAndSettle();
 
     final createBtn = find.widgetWithText(
       FilledButton,

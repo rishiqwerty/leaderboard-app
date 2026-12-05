@@ -964,6 +964,17 @@ class $CompetitionsTable extends Competitions
         type: DriftSqlType.string,
         requiredDuringInsert: true,
       );
+  static const VerificationMeta _completedAtMeta = const VerificationMeta(
+    'completedAt',
+  );
+  @override
+  late final GeneratedColumn<int> completedAt = GeneratedColumn<int>(
+    'completed_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -995,6 +1006,7 @@ class $CompetitionsTable extends Competitions
     status,
     qualificationCutoff,
     scoringConfigJson,
+    completedAt,
     createdAt,
     updatedAt,
   ];
@@ -1067,6 +1079,15 @@ class $CompetitionsTable extends Competitions
     } else if (isInserting) {
       context.missing(_scoringConfigJsonMeta);
     }
+    if (data.containsKey('completed_at')) {
+      context.handle(
+        _completedAtMeta,
+        completedAt.isAcceptableOrUnknown(
+          data['completed_at']!,
+          _completedAtMeta,
+        ),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -1120,6 +1141,10 @@ class $CompetitionsTable extends Competitions
         DriftSqlType.string,
         data['${effectivePrefix}scoring_config_json'],
       )!,
+      completedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}completed_at'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}created_at'],
@@ -1145,6 +1170,7 @@ class CompetitionRow extends DataClass implements Insertable<CompetitionRow> {
   final String status;
   final int? qualificationCutoff;
   final String scoringConfigJson;
+  final int? completedAt;
   final int createdAt;
   final int updatedAt;
   const CompetitionRow({
@@ -1155,6 +1181,7 @@ class CompetitionRow extends DataClass implements Insertable<CompetitionRow> {
     required this.status,
     this.qualificationCutoff,
     required this.scoringConfigJson,
+    this.completedAt,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -1170,6 +1197,9 @@ class CompetitionRow extends DataClass implements Insertable<CompetitionRow> {
       map['qualification_cutoff'] = Variable<int>(qualificationCutoff);
     }
     map['scoring_config_json'] = Variable<String>(scoringConfigJson);
+    if (!nullToAbsent || completedAt != null) {
+      map['completed_at'] = Variable<int>(completedAt);
+    }
     map['created_at'] = Variable<int>(createdAt);
     map['updated_at'] = Variable<int>(updatedAt);
     return map;
@@ -1186,6 +1216,9 @@ class CompetitionRow extends DataClass implements Insertable<CompetitionRow> {
           ? const Value.absent()
           : Value(qualificationCutoff),
       scoringConfigJson: Value(scoringConfigJson),
+      completedAt: completedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(completedAt),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
     );
@@ -1206,6 +1239,7 @@ class CompetitionRow extends DataClass implements Insertable<CompetitionRow> {
         json['qualificationCutoff'],
       ),
       scoringConfigJson: serializer.fromJson<String>(json['scoringConfigJson']),
+      completedAt: serializer.fromJson<int?>(json['completedAt']),
       createdAt: serializer.fromJson<int>(json['createdAt']),
       updatedAt: serializer.fromJson<int>(json['updatedAt']),
     );
@@ -1221,6 +1255,7 @@ class CompetitionRow extends DataClass implements Insertable<CompetitionRow> {
       'status': serializer.toJson<String>(status),
       'qualificationCutoff': serializer.toJson<int?>(qualificationCutoff),
       'scoringConfigJson': serializer.toJson<String>(scoringConfigJson),
+      'completedAt': serializer.toJson<int?>(completedAt),
       'createdAt': serializer.toJson<int>(createdAt),
       'updatedAt': serializer.toJson<int>(updatedAt),
     };
@@ -1234,6 +1269,7 @@ class CompetitionRow extends DataClass implements Insertable<CompetitionRow> {
     String? status,
     Value<int?> qualificationCutoff = const Value.absent(),
     String? scoringConfigJson,
+    Value<int?> completedAt = const Value.absent(),
     int? createdAt,
     int? updatedAt,
   }) => CompetitionRow(
@@ -1246,6 +1282,7 @@ class CompetitionRow extends DataClass implements Insertable<CompetitionRow> {
         ? qualificationCutoff.value
         : this.qualificationCutoff,
     scoringConfigJson: scoringConfigJson ?? this.scoringConfigJson,
+    completedAt: completedAt.present ? completedAt.value : this.completedAt,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
   );
@@ -1262,6 +1299,9 @@ class CompetitionRow extends DataClass implements Insertable<CompetitionRow> {
       scoringConfigJson: data.scoringConfigJson.present
           ? data.scoringConfigJson.value
           : this.scoringConfigJson,
+      completedAt: data.completedAt.present
+          ? data.completedAt.value
+          : this.completedAt,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
@@ -1277,6 +1317,7 @@ class CompetitionRow extends DataClass implements Insertable<CompetitionRow> {
           ..write('status: $status, ')
           ..write('qualificationCutoff: $qualificationCutoff, ')
           ..write('scoringConfigJson: $scoringConfigJson, ')
+          ..write('completedAt: $completedAt, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -1292,6 +1333,7 @@ class CompetitionRow extends DataClass implements Insertable<CompetitionRow> {
     status,
     qualificationCutoff,
     scoringConfigJson,
+    completedAt,
     createdAt,
     updatedAt,
   );
@@ -1306,6 +1348,7 @@ class CompetitionRow extends DataClass implements Insertable<CompetitionRow> {
           other.status == this.status &&
           other.qualificationCutoff == this.qualificationCutoff &&
           other.scoringConfigJson == this.scoringConfigJson &&
+          other.completedAt == this.completedAt &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt);
 }
@@ -1318,6 +1361,7 @@ class CompetitionsCompanion extends UpdateCompanion<CompetitionRow> {
   final Value<String> status;
   final Value<int?> qualificationCutoff;
   final Value<String> scoringConfigJson;
+  final Value<int?> completedAt;
   final Value<int> createdAt;
   final Value<int> updatedAt;
   final Value<int> rowid;
@@ -1329,6 +1373,7 @@ class CompetitionsCompanion extends UpdateCompanion<CompetitionRow> {
     this.status = const Value.absent(),
     this.qualificationCutoff = const Value.absent(),
     this.scoringConfigJson = const Value.absent(),
+    this.completedAt = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -1341,6 +1386,7 @@ class CompetitionsCompanion extends UpdateCompanion<CompetitionRow> {
     required String status,
     this.qualificationCutoff = const Value.absent(),
     required String scoringConfigJson,
+    this.completedAt = const Value.absent(),
     required int createdAt,
     required int updatedAt,
     this.rowid = const Value.absent(),
@@ -1360,6 +1406,7 @@ class CompetitionsCompanion extends UpdateCompanion<CompetitionRow> {
     Expression<String>? status,
     Expression<int>? qualificationCutoff,
     Expression<String>? scoringConfigJson,
+    Expression<int>? completedAt,
     Expression<int>? createdAt,
     Expression<int>? updatedAt,
     Expression<int>? rowid,
@@ -1373,6 +1420,7 @@ class CompetitionsCompanion extends UpdateCompanion<CompetitionRow> {
       if (qualificationCutoff != null)
         'qualification_cutoff': qualificationCutoff,
       if (scoringConfigJson != null) 'scoring_config_json': scoringConfigJson,
+      if (completedAt != null) 'completed_at': completedAt,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (rowid != null) 'rowid': rowid,
@@ -1387,6 +1435,7 @@ class CompetitionsCompanion extends UpdateCompanion<CompetitionRow> {
     Value<String>? status,
     Value<int?>? qualificationCutoff,
     Value<String>? scoringConfigJson,
+    Value<int?>? completedAt,
     Value<int>? createdAt,
     Value<int>? updatedAt,
     Value<int>? rowid,
@@ -1399,6 +1448,7 @@ class CompetitionsCompanion extends UpdateCompanion<CompetitionRow> {
       status: status ?? this.status,
       qualificationCutoff: qualificationCutoff ?? this.qualificationCutoff,
       scoringConfigJson: scoringConfigJson ?? this.scoringConfigJson,
+      completedAt: completedAt ?? this.completedAt,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       rowid: rowid ?? this.rowid,
@@ -1429,6 +1479,9 @@ class CompetitionsCompanion extends UpdateCompanion<CompetitionRow> {
     if (scoringConfigJson.present) {
       map['scoring_config_json'] = Variable<String>(scoringConfigJson.value);
     }
+    if (completedAt.present) {
+      map['completed_at'] = Variable<int>(completedAt.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<int>(createdAt.value);
     }
@@ -1451,6 +1504,7 @@ class CompetitionsCompanion extends UpdateCompanion<CompetitionRow> {
           ..write('status: $status, ')
           ..write('qualificationCutoff: $qualificationCutoff, ')
           ..write('scoringConfigJson: $scoringConfigJson, ')
+          ..write('completedAt: $completedAt, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')
@@ -6121,6 +6175,7 @@ typedef $$CompetitionsTableCreateCompanionBuilder =
       required String status,
       Value<int?> qualificationCutoff,
       required String scoringConfigJson,
+      Value<int?> completedAt,
       required int createdAt,
       required int updatedAt,
       Value<int> rowid,
@@ -6134,6 +6189,7 @@ typedef $$CompetitionsTableUpdateCompanionBuilder =
       Value<String> status,
       Value<int?> qualificationCutoff,
       Value<String> scoringConfigJson,
+      Value<int?> completedAt,
       Value<int> createdAt,
       Value<int> updatedAt,
       Value<int> rowid,
@@ -6285,6 +6341,11 @@ class $$CompetitionsTableFilterComposer
 
   ColumnFilters<String> get scoringConfigJson => $composableBuilder(
     column: $table.scoringConfigJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get completedAt => $composableBuilder(
+    column: $table.completedAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -6462,6 +6523,11 @@ class $$CompetitionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get completedAt => $composableBuilder(
+    column: $table.completedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -6524,6 +6590,11 @@ class $$CompetitionsTableAnnotationComposer
 
   GeneratedColumn<String> get scoringConfigJson => $composableBuilder(
     column: $table.scoringConfigJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get completedAt => $composableBuilder(
+    column: $table.completedAt,
     builder: (column) => column,
   );
 
@@ -6701,6 +6772,7 @@ class $$CompetitionsTableTableManager
                 Value<String> status = const Value.absent(),
                 Value<int?> qualificationCutoff = const Value.absent(),
                 Value<String> scoringConfigJson = const Value.absent(),
+                Value<int?> completedAt = const Value.absent(),
                 Value<int> createdAt = const Value.absent(),
                 Value<int> updatedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -6712,6 +6784,7 @@ class $$CompetitionsTableTableManager
                 status: status,
                 qualificationCutoff: qualificationCutoff,
                 scoringConfigJson: scoringConfigJson,
+                completedAt: completedAt,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 rowid: rowid,
@@ -6725,6 +6798,7 @@ class $$CompetitionsTableTableManager
                 required String status,
                 Value<int?> qualificationCutoff = const Value.absent(),
                 required String scoringConfigJson,
+                Value<int?> completedAt = const Value.absent(),
                 required int createdAt,
                 required int updatedAt,
                 Value<int> rowid = const Value.absent(),
@@ -6736,6 +6810,7 @@ class $$CompetitionsTableTableManager
                 status: status,
                 qualificationCutoff: qualificationCutoff,
                 scoringConfigJson: scoringConfigJson,
+                completedAt: completedAt,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 rowid: rowid,

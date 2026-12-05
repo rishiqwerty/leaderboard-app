@@ -22,6 +22,7 @@ import '../domain/repositories/match_repository.dart';
 import '../domain/repositories/player_repository.dart';
 import '../domain/repositories/settings_repository.dart';
 import '../domain/services/schedule_generator.dart';
+import '../domain/services/tournament_winner_service.dart';
 import '../games/football/football_module.dart';
 
 final appDatabaseProvider = Provider<AppDatabase>((ref) {
@@ -32,6 +33,10 @@ final uuidProvider = Provider<Uuid>((ref) => const Uuid());
 
 final scheduleGeneratorProvider = Provider<ScheduleGenerator>(
   (ref) => const ScheduleGenerator(),
+);
+
+final tournamentWinnerServiceProvider = Provider<TournamentWinnerService>(
+  (ref) => const TournamentWinnerService(),
 );
 
 final gameRegistryProvider = Provider<GameRegistry>((ref) {
@@ -104,8 +109,8 @@ final allCompetitionStatsProvider =
 });
 
 final competitionByIdProvider =
-    FutureProvider.family<Competition?, String>((ref, competitionId) {
-  return ref.watch(competitionRepositoryProvider).findById(competitionId);
+    StreamProvider.family<Competition?, String>((ref, competitionId) {
+  return ref.watch(competitionRepositoryProvider).watchById(competitionId);
 });
 
 final competitionParticipantsProvider =

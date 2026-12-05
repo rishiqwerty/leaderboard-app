@@ -51,6 +51,7 @@ class Competitions extends Table {
             qualificationCutoff.isBiggerOrEqualValue(1),
       )();
   TextColumn get scoringConfigJson => text()();
+  IntColumn get completedAt => integer().nullable()();
   IntColumn get createdAt => integer()();
   IntColumn get updatedAt => integer()();
 

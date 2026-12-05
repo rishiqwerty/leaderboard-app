@@ -99,6 +99,8 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
 
     final active = _resolveActiveMatch();
     _syncFromBundle(active);
+    final isScoreLocked =
+        widget.competition.isScoreLockedAt(DateTime.now().toUtc());
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(
@@ -108,6 +110,29 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
         VarsityCobaltSpacing.gutterXl,
       ),
       children: [
+        if (isScoreLocked) ...[
+          Container(
+            margin: const EdgeInsets.only(bottom: VarsityCobaltSpacing.gutterMd),
+            padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterMd),
+            decoration: BoxDecoration(
+              color: scheme.tertiaryContainer.withValues(alpha: 0.25),
+              borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
+              border: Border.all(color: scheme.tertiary),
+            ),
+            child: Row(
+              children: [
+                Icon(Symbols.lock, size: 18, color: scheme.tertiary),
+                const SizedBox(width: VarsityCobaltSpacing.gutterSm),
+                Expanded(
+                  child: Text(
+                    'Scores locked (${widget.competition.scoreLockHours}h after completion). You can still edit the tournament name.',
+                    style: textTheme.bodySmall?.copyWith(color: scheme.onSurface),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
         if (active != null) ...[
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -125,27 +150,35 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
                             : StatusPillTone.neutral),
                     uppercase: true,
                   ),
-                  PopupMenuButton<String>(
-                    onSelected: (action) => _handleMatchAction(active, action),
-                    itemBuilder: (_) => [
-                      if (active.match.status != MatchStatus.voided)
-                        const PopupMenuItem(
-                          value: 'void',
-                          child: Text('Void match'),
-                        ),
-                      if (active.match.status != MatchStatus.cancelled)
-                        const PopupMenuItem(
-                          value: 'cancel',
-                          child: Text('Cancel match'),
-                        ),
-                    ],
-                  ),
+                  if (!isScoreLocked)
+                    PopupMenuButton<String>(
+                      onSelected: (action) => _handleMatchAction(active, action),
+                      itemBuilder: (_) => [
+                        if (active.match.status != MatchStatus.voided)
+                          const PopupMenuItem(
+                            value: 'void',
+                            child: Text('Void match'),
+                          ),
+                        if (active.match.status != MatchStatus.cancelled)
+                          const PopupMenuItem(
+                            value: 'cancel',
+                            child: Text('Cancel match'),
+                          ),
+                      ],
+                    ),
                 ],
               ),
             ],
           ),
           const SizedBox(height: VarsityCobaltSpacing.gutterSm),
-          _buildScorekeeperCard(context, active, profileById, scheme, textTheme),
+          _buildScorekeeperCard(
+            context,
+            active,
+            profileById,
+            scheme,
+            textTheme,
+            isScoreLocked: isScoreLocked,
+          ),
           const SizedBox(height: VarsityCobaltSpacing.section),
         ],
 
@@ -322,8 +355,9 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
     MatchWithDetails<dynamic> bundle,
     Map<String, ParticipantProfile> profileById,
     ColorScheme scheme,
-    TextTheme textTheme,
-  ) {
+    TextTheme textTheme, {
+    required bool isScoreLocked,
+  }) {
     final mp1 = bundle.participants.firstWhere((p) => p.slot == 1);
     final mp2 = bundle.participants.firstWhere((p) => p.slot == 2);
     final p1 = profileById[mp1.competitionParticipantId];
@@ -358,13 +392,17 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
                   _StatusToggleBtn(
                     label: 'Live',
                     selected: _isLive,
-                    onTap: () => setState(() => _isLive = true),
+                    onTap: isScoreLocked
+                        ? () {}
+                        : () => setState(() => _isLive = true),
                   ),
                   const SizedBox(width: 4),
                   _StatusToggleBtn(
                     label: 'FT',
                     selected: !_isLive,
-                    onTap: () => setState(() => _isLive = false),
+                    onTap: isScoreLocked
+                        ? () {}
+                        : () => setState(() => _isLive = false),
                   ),
                 ],
               ),
@@ -382,9 +420,13 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
                   score: _homeGoals,
                   highlighted: true,
                   onMinus: () {
-                    if (_homeGoals > 0) setState(() => _homeGoals--);
+                    if (!isScoreLocked && _homeGoals > 0) {
+                      setState(() => _homeGoals--);
+                    }
                   },
-                  onPlus: () => setState(() => _homeGoals++),
+                  onPlus: () {
+                    if (!isScoreLocked) setState(() => _homeGoals++);
+                  },
                 ),
               ),
               const SizedBox(width: VarsityCobaltSpacing.gutterMd),
@@ -395,9 +437,13 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
                   score: _awayGoals,
                   highlighted: false,
                   onMinus: () {
-                    if (_awayGoals > 0) setState(() => _awayGoals--);
+                    if (!isScoreLocked && _awayGoals > 0) {
+                      setState(() => _awayGoals--);
+                    }
                   },
-                  onPlus: () => setState(() => _awayGoals++),
+                  onPlus: () {
+                    if (!isScoreLocked) setState(() => _awayGoals++);
+                  },
                 ),
               ),
             ],
@@ -461,6 +507,7 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
           const SizedBox(height: VarsityCobaltSpacing.gutterMd),
           TextField(
             controller: _notesCtrl,
+            enabled: !isScoreLocked,
             decoration: const InputDecoration(
               labelText: 'Match notes (optional)',
               border: OutlineInputBorder(),
@@ -488,20 +535,24 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
             children: [
               Expanded(
                 child: FilledButton(
-                  onPressed: _isSaving ? null : () => _saveResult(bundle),
+                  onPressed:
+                      (_isSaving || isScoreLocked) ? null : () => _saveResult(bundle),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     child: Text(
-                      _isSaving
-                          ? 'Saving...'
-                          : (_isLive ? 'Save Live Score' : 'Save Result'),
+                      isScoreLocked
+                          ? 'Scores Locked'
+                          : (_isSaving
+                              ? 'Saving...'
+                              : (_isLive ? 'Save Live Score' : 'Save Result')),
                     ),
                   ),
                 ),
               ),
               const SizedBox(width: VarsityCobaltSpacing.gutterSm),
               OutlinedButton(
-                onPressed: _isSaving ? null : () => _confirmReset(bundle),
+                onPressed:
+                    (_isSaving || isScoreLocked) ? null : () => _confirmReset(bundle),
                 child: const Padding(
                   padding: EdgeInsets.symmetric(vertical: 12),
                   child: Text('Reset'),

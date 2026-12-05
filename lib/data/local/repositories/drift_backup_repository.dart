@@ -52,6 +52,7 @@ class DriftBackupRepository implements BackupRepository {
                   'status': c.status,
                   'qualificationCutoff': c.qualificationCutoff,
                   'scoringConfigJson': c.scoringConfigJson,
+                  'completedAt': c.completedAt,
                   'createdAt': c.createdAt,
                   'updatedAt': c.updatedAt,
                 })
@@ -212,6 +213,7 @@ class DriftBackupRepository implements BackupRepository {
                 status: Value(c['status'] as String),
                 qualificationCutoff: Value(c['qualificationCutoff'] as int?),
                 scoringConfigJson: Value(c['scoringConfigJson'] as String),
+                completedAt: Value(c['completedAt'] as int?),
                 createdAt: Value(c['createdAt'] as int),
                 updatedAt: Value(c['updatedAt'] as int),
               ),

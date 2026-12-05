@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -8,6 +10,8 @@ import '../../../games/football/football_models.dart';
 import '../../../ui/theme/varsity_cobalt_tokens.dart';
 import '../../../ui/widgets/participant_avatar.dart';
 import '../../../ui/widgets/status_pill.dart';
+
+enum _BracketViewMode { rounds, chart }
 
 class KnockoutBracketTab extends StatefulWidget {
   const KnockoutBracketTab({
@@ -28,7 +32,23 @@ class KnockoutBracketTab extends StatefulWidget {
 }
 
 class _KnockoutBracketTabState extends State<KnockoutBracketTab> {
+  _BracketViewMode _viewMode = _BracketViewMode.rounds;
   MatchStage? _selectedStage;
+  String? _highlightedParticipantId;
+  final TransformationController _chartController = TransformationController();
+
+  @override
+  void dispose() {
+    _chartController.dispose();
+    super.dispose();
+  }
+
+  void _toggleHighlight(String participantId) {
+    setState(() {
+      _highlightedParticipantId =
+          _highlightedParticipantId == participantId ? null : participantId;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -49,7 +69,8 @@ class _KnockoutBracketTabState extends State<KnockoutBracketTab> {
               Text(
                 'This competition uses a round-robin points table without a knockout bracket.',
                 textAlign: TextAlign.center,
-                style: textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                style:
+                    textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
               ),
             ],
           ),
@@ -70,6 +91,72 @@ class _KnockoutBracketTabState extends State<KnockoutBracketTab> {
       return const Center(child: Text('No knockout rounds configured.'));
     }
 
+    final profileById = {
+      for (final p in widget.profiles) p.participant.id: p,
+    };
+
+    return Column(
+      children: [
+        // Top View Mode Toggle (Rounds vs Zoomable Chart)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            VarsityCobaltSpacing.pageMargin,
+            VarsityCobaltSpacing.gutterMd,
+            VarsityCobaltSpacing.pageMargin,
+            VarsityCobaltSpacing.gutterSm,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: SegmentedButton<_BracketViewMode>(
+                  segments: const [
+                    ButtonSegment(
+                      value: _BracketViewMode.rounds,
+                      icon: Icon(Symbols.view_agenda, size: 16),
+                      label: Text('Rounds'),
+                    ),
+                    ButtonSegment(
+                      value: _BracketViewMode.chart,
+                      icon: Icon(Symbols.account_tree, size: 16),
+                      label: Text('Chart'),
+                    ),
+                  ],
+                  selected: {_viewMode},
+                  onSelectionChanged: (sel) =>
+                      setState(() => _viewMode = sel.first),
+                ),
+              ),
+              if (_viewMode == _BracketViewMode.chart) ...[
+                const SizedBox(width: VarsityCobaltSpacing.gutterSm),
+                IconButton(
+                  tooltip: 'Reset zoom',
+                  onPressed: () {
+                    _chartController.value = Matrix4.identity();
+                  },
+                  icon: const Icon(Symbols.fit_screen, size: 20),
+                ),
+              ],
+            ],
+          ),
+        ),
+
+        Expanded(
+          child: _viewMode == _BracketViewMode.rounds
+              ? _buildRoundsView(context, koMatches, profileById)
+              : _buildChartView(context, koMatches, profileById),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildRoundsView(
+    BuildContext context,
+    List<MatchWithDetails<dynamic>> koMatches,
+    Map<String, ParticipantProfile> profileById,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
     final stages = <MatchStage>[];
     for (final m in koMatches) {
       if (!stages.contains(m.match.stage)) stages.add(m.match.stage);
@@ -81,19 +168,15 @@ class _KnockoutBracketTabState extends State<KnockoutBracketTab> {
             : stages.first;
     final stageMatches =
         koMatches.where((m) => m.match.stage == activeStage).toList();
-    final profileById = {
-      for (final p in widget.profiles) p.participant.id: p,
-    };
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(
         VarsityCobaltSpacing.pageMargin,
-        VarsityCobaltSpacing.gutterLg,
+        VarsityCobaltSpacing.gutterSm,
         VarsityCobaltSpacing.pageMargin,
         VarsityCobaltSpacing.gutterXl,
       ),
       children: [
-        // Segmented Round Tabs (matching tabs-horizontal)
         Container(
           padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterXs),
           decoration: BoxDecoration(
@@ -140,8 +223,6 @@ class _KnockoutBracketTabState extends State<KnockoutBracketTab> {
           ),
         ),
         const SizedBox(height: VarsityCobaltSpacing.gutterLg),
-
-        // Round Header
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -153,8 +234,6 @@ class _KnockoutBracketTabState extends State<KnockoutBracketTab> {
           ],
         ),
         const SizedBox(height: VarsityCobaltSpacing.gutterMd),
-
-        // Championship Final spotlight card when Final tab is active and unplayed/decided
         if (activeStage == MatchStage.finalRound && stageMatches.length == 1)
           _FinalSpotlightCard(
             bundle: stageMatches.first,
@@ -181,6 +260,242 @@ class _KnockoutBracketTabState extends State<KnockoutBracketTab> {
     );
   }
 
+  Widget _buildChartView(
+    BuildContext context,
+    List<MatchWithDetails<dynamic>> koMatches,
+    Map<String, ParticipantProfile> profileById,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
+    // Collect players participating in knockout for the quick highlight strip.
+    final koParticipantIds = <String>{
+      for (final m in koMatches)
+        for (final p in m.participants) p.competitionParticipantId,
+    };
+    final koProfiles = widget.profiles
+        .where((p) => koParticipantIds.contains(p.participant.id))
+        .toList();
+
+    final layout = _computeChartLayout(koMatches);
+
+    return Column(
+      children: [
+        // Dramatic Path Highlight Selector Strip
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(
+            horizontal: VarsityCobaltSpacing.pageMargin,
+            vertical: VarsityCobaltSpacing.gutterSm,
+          ),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerLow,
+            border: Border(bottom: BorderSide(color: scheme.outlineVariant)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      _highlightedParticipantId == null
+                          ? 'Pinch to zoom · Tap a player to trace their path'
+                          : 'Tracing ${profileById[_highlightedParticipantId]?.displayName ?? 'player'}\'s path',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.bodySmall?.copyWith(
+                        color: _highlightedParticipantId == null
+                            ? scheme.onSurfaceVariant
+                            : scheme.primary,
+                        fontWeight: _highlightedParticipantId == null
+                            ? FontWeight.w400
+                            : FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  if (_highlightedParticipantId != null) ...[
+                    const SizedBox(width: 8),
+                    InkWell(
+                      onTap: () =>
+                          setState(() => _highlightedParticipantId = null),
+                      child: Text(
+                        'Clear',
+                        style: VarsityCobaltTypography.labelSm.copyWith(
+                          color: scheme.primary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              if (koProfiles.isNotEmpty) ...[
+                const SizedBox(height: VarsityCobaltSpacing.gutterXs),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: koProfiles.map((profile) {
+                      final selected =
+                          _highlightedParticipantId == profile.participant.id;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: FilterChip(
+                          avatar: ParticipantAvatar(
+                            shortCode: profile.player.shortCode,
+                            colorKey: profile.player.badgeColorKey,
+                            size: 20,
+                          ),
+                          label: Text(profile.displayName),
+                          selected: selected,
+                          selectedColor: scheme.secondaryContainer,
+                          labelStyle: VarsityCobaltTypography.labelSm.copyWith(
+                            color: selected
+                                ? scheme.onSecondaryContainer
+                                : scheme.onSurface,
+                          ),
+                          onSelected: (_) =>
+                              _toggleHighlight(profile.participant.id),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+
+        // Interactive Zoomable & Pannable Bracket Canvas
+        Expanded(
+          child: InteractiveViewer(
+            transformationController: _chartController,
+            constrained: false,
+            boundaryMargin: const EdgeInsets.all(80),
+            minScale: 0.4,
+            maxScale: 2.2,
+            child: SizedBox(
+              width: layout.canvasWidth,
+              height: layout.canvasHeight,
+              child: Stack(
+                children: [
+                  CustomPaint(
+                    size: Size(layout.canvasWidth, layout.canvasHeight),
+                    painter: _BracketConnectorsPainter(
+                      nodes: layout.nodes,
+                      matchesById: {
+                        for (final m in koMatches) m.match.id: m,
+                      },
+                      highlightedParticipantId: _highlightedParticipantId,
+                      scheme: scheme,
+                    ),
+                  ),
+                  for (final node in layout.nodes)
+                    Positioned(
+                      left: node.rect.left,
+                      top: node.rect.top,
+                      width: node.rect.width,
+                      height: node.rect.height,
+                      child: _ChartMatchNode(
+                        bundle: node.bundle,
+                        profileById: profileById,
+                        highlightedParticipantId: _highlightedParticipantId,
+                        onSelectPlayer: _toggleHighlight,
+                        onOpenMatch: () {
+                          if (node.bundle.participants.length == 2 &&
+                              node.bundle.match.status !=
+                                  MatchStatus.cancelled) {
+                            widget.onOpenMatch(node.bundle.match.id);
+                          }
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  _ChartLayout _computeChartLayout(List<MatchWithDetails<dynamic>> koMatches) {
+    const double cardW = 192;
+    const double cardH = 104;
+    const double colGap = 44;
+    const double rowGap = 18;
+    const double pad = 24;
+
+    final rounds = koMatches.map((m) => m.match.roundNumber).toSet().toList()
+      ..sort();
+    final roundToCol = {for (var i = 0; i < rounds.length; i++) rounds[i]: i};
+
+    final byRound = <int, List<MatchWithDetails<dynamic>>>{};
+    for (final m in koMatches) {
+      byRound.putIfAbsent(m.match.roundNumber, () => []).add(m);
+    }
+
+    final nodeByMatchId = <String, _ChartNode>{};
+    final allNodes = <_ChartNode>[];
+
+    for (var colIdx = 0; colIdx < rounds.length; colIdx++) {
+      final roundNum = rounds[colIdx];
+      final roundMatches = byRound[roundNum]!
+        ..sort((a, b) =>
+            (a.match.bracketSlot ?? 0).compareTo(b.match.bracketSlot ?? 0));
+      final left = pad + colIdx * (cardW + colGap);
+      var minNextY = pad;
+
+      for (var rowIdx = 0; rowIdx < roundMatches.length; rowIdx++) {
+        final m = roundMatches[rowIdx];
+        double top;
+
+        final f1 = m.match.feederMatch1Id != null
+            ? nodeByMatchId[m.match.feederMatch1Id!]
+            : null;
+        final f2 = m.match.feederMatch2Id != null
+            ? nodeByMatchId[m.match.feederMatch2Id!]
+            : null;
+
+        if (f1 != null && f2 != null) {
+          top = ((f1.rect.center.dy + f2.rect.center.dy) / 2) - (cardH / 2);
+        } else if (f1 != null) {
+          top = f1.rect.top;
+        } else if (f2 != null) {
+          top = f2.rect.top;
+        } else {
+          top = pad + rowIdx * (cardH + rowGap);
+        }
+
+        if (top < minNextY) {
+          top = minNextY;
+        }
+        minNextY = top + cardH + rowGap;
+
+        final node = _ChartNode(
+          bundle: m,
+          column: roundToCol[roundNum]!,
+          rect: Rect.fromLTWH(left, top, cardW, cardH),
+        );
+        nodeByMatchId[m.match.id] = node;
+        allNodes.add(node);
+      }
+    }
+
+    var maxRight = 390.0;
+    var maxBottom = 420.0;
+    for (final n in allNodes) {
+      maxRight = math.max(maxRight, n.rect.right + pad);
+      maxBottom = math.max(maxBottom, n.rect.bottom + pad);
+    }
+
+    return _ChartLayout(
+      nodes: allNodes,
+      canvasWidth: maxRight,
+      canvasHeight: maxBottom,
+    );
+  }
+
   String _shortStageName(MatchStage stage) {
     return switch (stage) {
       MatchStage.playIn => 'Play-In',
@@ -190,6 +505,292 @@ class _KnockoutBracketTabState extends State<KnockoutBracketTab> {
       MatchStage.finalRound => 'Final',
       _ => stage.label,
     };
+  }
+}
+
+class _ChartLayout {
+  const _ChartLayout({
+    required this.nodes,
+    required this.canvasWidth,
+    required this.canvasHeight,
+  });
+
+  final List<_ChartNode> nodes;
+  final double canvasWidth;
+  final double canvasHeight;
+}
+
+class _ChartNode {
+  const _ChartNode({
+    required this.bundle,
+    required this.column,
+    required this.rect,
+  });
+
+  final MatchWithDetails<dynamic> bundle;
+  final int column;
+  final Rect rect;
+}
+
+class _BracketConnectorsPainter extends CustomPainter {
+  const _BracketConnectorsPainter({
+    required this.nodes,
+    required this.matchesById,
+    required this.highlightedParticipantId,
+    required this.scheme,
+  });
+
+  final List<_ChartNode> nodes;
+  final Map<String, MatchWithDetails<dynamic>> matchesById;
+  final String? highlightedParticipantId;
+  final ColorScheme scheme;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final nodeById = {for (final n in nodes) n.bundle.match.id: n};
+
+    for (final target in nodes) {
+      final feeders = [
+        target.bundle.match.feederMatch1Id,
+        target.bundle.match.feederMatch2Id,
+      ].whereType<String>();
+
+      for (final feederId in feeders) {
+        final source = nodeById[feederId];
+        if (source == null) continue;
+
+        final pathActive = highlightedParticipantId != null &&
+            _matchHasPlayer(source.bundle, highlightedParticipantId!) &&
+            _matchHasPlayer(target.bundle, highlightedParticipantId!);
+
+        final paint = Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = pathActive ? 3.2 : 1.5
+          ..color = pathActive
+              ? scheme.secondary
+              : (highlightedParticipantId == null
+                  ? scheme.outlineVariant
+                  : scheme.outlineVariant.withValues(alpha: 0.3));
+
+        final start = Offset(source.rect.right, source.rect.center.dy);
+        final end = Offset(target.rect.left, target.rect.center.dy);
+        final midX = (start.dx + end.dx) / 2;
+
+        final path = Path()
+          ..moveTo(start.dx, start.dy)
+          ..lineTo(midX, start.dy)
+          ..lineTo(midX, end.dy)
+          ..lineTo(end.dx, end.dy);
+
+        canvas.drawPath(path, paint);
+      }
+    }
+  }
+
+  bool _matchHasPlayer(MatchWithDetails<dynamic> bundle, String cpId) {
+    return bundle.participants.any((p) => p.competitionParticipantId == cpId);
+  }
+
+  @override
+  bool shouldRepaint(covariant _BracketConnectorsPainter oldDelegate) =>
+      oldDelegate.highlightedParticipantId != highlightedParticipantId ||
+      oldDelegate.nodes != nodes ||
+      oldDelegate.scheme != scheme;
+}
+
+class _ChartMatchNode extends StatelessWidget {
+  const _ChartMatchNode({
+    required this.bundle,
+    required this.profileById,
+    required this.highlightedParticipantId,
+    required this.onSelectPlayer,
+    required this.onOpenMatch,
+  });
+
+  final MatchWithDetails<dynamic> bundle;
+  final Map<String, ParticipantProfile> profileById;
+  final String? highlightedParticipantId;
+  final ValueChanged<String> onSelectPlayer;
+  final VoidCallback onOpenMatch;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final details = bundle.details is FootballMatchDetails
+        ? bundle.details as FootballMatchDetails
+        : null;
+    final isCompleted = bundle.match.status == MatchStatus.completed;
+    final isBye = bundle.match.status == MatchStatus.cancelled;
+
+    final mp1 = bundle.participants.where((p) => p.slot == 1).firstOrNull;
+    final mp2 = bundle.participants.where((p) => p.slot == 2).firstOrNull;
+    final p1 = mp1 == null ? null : profileById[mp1.competitionParticipantId];
+    final p2 = mp2 == null ? null : profileById[mp2.competitionParticipantId];
+
+    final hasHighlighted = highlightedParticipantId != null &&
+        (mp1?.competitionParticipantId == highlightedParticipantId ||
+            mp2?.competitionParticipantId == highlightedParticipantId);
+    final dimmed = highlightedParticipantId != null && !hasHighlighted;
+
+    final borderColor = hasHighlighted
+        ? scheme.secondary
+        : (isCompleted ? scheme.primary.withValues(alpha: 0.6) : scheme.outlineVariant);
+
+    return AnimatedOpacity(
+      duration: VarsityCobaltMotion.stateChange,
+      opacity: dimmed ? 0.32 : 1.0,
+      child: AnimatedContainer(
+        duration: VarsityCobaltMotion.stateChange,
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerLowest,
+          borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
+          border: Border.all(
+            color: borderColor,
+            width: hasHighlighted ? 2.5 : 1.0,
+          ),
+          boxShadow: hasHighlighted
+              ? [
+                  BoxShadow(
+                    color: scheme.secondary.withValues(alpha: 0.32),
+                    blurRadius: 14,
+                    spreadRadius: 1,
+                  ),
+                ]
+              : null,
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          children: [
+            InkWell(
+              onTap: onOpenMatch,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                color: hasHighlighted
+                    ? scheme.secondaryContainer
+                    : (isCompleted
+                        ? scheme.primaryContainer.withValues(alpha: 0.18)
+                        : scheme.surfaceContainerLow),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        (bundle.match.matchLabel ?? bundle.match.stage.label)
+                            .toUpperCase(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: VarsityCobaltTypography.labelSm.copyWith(
+                          fontSize: 10,
+                          color: hasHighlighted
+                              ? scheme.onSecondaryContainer
+                              : scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      isCompleted ? 'FT' : (isBye ? 'BYE' : 'SCORE'),
+                      style: VarsityCobaltTypography.labelSm.copyWith(
+                        fontSize: 10,
+                        color: hasHighlighted
+                            ? scheme.onSecondaryContainer
+                            : scheme.primary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Expanded(
+              child: _ChartPlayerSlot(
+                profile: p1,
+                placeholder: 'TBD',
+                score: isCompleted ? '${details?.side1Goals ?? 0}' : '-',
+                isHighlighted: mp1?.competitionParticipantId != null &&
+                    mp1?.competitionParticipantId == highlightedParticipantId,
+                onTap: mp1 == null
+                    ? onOpenMatch
+                    : () => onSelectPlayer(mp1.competitionParticipantId),
+              ),
+            ),
+            Divider(height: 1, color: scheme.surfaceContainer),
+            Expanded(
+              child: _ChartPlayerSlot(
+                profile: p2,
+                placeholder: isBye ? 'Auto-advances' : 'TBD',
+                score: isCompleted ? '${details?.side2Goals ?? 0}' : '-',
+                isHighlighted: mp2?.competitionParticipantId != null &&
+                    mp2?.competitionParticipantId == highlightedParticipantId,
+                onTap: mp2 == null
+                    ? onOpenMatch
+                    : () => onSelectPlayer(mp2.competitionParticipantId),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ChartPlayerSlot extends StatelessWidget {
+  const _ChartPlayerSlot({
+    required this.profile,
+    required this.placeholder,
+    required this.score,
+    required this.isHighlighted,
+    required this.onTap,
+  });
+
+  final ParticipantProfile? profile;
+  final String placeholder;
+  final String score;
+  final bool isHighlighted;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        color: isHighlighted
+            ? scheme.secondaryContainer.withValues(alpha: 0.45)
+            : Colors.transparent,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: Row(
+          children: [
+            if (profile != null) ...[
+              ParticipantAvatar(
+                shortCode: profile!.player.shortCode,
+                colorKey: profile!.player.badgeColorKey,
+                size: 20,
+              ),
+              const SizedBox(width: 6),
+            ],
+            Expanded(
+              child: Text(
+                profile?.displayName ?? placeholder,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: VarsityCobaltTypography.bodySm.copyWith(
+                  fontWeight: isHighlighted ? FontWeight.w700 : FontWeight.w500,
+                  color: profile == null
+                      ? scheme.onSurfaceVariant
+                      : scheme.onSurface,
+                ),
+              ),
+            ),
+            Text(
+              score,
+              style: VarsityCobaltTypography.monoSm.copyWith(
+                fontWeight: isHighlighted ? FontWeight.w700 : FontWeight.w500,
+                color: isHighlighted ? scheme.primary : scheme.onSurface,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -276,7 +877,9 @@ class _BracketTieCard extends StatelessWidget {
             _TieParticipantRow(
               profile: p1,
               placeholder: 'TBD',
-              score: isCompleted ? '${details?.side1Goals ?? 0}' : (isBye ? 'BYE' : '-'),
+              score: isCompleted
+                  ? '${details?.side1Goals ?? 0}'
+                  : (isBye ? 'BYE' : '-'),
               isWinner: winnerSlot == 1 || isBye,
             ),
             if (!isBye) ...[
