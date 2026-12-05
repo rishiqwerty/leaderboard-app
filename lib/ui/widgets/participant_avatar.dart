@@ -55,3 +55,61 @@ class ParticipantAvatar extends StatelessWidget {
     );
   }
 }
+
+/// Highlights a participant's player name above an optional club/team subtitle.
+class ParticipantNameLabel extends StatelessWidget {
+  const ParticipantNameLabel({
+    super.key,
+    required this.name,
+    this.teamLabel,
+    this.nameStyle,
+    this.teamStyle,
+    this.textAlign = TextAlign.start,
+    this.crossAxisAlignment = CrossAxisAlignment.start,
+  });
+
+  final String name;
+  final String? teamLabel;
+  final TextStyle? nameStyle;
+  final TextStyle? teamStyle;
+  final TextAlign textAlign;
+  final CrossAxisAlignment crossAxisAlignment;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final cleanTeam = teamLabel?.trim();
+    final hasTeam = cleanTeam != null && cleanTeam.isNotEmpty;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: crossAxisAlignment,
+      children: [
+        Text(
+          name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: textAlign,
+          style: nameStyle ??
+              VarsityCobaltTypography.bodyMd.copyWith(
+                fontWeight: FontWeight.w600,
+                color: scheme.onSurface,
+              ),
+        ),
+        if (hasTeam)
+          Text(
+            cleanTeam,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: textAlign,
+            style: teamStyle ??
+                VarsityCobaltTypography.labelSm.copyWith(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                  color: scheme.onSurfaceVariant,
+                ),
+          ),
+      ],
+    );
+  }
+}

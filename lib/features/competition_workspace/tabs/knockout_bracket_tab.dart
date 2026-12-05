@@ -420,8 +420,8 @@ class _KnockoutBracketTabState extends State<KnockoutBracketTab> {
   }
 
   _ChartLayout _computeChartLayout(List<MatchWithDetails<dynamic>> koMatches) {
-    const double cardW = 192;
-    const double cardH = 104;
+    const double cardW = 204;
+    const double cardH = 116;
     const double colGap = 44;
     const double rowGap = 18;
     const double pad = 24;
@@ -768,15 +768,19 @@ class _ChartPlayerSlot extends StatelessWidget {
               const SizedBox(width: 6),
             ],
             Expanded(
-              child: Text(
-                profile?.displayName ?? placeholder,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: VarsityCobaltTypography.bodySm.copyWith(
-                  fontWeight: isHighlighted ? FontWeight.w700 : FontWeight.w500,
+              child: ParticipantNameLabel(
+                name: profile?.displayName ?? placeholder,
+                teamLabel: profile?.teamLabel,
+                nameStyle: VarsityCobaltTypography.bodySm.copyWith(
+                  fontSize: 12,
+                  fontWeight: isHighlighted ? FontWeight.w700 : FontWeight.w600,
                   color: profile == null
                       ? scheme.onSurfaceVariant
                       : scheme.onSurface,
+                ),
+                teamStyle: VarsityCobaltTypography.labelSm.copyWith(
+                  fontSize: 10,
+                  color: scheme.onSurfaceVariant,
                 ),
               ),
             ),
@@ -945,12 +949,11 @@ class _TieParticipantRow extends StatelessWidget {
             const SizedBox(width: VarsityCobaltSpacing.gutterSm),
           ],
           Expanded(
-            child: Text(
-              profile?.displayName ?? placeholder,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: VarsityCobaltTypography.bodyMd.copyWith(
-                fontWeight: isWinner ? FontWeight.w600 : FontWeight.w400,
+            child: ParticipantNameLabel(
+              name: profile?.displayName ?? placeholder,
+              teamLabel: profile?.teamLabel,
+              nameStyle: VarsityCobaltTypography.bodyMd.copyWith(
+                fontWeight: isWinner ? FontWeight.w700 : FontWeight.w500,
                 color: profile == null
                     ? scheme.onSurfaceVariant
                     : scheme.onSurface,
@@ -1065,8 +1068,22 @@ class _FinalSpotlightCard extends StatelessWidget {
           Text(
             '${p1?.displayName ?? 'Winner SF 1'} vs ${p2?.displayName ?? 'Winner SF 2'}',
             textAlign: TextAlign.center,
-            style: VarsityCobaltTypography.bodySm.copyWith(color: subInk),
+            style: VarsityCobaltTypography.bodySm.copyWith(
+              color: Colors.white,
+              fontWeight: FontWeight.w600,
+            ),
           ),
+          if (p1?.teamLabel != null || p2?.teamLabel != null) ...[
+            const SizedBox(height: 2),
+            Text(
+              '${p1?.teamLabel ?? p1?.displayName ?? 'SF 1'} vs ${p2?.teamLabel ?? p2?.displayName ?? 'SF 2'}',
+              textAlign: TextAlign.center,
+              style: VarsityCobaltTypography.labelSm.copyWith(
+                color: subInk,
+                fontSize: 11,
+              ),
+            ),
+          ],
           if (isCompleted && details != null) ...[
             const SizedBox(height: VarsityCobaltSpacing.gutterMd),
             Text(

@@ -457,7 +457,10 @@ class _CreateCompetitionScreenState
                       shortCode: item.player.shortCode,
                       colorKey: item.player.badgeColorKey,
                     ),
-                    title: Text(item.player.displayName),
+                    title: Text(
+                      item.player.displayName,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
                     subtitle: item.displayAlias != null
                         ? Text(item.displayAlias!)
                         : null,

@@ -45,10 +45,19 @@ class ParticipantProfile {
   final CompetitionParticipant participant;
   final Player player;
 
-  String get displayName =>
-      (participant.displayAlias != null && participant.displayAlias!.trim().isNotEmpty)
-          ? participant.displayAlias!.trim()
-          : player.displayName;
+  /// Primary player name, always highlighted above any team/club alias.
+  String get displayName => player.displayName;
+
+  /// Optional team/club label assigned for this competition, or null if blank.
+  String? get teamLabel {
+    final trimmed = participant.displayAlias?.trim();
+    if (trimmed == null || trimmed.isEmpty) return null;
+    return trimmed;
+  }
+
+  /// Formatted label combining player name and team label for single-line summaries.
+  String get fullDisplayName =>
+      teamLabel == null ? displayName : '$displayName ($teamLabel)';
 }
 
 /// Explicit compile-time contract every game module implements.

@@ -477,12 +477,18 @@ class _FeaturedRecentMatchCard extends ConsumerWidget {
                       colorKey: p1?.player.badgeColorKey ?? BadgeColorKey.secondary,
                     ),
                     const SizedBox(height: VarsityCobaltSpacing.gutterXs),
-                    Text(
-                      p1?.displayName ?? 'Player 1',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: VarsityCobaltTypography.titleMd.copyWith(
+                    ParticipantNameLabel(
+                      name: p1?.displayName ?? 'Player 1',
+                      teamLabel: p1?.teamLabel,
+                      textAlign: TextAlign.center,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      nameStyle: VarsityCobaltTypography.titleMd.copyWith(
                         color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
+                      teamStyle: VarsityCobaltTypography.labelSm.copyWith(
+                        color: subInk,
+                        fontSize: 11,
                       ),
                     ),
                   ],
@@ -526,12 +532,18 @@ class _FeaturedRecentMatchCard extends ConsumerWidget {
                       colorKey: p2?.player.badgeColorKey ?? BadgeColorKey.tertiary,
                     ),
                     const SizedBox(height: VarsityCobaltSpacing.gutterXs),
-                    Text(
-                      p2?.displayName ?? 'Player 2',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: VarsityCobaltTypography.titleMd.copyWith(
+                    ParticipantNameLabel(
+                      name: p2?.displayName ?? 'Player 2',
+                      teamLabel: p2?.teamLabel,
+                      textAlign: TextAlign.center,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      nameStyle: VarsityCobaltTypography.titleMd.copyWith(
                         color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
+                      teamStyle: VarsityCobaltTypography.labelSm.copyWith(
+                        color: subInk,
+                        fontSize: 11,
                       ),
                     ),
                   ],
@@ -608,8 +620,14 @@ class _CompactRecentMatchRow extends ConsumerWidget {
         : null;
     final mp1 = bundle.participants.where((p) => p.slot == 1).firstOrNull;
     final mp2 = bundle.participants.where((p) => p.slot == 2).firstOrNull;
-    final p1 = mp1 == null ? 'P1' : (profileById[mp1.competitionParticipantId]?.displayName ?? 'P1');
-    final p2 = mp2 == null ? 'P2' : (profileById[mp2.competitionParticipantId]?.displayName ?? 'P2');
+    final p1Profile =
+        mp1 == null ? null : profileById[mp1.competitionParticipantId];
+    final p2Profile =
+        mp2 == null ? null : profileById[mp2.competitionParticipantId];
+    final p1 = p1Profile?.displayName ?? 'P1';
+    final p2 = p2Profile?.displayName ?? 'P2';
+    final t1 = p1Profile?.teamLabel;
+    final t2 = p2Profile?.teamLabel;
 
     return InkWell(
       onTap: onTap,
@@ -645,8 +663,20 @@ class _CompactRecentMatchRow extends ConsumerWidget {
                     '$p1 vs $p2',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleMedium,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
                   ),
+                  if (t1 != null || t2 != null)
+                    Text(
+                      '${t1 ?? p1} vs ${t2 ?? p2}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                            fontSize: 11,
+                          ),
+                    ),
                   Text(
                     '$competitionName · ${bundle.match.status == MatchStatus.inProgress ? 'Live' : 'Full Time'}',
                     maxLines: 1,

@@ -255,14 +255,16 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
                       bundle.participants.where((p) => p.slot == 1).firstOrNull;
                   final mp2 =
                       bundle.participants.where((p) => p.slot == 2).firstOrNull;
-                  final name1 = mp1 == null
-                      ? 'TBD'
-                      : (profileById[mp1.competitionParticipantId]?.displayName ??
-                          'Player 1');
-                  final name2 = mp2 == null
-                      ? 'TBD'
-                      : (profileById[mp2.competitionParticipantId]?.displayName ??
-                          'Player 2');
+                  final p1 = mp1 == null
+                      ? null
+                      : profileById[mp1.competitionParticipantId];
+                  final p2 = mp2 == null
+                      ? null
+                      : profileById[mp2.competitionParticipantId];
+                  final name1 = p1?.displayName ?? (mp1 == null ? 'TBD' : 'Player 1');
+                  final name2 = p2?.displayName ?? (mp2 == null ? 'TBD' : 'Player 2');
+                  final team1 = p1?.teamLabel;
+                  final team2 = p2?.teamLabel;
                   final ready = bundle.participants.length == 2 &&
                       bundle.match.status != MatchStatus.cancelled;
 
@@ -305,8 +307,20 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
                                     '$name1 vs $name2',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: textTheme.titleMedium,
+                                    style: textTheme.titleMedium?.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                    ),
                                   ),
+                                  if (team1 != null || team2 != null)
+                                    Text(
+                                      '${team1 ?? name1} vs ${team2 ?? name2}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: textTheme.bodySmall?.copyWith(
+                                        color: scheme.onSurfaceVariant,
+                                        fontSize: 11,
+                                      ),
+                                    ),
                                   const SizedBox(height: 2),
                                   Text(
                                     '${bundle.match.matchLabel ?? bundle.match.stage.label} · ${_statusBadgeLabel(bundle.match.status)}',
@@ -835,12 +849,13 @@ class _StepperBox extends StatelessWidget {
               size: 36,
             ),
           const SizedBox(height: VarsityCobaltSpacing.gutterSm),
-          Text(
-            profile?.displayName ?? fallbackName,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+          ParticipantNameLabel(
+            name: profile?.displayName ?? fallbackName,
+            teamLabel: profile?.teamLabel,
             textAlign: TextAlign.center,
-            style: VarsityCobaltTypography.titleMd.copyWith(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            nameStyle: VarsityCobaltTypography.titleMd.copyWith(
+              fontWeight: FontWeight.w700,
               color: scheme.onSurface,
             ),
           ),

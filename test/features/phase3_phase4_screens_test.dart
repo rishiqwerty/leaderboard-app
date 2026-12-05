@@ -289,4 +289,81 @@ void main() {
 
     await disposeApp(tester, db);
   });
+
+  testWidgets('Participant with team label highlights player name and renders team name below', (
+    tester,
+  ) async {
+    final db = AppDatabase.inMemory();
+    await pumpMobileApp(tester, db);
+
+    await tester.tap(find.text('New'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Tournament Name'),
+      'Club Clash',
+    );
+    final addIcon = find.byIcon(Symbols.person_add);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'New player name'),
+      'Rishav',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'FC 27 Club / Team label (optional)'),
+      'Real Madrid',
+    );
+    await tester.ensureVisible(addIcon);
+    await tester.pumpAndSettle();
+    await tester.tap(addIcon);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'New player name'),
+      'Sam',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'FC 27 Club / Team label (optional)'),
+      'Arsenal',
+    );
+    await tester.ensureVisible(addIcon);
+    await tester.pumpAndSettle();
+    await tester.tap(addIcon);
+    await tester.pumpAndSettle();
+
+    final createBtn = find.widgetWithText(
+      FilledButton,
+      'Create Tournament & Generate Fixtures',
+    );
+    await tester.drag(find.byType(ListView), const Offset(0, -600));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(createBtn);
+    await tester.pumpAndSettle();
+    await tester.tap(createBtn);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Open Tournament'));
+    await tester.pumpAndSettle();
+
+    // Overview highlights player names alongside team subtitle.
+    expect(find.text('Rishav'), findsWidgets);
+    expect(find.text('Sam'), findsWidgets);
+    expect(find.text('Real Madrid'), findsWidgets);
+    expect(find.text('Arsenal'), findsWidgets);
+
+    // Table renders player name above team subtitle.
+    await tester.tap(find.text('Table'));
+    await tester.pumpAndSettle();
+    expect(find.text('Rishav'), findsWidgets);
+    expect(find.text('Real Madrid'), findsWidgets);
+
+    // Matches (Scorekeeper) renders player name above team subtitle on steppers.
+    await tester.tap(find.text('Matches'));
+    await tester.pumpAndSettle();
+    expect(find.text('Rishav'), findsWidgets);
+    expect(find.text('Real Madrid'), findsWidgets);
+    expect(find.text('Sam'), findsWidgets);
+    expect(find.text('Arsenal'), findsWidgets);
+
+    await disposeApp(tester, db);
+  });
 }

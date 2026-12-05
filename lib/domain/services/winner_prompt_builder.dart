@@ -56,7 +56,7 @@ class WinnerPromptBuilder {
       ..writeln()
       ..writeln('CHAMPION HIGHLIGHT:')
       ..writeln(
-        '- Tournament Winner: "${winner.profile.displayName}" (${winner.summaryLabel}) with a prominent championship trophy.',
+        '- Tournament Winner: "${winner.profile.fullDisplayName}" (${winner.summaryLabel}) with a prominent championship trophy.',
       )
       ..writeln();
 
@@ -73,8 +73,10 @@ class WinnerPromptBuilder {
       for (final m in koMatches) {
         final mp1 = m.participants.firstWhere((p) => p.slot == 1);
         final mp2 = m.participants.firstWhere((p) => p.slot == 2);
-        final n1 = profileById[mp1.competitionParticipantId]?.displayName ?? 'P1';
-        final n2 = profileById[mp2.competitionParticipantId]?.displayName ?? 'P2';
+        final n1 =
+            profileById[mp1.competitionParticipantId]?.fullDisplayName ?? 'P1';
+        final n2 =
+            profileById[mp2.competitionParticipantId]?.fullDisplayName ?? 'P2';
         final d = m.details is FootballMatchDetails
             ? m.details as FootballMatchDetails
             : null;
@@ -88,7 +90,8 @@ class WinnerPromptBuilder {
       buffer.writeln('FINAL STANDINGS PODIUM:');
       for (final row in standings.take(4)) {
         final name =
-            profileById[row.competitionParticipantId]?.displayName ?? 'Player';
+            profileById[row.competitionParticipantId]?.fullDisplayName ??
+                'Player';
         final pts = row.points == row.points.roundToDouble()
             ? '${row.points.toInt()}'
             : row.points.toStringAsFixed(1);

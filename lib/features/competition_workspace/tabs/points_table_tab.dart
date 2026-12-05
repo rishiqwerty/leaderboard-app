@@ -300,12 +300,9 @@ class _PointsTableTabState extends ConsumerState<PointsTableTab> {
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Text(
-                                        profile?.displayName ?? 'Player',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: VarsityCobaltTypography.bodyMd
-                                            .copyWith(color: scheme.onSurface),
+                                      ParticipantNameLabel(
+                                        name: profile?.displayName ?? 'Player',
+                                        teamLabel: profile?.teamLabel,
                                       ),
                                       if (row.recentForm.isNotEmpty) ...[
                                         const SizedBox(height: 2),
@@ -436,23 +433,15 @@ class _PointsTableTabState extends ConsumerState<PointsTableTab> {
                       ),
                       const SizedBox(width: VarsityCobaltSpacing.gutterMd),
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              profile?.displayName ?? 'Player',
-                              style: textTheme.bodyMedium,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            if (profile?.participant.displayAlias != null)
-                              Text(
-                                profile!.participant.displayAlias!,
-                                style: textTheme.bodySmall?.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                              ),
-                          ],
+                        child: ParticipantNameLabel(
+                          name: profile?.displayName ?? 'Player',
+                          teamLabel: profile?.teamLabel,
+                          nameStyle: textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                          teamStyle: textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
                         ),
                       ),
                       Container(
@@ -524,10 +513,19 @@ class _PointsTableTabState extends ConsumerState<PointsTableTab> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          profile.displayName,
-                          style: Theme.of(sheetCtx).textTheme.headlineMedium,
+                        ParticipantNameLabel(
+                          name: profile.displayName,
+                          teamLabel: profile.teamLabel,
+                          nameStyle:
+                              Theme.of(sheetCtx).textTheme.headlineMedium,
+                          teamStyle:
+                              Theme.of(sheetCtx).textTheme.bodyMedium?.copyWith(
+                                    color: Theme.of(sheetCtx)
+                                        .colorScheme
+                                        .onSurfaceVariant,
+                                  ),
                         ),
+                        const SizedBox(height: 2),
                         Text(
                           'Rank #${row.rank} · ${row.points.toInt()} pts',
                           style: Theme.of(sheetCtx).textTheme.bodySmall,

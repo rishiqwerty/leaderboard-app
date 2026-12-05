@@ -57,6 +57,6 @@ Tracks what has already been built and what remains across the local-first multi
 - [x] Loading, empty, validation, error, duplicate-submit guard, and confirmation states across all screens
 
 ### Phase 5 & 6 — Hardening, Verification & Release Readiness
-- [x] Database migrations (`v1 → v2 → v3`) & 29 automated unit/persistence/widget tests passing
+- [x] Database migrations (`v1 → v2 → v3`) & 31 automated unit/persistence/widget tests passing
 - [ ] Responsive & dark-mode visual walkthrough on physical device
 - [ ] Release APK / App Bundle (`--release`) verification & final store checklist

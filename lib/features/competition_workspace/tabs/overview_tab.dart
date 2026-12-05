@@ -261,8 +261,16 @@ class OverviewTab extends StatelessWidget {
           )
         else
           ...upcoming.map((bundle) {
-            final p1 = _nameForSlot(bundle, 1, profileById);
-            final p2 = _nameForSlot(bundle, 2, profileById);
+            final mp1 = bundle.participants.where((p) => p.slot == 1).firstOrNull;
+            final mp2 = bundle.participants.where((p) => p.slot == 2).firstOrNull;
+            final prof1 =
+                mp1 == null ? null : profileById[mp1.competitionParticipantId];
+            final prof2 =
+                mp2 == null ? null : profileById[mp2.competitionParticipantId];
+            final p1 = prof1?.displayName ?? _nameForSlot(bundle, 1, profileById);
+            final p2 = prof2?.displayName ?? _nameForSlot(bundle, 2, profileById);
+            final t1 = prof1?.teamLabel;
+            final t2 = prof2?.teamLabel;
             return Padding(
               padding: const EdgeInsets.only(bottom: VarsityCobaltSpacing.gutterSm),
               child: InkWell(
@@ -301,8 +309,20 @@ class OverviewTab extends StatelessWidget {
                               '$p1 vs $p2',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: textTheme.titleMedium,
+                              style: textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
+                            if (t1 != null || t2 != null)
+                              Text(
+                                '${t1 ?? p1} vs ${t2 ?? p2}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: textTheme.bodySmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                  fontSize: 11,
+                                ),
+                              ),
                             Text(
                               bundle.match.matchLabel ?? bundle.match.stage.label,
                               style: textTheme.bodySmall?.copyWith(
@@ -478,12 +498,18 @@ class _LiveSpotlightCard extends StatelessWidget {
                         size: 40,
                       ),
                     const SizedBox(height: VarsityCobaltSpacing.gutterXs),
-                    Text(
-                      p1?.displayName ?? 'Player 1',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: VarsityCobaltTypography.titleMd.copyWith(
+                    ParticipantNameLabel(
+                      name: p1?.displayName ?? 'Player 1',
+                      teamLabel: p1?.teamLabel,
+                      textAlign: TextAlign.center,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      nameStyle: VarsityCobaltTypography.titleMd.copyWith(
                         color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
+                      teamStyle: VarsityCobaltTypography.labelSm.copyWith(
+                        color: subInk,
+                        fontSize: 11,
                       ),
                     ),
                     if (s1 != null)
@@ -536,12 +562,18 @@ class _LiveSpotlightCard extends StatelessWidget {
                         size: 40,
                       ),
                     const SizedBox(height: VarsityCobaltSpacing.gutterXs),
-                    Text(
-                      p2?.displayName ?? 'Player 2',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: VarsityCobaltTypography.titleMd.copyWith(
+                    ParticipantNameLabel(
+                      name: p2?.displayName ?? 'Player 2',
+                      teamLabel: p2?.teamLabel,
+                      textAlign: TextAlign.center,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      nameStyle: VarsityCobaltTypography.titleMd.copyWith(
                         color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
+                      teamStyle: VarsityCobaltTypography.labelSm.copyWith(
+                        color: subInk,
+                        fontSize: 11,
                       ),
                     ),
                     if (s2 != null)
@@ -691,14 +723,9 @@ class _TopFourTableCard extends StatelessWidget {
                           const SizedBox(width: VarsityCobaltSpacing.gutterSm),
                         ],
                         Expanded(
-                          child: Text(
-                            profile?.displayName ?? 'Player',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: VarsityCobaltTypography.bodyMd.copyWith(
-                              fontWeight: FontWeight.w500,
-                              color: scheme.onSurface,
-                            ),
+                          child: ParticipantNameLabel(
+                            name: profile?.displayName ?? 'Player',
+                            teamLabel: profile?.teamLabel,
                           ),
                         ),
                       ],
@@ -836,6 +863,18 @@ class _WinnerTrophyCard extends StatelessWidget {
                         color: Colors.white,
                       ),
                     ),
+                    if (winner.profile.teamLabel != null) ...[
+                      const SizedBox(height: 1),
+                      Text(
+                        winner.profile.teamLabel!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: VarsityCobaltTypography.labelSm.copyWith(
+                          color: scheme.secondaryContainer,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
                     Text(
                       winner.summaryLabel,
                       style: VarsityCobaltTypography.bodySm.copyWith(

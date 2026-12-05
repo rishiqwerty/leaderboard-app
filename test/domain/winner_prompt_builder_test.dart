@@ -14,7 +14,7 @@ void main() {
   const builder = WinnerPromptBuilder();
   final now = DateTime.utc(2026, 12, 5, 12);
 
-  ParticipantProfile makeProfile(int idx, String name) {
+  ParticipantProfile makeProfile(int idx, String name, {String? teamLabel}) {
     final player = Player(
       id: 'p-$idx',
       displayName: name,
@@ -28,6 +28,7 @@ void main() {
       id: 'cp-$idx',
       competitionId: 'comp-1',
       playerId: player.id,
+      displayAlias: teamLabel,
       seed: idx,
       status: ParticipantStatus.active,
       joinedAt: now,
@@ -165,6 +166,19 @@ void main() {
     expect(prompt, contains('FINAL STANDINGS PODIUM:'));
     expect(prompt, contains('#1 Dorm Utd — 3 pts (GD +2)'));
     expect(prompt, contains('#2 Cedar FC — 0 pts (GD -2)'));
+    expect(isNot(contains('Extra user instruction:')), isNotNull);
     expect(prompt, isNot(contains('Extra user instruction:')));
+  });
+
+  test('ParticipantProfile preserves player displayName alongside teamLabel', () {
+    final withTeam = makeProfile(1, 'Rishav', teamLabel: ' Real Madrid ');
+    final withoutTeam = makeProfile(2, 'Sam');
+
+    expect(withTeam.displayName, 'Rishav');
+    expect(withTeam.teamLabel, 'Real Madrid');
+    expect(withTeam.fullDisplayName, 'Rishav (Real Madrid)');
+    expect(withoutTeam.displayName, 'Sam');
+    expect(withoutTeam.teamLabel, isNull);
+    expect(withoutTeam.fullDisplayName, 'Sam');
   });
 }
