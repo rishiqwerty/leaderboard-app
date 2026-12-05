@@ -32,11 +32,12 @@ Tracks what has already been built and what remains across the local-first multi
 ## To Be Built
 
 ### Phase 2 — Shared Core Services & Management Workflows
-- [ ] Fixture & schedule generator (round-robin league, group stage, and knockout bracket seeding/advancement)
-- [ ] Competition Creation & Rules Configuration screen (choose sport, format: `League` / `Groups + Knockout` / `Knockout`, W/D/L points, tie-breakers, qualification cutoff, and inline manual player entry)
-- [ ] Players Directory screen (create, edit, monogram badge/color picker, archive/reactivate)
-- [ ] Competitions List screen per sport (view active/completed/archived tournaments, switch/archive)
-- [ ] Settings & Local Backup screen (Light/Dark/System theme toggle, export JSON backup file, restore/import JSON backup file with validation & confirmation)
+- [x] Fixture & schedule generator (round-robin league, group stage, and knockout bracket seeding/advancement) ([schedule_generator.dart](file:///Users/rishavsharma/Documents/projects/leaderboard/lib/domain/services/schedule_generator.dart))
+- [x] Competition Creation & Rules Configuration screen (choose sport, format: `League` / `Groups + Knockout` / `Knockout`, W/D/L points, qualification cutoff, and inline manual player entry) ([create_competition_screen.dart](file:///Users/rishavsharma/Documents/projects/leaderboard/lib/features/competitions/create_competition_screen.dart))
+- [x] Players Directory screen (create, edit, monogram badge/color picker, archive/reactivate, safe delete if unused) ([players_screen.dart](file:///Users/rishavsharma/Documents/projects/leaderboard/lib/features/players/players_screen.dart))
+- [x] Competitions List screen per sport (view active/archived tournaments, archive/restore, match counts) ([competitions_list_screen.dart](file:///Users/rishavsharma/Documents/projects/leaderboard/lib/features/competitions/competitions_list_screen.dart))
+- [x] Settings & Local Backup screen (Light/Dark/System theme toggle, export JSON backup file / copy JSON, restore/import JSON backup file or paste with validation & confirmation) ([settings_screen.dart](file:///Users/rishavsharma/Documents/projects/leaderboard/lib/features/settings/settings_screen.dart))
+- [x] Phase 2 Platform Home Hub connecting Sports Catalogue, Tournaments, Players, and Settings ([home_screen.dart](file:///Users/rishavsharma/Documents/projects/leaderboard/lib/features/home/home_screen.dart))
 
 ### Phase 3 — Football (EA SPORTS FC 27) Match & Bracket Logic
 - [ ] Knockout bracket progression service (auto-advance winners from Quarters -> Semis -> Final, handle edits/voids to feeder matches safely)

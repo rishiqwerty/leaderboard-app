@@ -60,6 +60,9 @@ abstract class GameModule<TDetails> {
   /// Default scoring configuration JSON for new competitions of this game.
   Map<String, dynamic> defaultScoringConfigJson();
 
+  /// Creates an initial empty/zeroed game-specific detail object for a newly scheduled match.
+  TDetails createDefaultDetails(String matchId, DateTime now);
+
   /// Validates and parses competition-level scoring configuration.
   ScoringConfig parseScoringConfig(Map<String, dynamic> json);
 

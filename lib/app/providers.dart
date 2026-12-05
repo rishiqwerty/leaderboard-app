@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
 
 import '../data/local/app_database.dart';
 import '../data/local/game_details_adapter.dart';
@@ -10,17 +11,26 @@ import '../data/local/repositories/drift_player_repository.dart';
 import '../data/local/repositories/drift_settings_repository.dart';
 import '../domain/games/game_module.dart';
 import '../domain/models/app_settings.dart';
+import '../domain/models/game_definition.dart';
+import '../domain/models/player.dart';
 import '../domain/repositories/backup_repository.dart';
 import '../domain/repositories/competition_repository.dart';
 import '../domain/repositories/game_repository.dart';
 import '../domain/repositories/match_repository.dart';
 import '../domain/repositories/player_repository.dart';
 import '../domain/repositories/settings_repository.dart';
+import '../domain/services/schedule_generator.dart';
 import '../games/football/football_module.dart';
 
 final appDatabaseProvider = Provider<AppDatabase>((ref) {
   throw UnimplementedError('appDatabaseProvider must be overridden in main().');
 });
+
+final uuidProvider = Provider<Uuid>((ref) => const Uuid());
+
+final scheduleGeneratorProvider = Provider<ScheduleGenerator>(
+  (ref) => const ScheduleGenerator(),
+);
 
 final gameRegistryProvider = Provider<GameRegistry>((ref) {
   return GameRegistry(const [
@@ -43,7 +53,10 @@ final playerRepositoryProvider = Provider<PlayerRepository>((ref) {
 });
 
 final competitionRepositoryProvider = Provider<CompetitionRepository>((ref) {
-  return DriftCompetitionRepository(ref.watch(appDatabaseProvider));
+  return DriftCompetitionRepository(
+    ref.watch(appDatabaseProvider),
+    ref.watch(gameDetailsRegistryProvider),
+  );
 });
 
 final matchRepositoryProvider = Provider<MatchRepository>((ref) {
@@ -67,4 +80,23 @@ final backupRepositoryProvider = Provider<BackupRepository>((ref) {
 
 final appSettingsProvider = StreamProvider<AppSettings>((ref) {
   return ref.watch(settingsRepositoryProvider).watchSettings();
+});
+
+final gamesCatalogueProvider = StreamProvider<List<GameDefinition>>((ref) {
+  return ref.watch(gameRepositoryProvider).watchGames();
+});
+
+final activePlayersProvider = StreamProvider<List<Player>>((ref) {
+  return ref.watch(playerRepositoryProvider).watchPlayers(includeArchived: false);
+});
+
+final allPlayersProvider = StreamProvider<List<Player>>((ref) {
+  return ref.watch(playerRepositoryProvider).watchPlayers(includeArchived: true);
+});
+
+final allCompetitionStatsProvider =
+    StreamProvider<List<CompetitionOverviewStats>>((ref) {
+  return ref.watch(competitionRepositoryProvider).watchCompetitionStats(
+        includeArchived: false,
+      );
 });

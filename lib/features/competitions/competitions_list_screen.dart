@@ -1,0 +1,233 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
+
+import '../../app/providers.dart';
+import '../../app/router.dart';
+import '../../domain/models/competition.dart';
+import '../../domain/repositories/competition_repository.dart';
+import '../../ui/theme/varsity_cobalt_tokens.dart';
+import '../../ui/widgets/glass_app_bar.dart';
+import '../../ui/widgets/status_pill.dart';
+
+class CompetitionsListScreen extends ConsumerStatefulWidget {
+  const CompetitionsListScreen({super.key, this.gameId});
+
+  final String? gameId;
+
+  @override
+  ConsumerState<CompetitionsListScreen> createState() =>
+      _CompetitionsListScreenState();
+}
+
+class _CompetitionsListScreenState
+    extends ConsumerState<CompetitionsListScreen> {
+  bool _showArchived = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final gamesAsync = ref.watch(gamesCatalogueProvider);
+    final selectedGame = gamesAsync.asData?.value
+        .where((g) => g.id == widget.gameId)
+        .firstOrNull;
+
+    final statsStream = ref.watch(competitionRepositoryProvider).watchCompetitionStats(
+          gameId: widget.gameId,
+          includeArchived: _showArchived,
+        );
+
+    return Scaffold(
+      appBar: GlassAppBar(
+        title: selectedGame?.name ?? 'Competitions',
+        subtitle: selectedGame?.subtitle ?? 'Tournaments & leagues',
+        leading: GlassCircleButton(
+          icon: Symbols.arrow_back,
+          tooltip: 'Back',
+          onPressed: () => context.pop(),
+        ),
+        actions: [
+          GlassCircleButton(
+            icon: Symbols.add,
+            tooltip: 'Create tournament',
+            filled: true,
+            onPressed: () => context.push(
+              widget.gameId == null
+                  ? AppRoutes.createCompetition
+                  : '${AppRoutes.createCompetition}?gameId=${widget.gameId}',
+            ),
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              VarsityCobaltSpacing.pageMargin,
+              VarsityCobaltSpacing.gutterMd,
+              VarsityCobaltSpacing.pageMargin,
+              VarsityCobaltSpacing.gutterSm,
+            ),
+            child: Row(
+              children: [
+                FilterChip(
+                  label: const Text('Active'),
+                  selected: !_showArchived,
+                  onSelected: (_) => setState(() => _showArchived = false),
+                ),
+                const SizedBox(width: VarsityCobaltSpacing.gutterSm),
+                FilterChip(
+                  label: const Text('Include archived'),
+                  selected: _showArchived,
+                  onSelected: (_) => setState(() => _showArchived = true),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: StreamBuilder<List<CompetitionOverviewStats>>(
+              stream: statsStream,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting &&
+                    !snapshot.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (snapshot.hasError) {
+                  return Center(
+                    child: Text('Error loading competitions: ${snapshot.error}'),
+                  );
+                }
+
+                final items = snapshot.data ?? const [];
+                if (items.isEmpty) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterXl),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Symbols.emoji_events,
+                            size: 40,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                          const SizedBox(height: VarsityCobaltSpacing.gutterMd),
+                          Text(
+                            'No competitions yet',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: VarsityCobaltSpacing.gutterXs),
+                          Text(
+                            'Create a league, groups + knockout cup, or bracket tournament.',
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                          ),
+                          const SizedBox(height: VarsityCobaltSpacing.gutterLg),
+                          FilledButton.icon(
+                            onPressed: () => context.push(
+                              widget.gameId == null
+                                  ? AppRoutes.createCompetition
+                                  : '${AppRoutes.createCompetition}?gameId=${widget.gameId}',
+                            ),
+                            icon: const Icon(Symbols.add, size: 18),
+                            label: const Text('Create Tournament'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }
+
+                return ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(
+                    VarsityCobaltSpacing.pageMargin,
+                    VarsityCobaltSpacing.gutterSm,
+                    VarsityCobaltSpacing.pageMargin,
+                    VarsityCobaltSpacing.gutterXl,
+                  ),
+                  itemCount: items.length,
+                  separatorBuilder: (_, _) =>
+                      const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+                  itemBuilder: (context, index) {
+                    final item = items[index];
+                    final comp = item.competition;
+                    final isArchived = comp.status == CompetitionStatus.archived;
+
+                    return Container(
+                      decoration: BoxDecoration(
+                        color: scheme.surfaceContainerLowest,
+                        borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
+                        border: Border.all(
+                          color: isArchived
+                              ? scheme.outlineVariant
+                              : scheme.primary.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: VarsityCobaltSpacing.gutterLg,
+                          vertical: VarsityCobaltSpacing.gutterSm,
+                        ),
+                        title: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                comp.name,
+                                style: Theme.of(context).textTheme.titleMedium,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            const SizedBox(width: VarsityCobaltSpacing.gutterSm),
+                            StatusPill(
+                              label: comp.format.label,
+                              tone: isArchived
+                                  ? StatusPillTone.neutral
+                                  : StatusPillTone.success,
+                            ),
+                          ],
+                        ),
+                        subtitle: Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Text(
+                            '${item.participantCount} players · ${item.completedMatches}/${item.totalMatches} matches',
+                            style: VarsityCobaltTypography.monoSm.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                        trailing: PopupMenuButton<String>(
+                          onSelected: (action) async {
+                            if (action == 'archive') {
+                              final updated = comp.copyWith(
+                                status: isArchived
+                                    ? CompetitionStatus.active
+                                    : CompetitionStatus.archived,
+                                updatedAt: DateTime.now().toUtc(),
+                              );
+                              await ref
+                                  .read(competitionRepositoryProvider)
+                                  .updateCompetition(updated);
+                            }
+                          },
+                          itemBuilder: (_) => [
+                            PopupMenuItem(
+                              value: 'archive',
+                              child: Text(isArchived ? 'Restore' : 'Archive'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

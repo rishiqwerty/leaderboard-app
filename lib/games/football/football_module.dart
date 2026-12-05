@@ -27,6 +27,15 @@ class FootballModule extends GameModule<FootballMatchDetails> {
       const FootballScoringConfig().toJson();
 
   @override
+  FootballMatchDetails createDefaultDetails(String matchId, DateTime now) =>
+      FootballMatchDetails(
+        matchId: matchId,
+        side1Goals: 0,
+        side2Goals: 0,
+        updatedAt: now,
+      );
+
+  @override
   FootballScoringConfig parseScoringConfig(Map<String, dynamic> json) =>
       FootballScoringConfig.fromJson(json);
 

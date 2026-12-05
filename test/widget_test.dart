@@ -6,7 +6,7 @@ import 'package:points_table/app/providers.dart';
 import 'package:points_table/data/local/app_database.dart';
 
 void main() {
-  testWidgets('PointsTableApp boots with local database and Varsity Cobalt theme', (
+  testWidgets('PointsTableApp boots to Home hub with Football active', (
     tester,
   ) async {
     final db = AppDatabase.inMemory();
@@ -21,9 +21,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Points Table — Phase 1 Foundation Ready'), findsOneWidget);
+    expect(find.text('Points Table'), findsOneWidget);
+    expect(find.text('Choose a sport'), findsOneWidget);
+    expect(find.text('Football'), findsOneWidget);
+    expect(find.text('Basketball'), findsOneWidget);
 
-    // Unmount widget tree and flush Drift's StreamQueryStore close timer before ending test.
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 10));
     await db.close();

@@ -10,12 +10,15 @@ import '../../../domain/models/player.dart';
 import '../../../domain/models/standings.dart';
 import '../../../domain/models/validation_result.dart';
 import '../../../domain/repositories/competition_repository.dart';
+import '../../../domain/services/schedule_generator.dart';
 import '../app_database.dart';
+import '../game_details_adapter.dart';
 
 class DriftCompetitionRepository implements CompetitionRepository {
-  DriftCompetitionRepository(this._db);
+  DriftCompetitionRepository(this._db, [this._detailsRegistry]);
 
   final AppDatabase _db;
+  final LocalGameDetailsRegistry? _detailsRegistry;
 
   @override
   Stream<List<Competition>> watchCompetitions({
@@ -24,6 +27,45 @@ class DriftCompetitionRepository implements CompetitionRepository {
   }) {
     final query = _buildCompetitionsQuery(gameId: gameId, includeArchived: includeArchived);
     return query.watch().map((rows) => rows.map(_mapCompetition).toList());
+  }
+
+  @override
+  Stream<List<CompetitionOverviewStats>> watchCompetitionStats({
+    String? gameId,
+    bool includeArchived = false,
+  }) {
+    final compStream = watchCompetitions(
+      gameId: gameId,
+      includeArchived: includeArchived,
+    );
+    return compStream.asyncMap((comps) async {
+      final results = <CompetitionOverviewStats>[];
+      for (final comp in comps) {
+        final cpRows = await (_db.select(_db.competitionParticipants)
+              ..where((t) => t.competitionId.equals(comp.id)))
+            .get();
+        final matchRows = await (_db.select(_db.matches)
+              ..where((t) => t.competitionId.equals(comp.id)))
+            .get();
+        final playableMatches = matchRows
+            .where((m) =>
+                m.status != MatchStatus.cancelled.value &&
+                m.status != MatchStatus.voided.value)
+            .toList();
+        final completedCount = playableMatches
+            .where((m) => m.status == MatchStatus.completed.value)
+            .length;
+        results.add(
+          CompetitionOverviewStats(
+            competition: comp,
+            participantCount: cpRows.length,
+            totalMatches: playableMatches.length,
+            completedMatches: completedCount,
+          ),
+        );
+      }
+      return results;
+    });
   }
 
   @override
@@ -63,6 +105,8 @@ class DriftCompetitionRepository implements CompetitionRepository {
     required Competition competition,
     required List<Player> newPlayersToCreate,
     required List<CompetitionParticipant> participants,
+    List<GeneratedMatch> generatedMatches = const [],
+    GameModule<dynamic>? gameModule,
   }) async {
     if (competition.name.trim().isEmpty) {
       throw const DomainValidationException('Competition name cannot be empty.');
@@ -118,6 +162,102 @@ class DriftCompetitionRepository implements CompetitionRepository {
                 joinedAt: Value(p.joinedAt.millisecondsSinceEpoch),
               ),
             );
+      }
+
+      final detailsAdapter = _detailsRegistry?.requireByGameId(competition.gameId);
+      for (final bundle in generatedMatches) {
+        final m = bundle.match;
+        await _db.into(_db.matches).insert(
+              MatchesCompanion(
+                id: Value(m.id),
+                competitionId: Value(competition.id),
+                stage: Value(m.stage.value),
+                roundNumber: Value(m.roundNumber),
+                matchLabel: Value(m.matchLabel),
+                venueLabel: Value(m.venueLabel),
+                bracketSlot: Value(m.bracketSlot),
+                feederMatch1Id: Value(m.feederMatch1Id),
+                feederMatch2Id: Value(m.feederMatch2Id),
+                status: Value(m.status.value),
+                scheduledAt: Value(m.scheduledAt?.millisecondsSinceEpoch),
+                playedAt: Value(m.playedAt?.millisecondsSinceEpoch),
+                notes: Value(m.notes),
+                version: Value(m.version),
+                createdAt: Value(m.createdAt.millisecondsSinceEpoch),
+                updatedAt: Value(m.updatedAt.millisecondsSinceEpoch),
+              ),
+            );
+
+        for (final mp in bundle.participants) {
+          await _db.into(_db.matchParticipants).insert(
+                MatchParticipantsCompanion(
+                  id: Value(mp.id),
+                  matchId: Value(m.id),
+                  competitionParticipantId: Value(mp.competitionParticipantId),
+                  slot: Value(mp.slot),
+                  outcome: Value(mp.outcome?.value),
+                  pointsAwarded: Value(mp.pointsAwarded),
+                ),
+              );
+        }
+
+        if (gameModule != null && detailsAdapter != null) {
+          final defaultDetails = gameModule.createDefaultDetails(m.id, m.createdAt);
+          await detailsAdapter.upsertDetails(_db, m.id, defaultDetails);
+        }
+      }
+
+      if (gameModule != null && participants.isNotEmpty) {
+        final profiles = <ParticipantProfile>[];
+        for (final cp in participants) {
+          final playerRow = await (_db.select(_db.players)
+                ..where((t) => t.id.equals(cp.playerId)))
+              .getSingle();
+          profiles.add(
+            ParticipantProfile(
+              participant: cp,
+              player: Player(
+                id: playerRow.id,
+                displayName: playerRow.displayName,
+                shortCode: playerRow.shortCode,
+                badgeColorKey: BadgeColorKey.fromValue(playerRow.badgeColorKey),
+                isArchived: playerRow.isArchived,
+                createdAt: DateTime.fromMillisecondsSinceEpoch(
+                  playerRow.createdAt,
+                  isUtc: true,
+                ),
+                updatedAt: DateTime.fromMillisecondsSinceEpoch(
+                  playerRow.updatedAt,
+                  isUtc: true,
+                ),
+              ),
+            ),
+          );
+        }
+        final rows = gameModule.computeStandingsFromRaw(
+          competition: competition,
+          participants: profiles,
+          completedMatches: const [],
+          adjustments: const [],
+          now: competition.createdAt,
+        );
+        for (final row in rows) {
+          await _db.into(_db.standingsSnapshots).insert(
+                StandingsSnapshotsCompanion(
+                  competitionId: Value(row.competitionId),
+                  competitionParticipantId: Value(row.competitionParticipantId),
+                  rank: Value(row.rank),
+                  played: Value(row.played),
+                  wins: Value(row.wins),
+                  draws: Value(row.draws),
+                  losses: Value(row.losses),
+                  points: Value(row.points),
+                  recentFormJson: const Value('[]'),
+                  gameStatsJson: Value(jsonEncode(row.gameStats)),
+                  rebuiltAt: Value(row.rebuiltAt.millisecondsSinceEpoch),
+                ),
+              );
+        }
       }
     });
   }

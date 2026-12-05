@@ -8,7 +8,8 @@ A local-first mobile application for managing players, competitions, match resul
 
 - **Phase 0 (Discovery & Design Audit)**: Completed and approved.
 - **Phase 1 (Architecture & Local Foundation)**: Completed — Flutter app bootstrapped with Varsity Cobalt theme & bundled fonts, pure-Dart domain core & `GameModule` contract, Football (`football_fc27`) scoring/standings module, Drift SQLite database (v1), repositories, local JSON backup/restore, and foundational tests.
-- **Next**: Phase 2 & 3/4 UI integration of the supplied HTML designs (Home, Tournament Overview, Points Table, Knockout Bracket, Scorekeeper, plus Tournament Creation with inline player entry, Players Directory, and Settings/Backup).
+- **Phase 2 (Shared Local Platform)**: Completed — `ScheduleGenerator` (`league`, `groups_knockout`, `knockout`), Platform Home Hub, Players Directory, Competitions List, Create Tournament (with inline player entry & rules config), and Settings / Local JSON Backup Export & Restore.
+- **Next**: Phase 3 & 4 — Football match scorekeeper, knockout bracket progression, and full visual integration of the supplied `tournament_overview`, `points_table_leaderboard`, `knockout_bracket_chart`, `match_score_entry`, and `home_sports_recent_games` designs.
 
 ## Current product scope
 

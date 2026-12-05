@@ -18,6 +18,7 @@ import 'package:points_table/domain/models/game_definition.dart';
 import 'package:points_table/domain/models/match_record.dart';
 import 'package:points_table/domain/models/player.dart';
 import 'package:points_table/domain/models/validation_result.dart';
+import 'package:points_table/domain/services/schedule_generator.dart';
 import 'package:points_table/games/football/football_models.dart';
 import 'package:points_table/games/football/football_module.dart';
 
@@ -41,7 +42,7 @@ void main() {
     db = database;
     gameRepo = DriftGameRepository(db);
     playerRepo = DriftPlayerRepository(db);
-    compRepo = DriftCompetitionRepository(db);
+    compRepo = DriftCompetitionRepository(db, detailsRegistry);
     matchRepo = DriftMatchRepository(db, detailsRegistry);
     settingsRepo = DriftSettingsRepository(db);
     backupRepo = DriftBackupRepository(db, gameRegistry, matchRepo);
@@ -365,5 +366,82 @@ void main() {
       ),
       throwsA(anything),
     );
+  });
+
+  test('atomically creates competition, inline players, fixtures, details, and initial standings', () async {
+    const generator = ScheduleGenerator();
+    var idCounter = 0;
+    final comp = Competition(
+      id: 'c-gen',
+      gameId: FootballModule.gameSlug,
+      name: 'Generated Cup',
+      format: CompetitionFormat.league,
+      status: CompetitionStatus.active,
+      scoringConfigJson: football.defaultScoringConfigJson(),
+      createdAt: now,
+      updatedAt: now,
+    );
+    final players = [
+      Player(
+        id: 'pg-1',
+        displayName: 'Player One',
+        shortCode: 'PO',
+        badgeColorKey: BadgeColorKey.primary,
+        isArchived: false,
+        createdAt: now,
+        updatedAt: now,
+      ),
+      Player(
+        id: 'pg-2',
+        displayName: 'Player Two',
+        shortCode: 'PT',
+        badgeColorKey: BadgeColorKey.secondary,
+        isArchived: false,
+        createdAt: now,
+        updatedAt: now,
+      ),
+      Player(
+        id: 'pg-3',
+        displayName: 'Player Three',
+        shortCode: 'P3',
+        badgeColorKey: BadgeColorKey.tertiary,
+        isArchived: false,
+        createdAt: now,
+        updatedAt: now,
+      ),
+    ];
+    final cps = [
+      for (var i = 0; i < players.length; i++)
+        CompetitionParticipant(
+          id: 'cpg-${i + 1}',
+          competitionId: comp.id,
+          playerId: players[i].id,
+          seed: i + 1,
+          status: ParticipantStatus.active,
+          joinedAt: now,
+        ),
+    ];
+    final generated = generator.generate(
+      competition: comp,
+      participants: cps,
+      idFactory: () => 'gen-${++idCounter}',
+      now: now,
+    );
+
+    await compRepo.createCompetitionWithParticipants(
+      competition: comp,
+      newPlayersToCreate: players,
+      participants: cps,
+      generatedMatches: generated,
+      gameModule: football,
+    );
+
+    final matches = await matchRepo.listCompetitionMatches(comp.id);
+    expect(matches.length, 3);
+    final details = await db.select(db.footballMatchDetailsTable).get();
+    expect(details.length, 3);
+    final standings = await compRepo.listStandings(comp.id);
+    expect(standings.length, 3);
+    expect(standings.every((s) => s.played == 0), isTrue);
   });
 }
