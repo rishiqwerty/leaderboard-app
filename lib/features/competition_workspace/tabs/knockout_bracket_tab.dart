@@ -8,6 +8,7 @@ import '../../../domain/models/competition.dart';
 import '../../../domain/models/match_record.dart';
 import '../../../games/football/football_models.dart';
 import '../../../ui/theme/varsity_cobalt_tokens.dart';
+import '../../../ui/widgets/glass_app_bar.dart';
 import '../../../ui/widgets/participant_avatar.dart';
 import '../../../ui/widgets/status_pill.dart';
 
@@ -45,8 +46,9 @@ class _KnockoutBracketTabState extends State<KnockoutBracketTab> {
 
   void _toggleHighlight(String participantId) {
     setState(() {
-      _highlightedParticipantId =
-          _highlightedParticipantId == participantId ? null : participantId;
+      _highlightedParticipantId = _highlightedParticipantId == participantId
+          ? null
+          : participantId;
     });
   }
 
@@ -69,8 +71,9 @@ class _KnockoutBracketTabState extends State<KnockoutBracketTab> {
               Text(
                 'This competition uses a round-robin points table without a knockout bracket.',
                 textAlign: TextAlign.center,
-                style:
-                    textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                style: textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
             ],
           ),
@@ -78,22 +81,21 @@ class _KnockoutBracketTabState extends State<KnockoutBracketTab> {
       );
     }
 
-    final koMatches = widget.matches
-        .where((m) => m.match.stage.isKnockout)
-        .toList()
-      ..sort((a, b) {
-        final rCmp = a.match.roundNumber.compareTo(b.match.roundNumber);
-        if (rCmp != 0) return rCmp;
-        return (a.match.bracketSlot ?? 0).compareTo(b.match.bracketSlot ?? 0);
-      });
+    final koMatches =
+        widget.matches.where((m) => m.match.stage.isKnockout).toList()..sort((
+          a,
+          b,
+        ) {
+          final rCmp = a.match.roundNumber.compareTo(b.match.roundNumber);
+          if (rCmp != 0) return rCmp;
+          return (a.match.bracketSlot ?? 0).compareTo(b.match.bracketSlot ?? 0);
+        });
 
     if (koMatches.isEmpty) {
       return const Center(child: Text('No knockout rounds configured.'));
     }
 
-    final profileById = {
-      for (final p in widget.profiles) p.participant.id: p,
-    };
+    final profileById = {for (final p in widget.profiles) p.participant.id: p};
 
     return Column(
       children: [
@@ -101,7 +103,7 @@ class _KnockoutBracketTabState extends State<KnockoutBracketTab> {
         Padding(
           padding: EdgeInsets.fromLTRB(
             VarsityCobaltSpacing.pageMargin,
-            MediaQuery.paddingOf(context).top + VarsityCobaltSpacing.gutterMd,
+            GlassAppBar.nestedTabTopPadding(context),
             VarsityCobaltSpacing.pageMargin,
             VarsityCobaltSpacing.gutterSm,
           ),
@@ -164,10 +166,11 @@ class _KnockoutBracketTabState extends State<KnockoutBracketTab> {
 
     final activeStage =
         _selectedStage != null && stages.contains(_selectedStage)
-            ? _selectedStage!
-            : stages.first;
-    final stageMatches =
-        koMatches.where((m) => m.match.stage == activeStage).toList();
+        ? _selectedStage!
+        : stages.first;
+    final stageMatches = koMatches
+        .where((m) => m.match.stage == activeStage)
+        .toList();
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(
@@ -199,7 +202,9 @@ class _KnockoutBracketTabState extends State<KnockoutBracketTab> {
                       color: selected
                           ? scheme.surfaceContainerLowest
                           : Colors.transparent,
-                      borderRadius: BorderRadius.circular(VarsityCobaltRadii.sm),
+                      borderRadius: BorderRadius.circular(
+                        VarsityCobaltRadii.sm,
+                      ),
                       border: selected
                           ? Border.all(color: scheme.outlineVariant)
                           : null,
@@ -229,7 +234,9 @@ class _KnockoutBracketTabState extends State<KnockoutBracketTab> {
             Text(activeStage.label, style: textTheme.titleMedium),
             Text(
               '${stageMatches.where((m) => m.match.status == MatchStatus.completed).length}/${stageMatches.length} decided',
-              style: textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+              style: textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
             ),
           ],
         ),
@@ -245,11 +252,14 @@ class _KnockoutBracketTabState extends State<KnockoutBracketTab> {
         else
           ...stageMatches.map(
             (bundle) => Padding(
-              padding: const EdgeInsets.only(bottom: VarsityCobaltSpacing.gutterMd),
+              padding: const EdgeInsets.only(
+                bottom: VarsityCobaltSpacing.gutterMd,
+              ),
               child: _BracketTieCard(
                 bundle: bundle,
                 profileById: profileById,
-                onTap: bundle.participants.length == 2 &&
+                onTap:
+                    bundle.participants.length == 2 &&
                         bundle.match.status != MatchStatus.cancelled
                     ? () => widget.onOpenMatch(bundle.match.id)
                     : null,
@@ -383,9 +393,7 @@ class _KnockoutBracketTabState extends State<KnockoutBracketTab> {
                     size: Size(layout.canvasWidth, layout.canvasHeight),
                     painter: _BracketConnectorsPainter(
                       nodes: layout.nodes,
-                      matchesById: {
-                        for (final m in koMatches) m.match.id: m,
-                      },
+                      matchesById: {for (final m in koMatches) m.match.id: m},
                       highlightedParticipantId: _highlightedParticipantId,
                       scheme: scheme,
                     ),
@@ -441,8 +449,10 @@ class _KnockoutBracketTabState extends State<KnockoutBracketTab> {
     for (var colIdx = 0; colIdx < rounds.length; colIdx++) {
       final roundNum = rounds[colIdx];
       final roundMatches = byRound[roundNum]!
-        ..sort((a, b) =>
-            (a.match.bracketSlot ?? 0).compareTo(b.match.bracketSlot ?? 0));
+        ..sort(
+          (a, b) =>
+              (a.match.bracketSlot ?? 0).compareTo(b.match.bracketSlot ?? 0),
+        );
       final left = pad + colIdx * (cardW + colGap);
       var minNextY = pad;
 
@@ -559,7 +569,8 @@ class _BracketConnectorsPainter extends CustomPainter {
         final source = nodeById[feederId];
         if (source == null) continue;
 
-        final pathActive = highlightedParticipantId != null &&
+        final pathActive =
+            highlightedParticipantId != null &&
             _matchHasPlayer(source.bundle, highlightedParticipantId!) &&
             _matchHasPlayer(target.bundle, highlightedParticipantId!);
 
@@ -569,8 +580,8 @@ class _BracketConnectorsPainter extends CustomPainter {
           ..color = pathActive
               ? scheme.secondary
               : (highlightedParticipantId == null
-                  ? scheme.outlineVariant
-                  : scheme.outlineVariant.withValues(alpha: 0.3));
+                    ? scheme.outlineVariant
+                    : scheme.outlineVariant.withValues(alpha: 0.3));
 
         final start = Offset(source.rect.right, source.rect.center.dy);
         final end = Offset(target.rect.left, target.rect.center.dy);
@@ -627,14 +638,17 @@ class _ChartMatchNode extends StatelessWidget {
     final p1 = mp1 == null ? null : profileById[mp1.competitionParticipantId];
     final p2 = mp2 == null ? null : profileById[mp2.competitionParticipantId];
 
-    final hasHighlighted = highlightedParticipantId != null &&
+    final hasHighlighted =
+        highlightedParticipantId != null &&
         (mp1?.competitionParticipantId == highlightedParticipantId ||
             mp2?.competitionParticipantId == highlightedParticipantId);
     final dimmed = highlightedParticipantId != null && !hasHighlighted;
 
     final borderColor = hasHighlighted
         ? scheme.secondary
-        : (isCompleted ? scheme.primary.withValues(alpha: 0.6) : scheme.outlineVariant);
+        : (isCompleted
+              ? scheme.primary.withValues(alpha: 0.6)
+              : scheme.outlineVariant);
 
     return AnimatedOpacity(
       duration: VarsityCobaltMotion.stateChange,
@@ -668,8 +682,8 @@ class _ChartMatchNode extends StatelessWidget {
                 color: hasHighlighted
                     ? scheme.secondaryContainer
                     : (isCompleted
-                        ? scheme.primaryContainer.withValues(alpha: 0.18)
-                        : scheme.surfaceContainerLow),
+                          ? scheme.primaryContainer.withValues(alpha: 0.18)
+                          : scheme.surfaceContainerLow),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -705,7 +719,8 @@ class _ChartMatchNode extends StatelessWidget {
                 profile: p1,
                 placeholder: 'TBD',
                 score: isCompleted ? '${details?.side1Goals ?? 0}' : '-',
-                isHighlighted: mp1?.competitionParticipantId != null &&
+                isHighlighted:
+                    mp1?.competitionParticipantId != null &&
                     mp1?.competitionParticipantId == highlightedParticipantId,
                 onTap: mp1 == null
                     ? onOpenMatch
@@ -718,7 +733,8 @@ class _ChartMatchNode extends StatelessWidget {
                 profile: p2,
                 placeholder: isBye ? 'Auto-advances' : 'TBD',
                 score: isCompleted ? '${details?.side2Goals ?? 0}' : '-',
-                isHighlighted: mp2?.competitionParticipantId != null &&
+                isHighlighted:
+                    mp2?.competitionParticipantId != null &&
                     mp2?.competitionParticipantId == highlightedParticipantId,
                 onTap: mp2 == null
                     ? onOpenMatch
@@ -862,13 +878,13 @@ class _BracketTieCard extends StatelessWidget {
                   Text(
                     isCompleted
                         ? (details?.penaltiesSide1 != null
-                            ? 'FT · PENS (${details!.penaltiesSide1}-${details.penaltiesSide2})'
-                            : 'FT · ADVANCES')
+                              ? 'FT · PENS (${details!.penaltiesSide1}-${details.penaltiesSide2})'
+                              : 'FT · ADVANCES')
                         : (isBye
-                            ? 'AUTO-ADVANCES'
-                            : (bundle.participants.length == 2
-                                ? 'TAP TO SCORE'
-                                : 'AWAITING')),
+                              ? 'AUTO-ADVANCES'
+                              : (bundle.participants.length == 2
+                                    ? 'TAP TO SCORE'
+                                    : 'AWAITING')),
                     style: VarsityCobaltTypography.labelSm.copyWith(
                       color: isCompleted
                           ? scheme.onSecondaryContainer
@@ -979,7 +995,9 @@ class _TieParticipantRow extends StatelessWidget {
             )
           else
             Padding(
-              padding: const EdgeInsets.only(right: VarsityCobaltSpacing.gutterSm),
+              padding: const EdgeInsets.only(
+                right: VarsityCobaltSpacing.gutterSm,
+              ),
               child: Text(
                 score,
                 style: VarsityCobaltTypography.monoMd.copyWith(
@@ -1024,7 +1042,8 @@ class _FinalSpotlightCard extends StatelessWidget {
         championName = p1.displayName;
       } else if (details.side2Goals > details.side1Goals) {
         championName = p2.displayName;
-      } else if ((details.penaltiesSide1 ?? 0) > (details.penaltiesSide2 ?? 0)) {
+      } else if ((details.penaltiesSide1 ?? 0) >
+          (details.penaltiesSide2 ?? 0)) {
         championName = p1.displayName;
       } else {
         championName = p2.displayName;
@@ -1102,7 +1121,9 @@ class _FinalSpotlightCard extends StatelessWidget {
           ],
           const SizedBox(height: VarsityCobaltSpacing.gutterMd),
           FilledButton(
-            onPressed: bundle.participants.length == 2 ? onOpenScorekeeper : null,
+            onPressed: bundle.participants.length == 2
+                ? onOpenScorekeeper
+                : null,
             style: FilledButton.styleFrom(
               backgroundColor: scheme.secondaryContainer,
               foregroundColor: scheme.onSecondaryContainer,

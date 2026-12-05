@@ -61,8 +61,11 @@ class _CompetitionsListScreenState
           ),
         ],
       ),
-      body: Column(
-        children: [
+      body: SoftHeaderScrollBlend(
+        topBarBottomPx:
+            MediaQuery.paddingOf(context).top + GlassAppBar.barHeight,
+        child: Column(
+          children: [
           Padding(
             padding: EdgeInsets.fromLTRB(
               VarsityCobaltSpacing.pageMargin,
@@ -231,6 +234,7 @@ class _CompetitionsListScreenState
             ),
           ),
         ],
+      ),
       ),
     );
   }

@@ -102,13 +102,16 @@ class _CreateCompetitionScreenState
           onPressed: () => context.pop(),
         ),
       ),
-      body: ListView(
-        padding: EdgeInsets.fromLTRB(
-          VarsityCobaltSpacing.pageMargin,
-          GlassAppBar.screenTopPadding(context),
-          VarsityCobaltSpacing.pageMargin,
-          VarsityCobaltSpacing.gutterXl,
-        ),
+      body: SoftHeaderScrollBlend(
+        topBarBottomPx:
+            MediaQuery.paddingOf(context).top + GlassAppBar.barHeight,
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(
+            VarsityCobaltSpacing.pageMargin,
+            GlassAppBar.screenTopPadding(context),
+            VarsityCobaltSpacing.pageMargin,
+            VarsityCobaltSpacing.gutterXl,
+          ),
         children: [
           if (_errorMessage != null) ...[
             Container(
@@ -568,6 +571,7 @@ class _CreateCompetitionScreenState
             ),
           ),
         ],
+      ),
       ),
     );
   }

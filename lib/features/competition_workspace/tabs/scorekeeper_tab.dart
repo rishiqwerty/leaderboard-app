@@ -10,6 +10,7 @@ import '../../../domain/models/validation_result.dart';
 import '../../../games/football/football_models.dart';
 import '../../../ui/theme/varsity_cobalt_tokens.dart';
 import '../../../ui/widgets/animated_entrance.dart';
+import '../../../ui/widgets/glass_app_bar.dart';
 import '../../../ui/widgets/participant_avatar.dart';
 import '../../../ui/widgets/score_lock_countdown.dart';
 import '../../../ui/widgets/status_pill.dart';
@@ -144,7 +145,7 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
     return ListView(
       padding: EdgeInsets.fromLTRB(
         VarsityCobaltSpacing.pageMargin,
-        MediaQuery.paddingOf(context).top + VarsityCobaltSpacing.gutterLg,
+        GlassAppBar.nestedTabTopPadding(context),
         VarsityCobaltSpacing.pageMargin,
         VarsityCobaltSpacing.gutterXl + 88,
       ),

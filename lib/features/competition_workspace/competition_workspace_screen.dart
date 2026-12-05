@@ -245,8 +245,11 @@ class _CompetitionWorkspaceScreenState
                   ),
                 ],
               ),
-              body: PageView(
-                controller: _pageController,
+              body: SoftHeaderScrollBlend(
+                topBarBottomPx:
+                    MediaQuery.paddingOf(context).top + GlassAppBar.barHeight,
+                child: PageView(
+                  controller: _pageController,
                 physics: const BouncingScrollPhysics(),
                 onPageChanged: (idx) {
                   if (_currentTab != idx) {
@@ -289,6 +292,7 @@ class _CompetitionWorkspaceScreenState
                     onOpenMatch: _openScorekeeperForMatch,
                   ),
                 ],
+                ),
               ),
               bottomNavigationBar: _CompetitionBottomNav(
                 currentIndex: _currentTab,

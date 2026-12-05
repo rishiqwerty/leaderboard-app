@@ -81,13 +81,16 @@ class HomeScreen extends ConsumerWidget {
           ),
         ],
       ),
-      body: ListView(
-        padding: EdgeInsets.fromLTRB(
-          VarsityCobaltSpacing.pageMargin,
-          GlassAppBar.screenTopPadding(context),
-          VarsityCobaltSpacing.pageMargin,
-          VarsityCobaltSpacing.gutterXl,
-        ),
+      body: SoftHeaderScrollBlend(
+        topBarBottomPx:
+            MediaQuery.paddingOf(context).top + GlassAppBar.barHeight,
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(
+            VarsityCobaltSpacing.pageMargin,
+            GlassAppBar.screenTopPadding(context),
+            VarsityCobaltSpacing.pageMargin,
+            VarsityCobaltSpacing.gutterXl,
+          ),
         children: [
           // Recent Games Section
           Row(
@@ -330,6 +333,7 @@ class HomeScreen extends ConsumerWidget {
             },
           ),
         ],
+      ),
       ),
     );
   }

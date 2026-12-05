@@ -9,6 +9,7 @@ import '../../../domain/models/match_record.dart';
 import '../../../domain/models/standings.dart';
 import '../../../games/football/football_models.dart';
 import '../../../ui/theme/varsity_cobalt_tokens.dart';
+import '../../../ui/widgets/glass_app_bar.dart';
 import '../../../ui/widgets/participant_avatar.dart';
 
 class PointsTableTab extends ConsumerStatefulWidget {
@@ -101,7 +102,7 @@ class _PointsTableTabState extends ConsumerState<PointsTableTab> {
     return ListView(
       padding: EdgeInsets.fromLTRB(
         VarsityCobaltSpacing.pageMargin,
-        MediaQuery.paddingOf(context).top + VarsityCobaltSpacing.gutterLg,
+        GlassAppBar.nestedTabTopPadding(context),
         VarsityCobaltSpacing.pageMargin,
         VarsityCobaltSpacing.gutterXl + 88,
       ),

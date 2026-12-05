@@ -57,13 +57,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           onPressed: () => context.pop(),
         ),
       ),
-      body: ListView(
-        padding: EdgeInsets.fromLTRB(
-          VarsityCobaltSpacing.pageMargin,
-          GlassAppBar.screenTopPadding(context),
-          VarsityCobaltSpacing.pageMargin,
-          VarsityCobaltSpacing.gutterXl,
-        ),
+      body: SoftHeaderScrollBlend(
+        topBarBottomPx:
+            MediaQuery.paddingOf(context).top + GlassAppBar.barHeight,
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(
+            VarsityCobaltSpacing.pageMargin,
+            GlassAppBar.screenTopPadding(context),
+            VarsityCobaltSpacing.pageMargin,
+            VarsityCobaltSpacing.gutterXl,
+          ),
         children: [
           Text(
             'Appearance',
@@ -313,6 +316,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ),
         ],
+      ),
       ),
     );
   }

@@ -54,10 +54,11 @@ All notable project changes should be recorded here in reverse chronological ord
   - Added accepted ADRs in `docs/decisions/` (`0001`–`0003`).
 
 ### Changed
+- Added `GlassAppBar.nestedTabTopPadding` (`MediaQuery.paddingOf(context).top + 28dp`) and applied it uniformly across `OverviewTab`, `PointsTableTab`, `ScorekeeperTab`, and `KnockoutBracketTab` so competition workspace content starts lower and cleanly clears the top bar and scroll-blend fade zone.
 - Updated `architecture.md`, `database.md`, `docs/design-audit.md`, `PROGRESS.md`, and `README.md` with Phase 1 and Phase 2 deliverables and setup commands.
 
 ### Fixed
-- Fixed top-bar 3-band blur seam on Android Impeller by replacing the stacked blur bands in `GlassAppBar` with a single `BackdropFilter` and smooth multi-stop vertical frost gradient fading cleanly to transparent (`0.0`).
+- Fixed top-bar scroll cutoff seam in `GlassAppBar` (`Soft Blur`) by replacing clipped `BackdropFilter` bands on the soft-blur path with `SoftHeaderScrollBlend` (`ShaderMask` with `BlendMode.dstIn` dissolving scrolling body content seamlessly below the header subtitle) paired with a smooth top-to-bottom `GlassAppBar` surface mist gradient across all extended-app-bar screens.
 - Fixed highlighted `STAGE` summary strip contrast in `OverviewTab` (switching `isHighlighted` text & label from `scheme.onPrimary` to `Colors.white`) and replaced Home's `'Scoreboards & Knockouts'` subtitle truncation with `'Local scoreboards'` plus League champion summary (`Winner: <Champion> · <X pts>`).
 - Fixed initial top-bar overlap across standalone `extendBodyBehindAppBar: true` routes (`HomeScreen`, `SettingsScreen`, `CreateCompetitionScreen`, `PlayersScreen`, `CompetitionsListScreen`) by using `GlassAppBar.screenTopPadding(context)` (`statusBar + barHeight + gutterMd`) instead of the outer `Scaffold` context's status-bar-only padding, and set `GlassAppBar.barHeight = 76` for reliable header clearance on scaled fonts.
 - Wrapped the `Knockout tie — Penalties` row label in `Expanded` inside `ScorekeeperTab` to prevent horizontal overflow on narrow (390px) viewports.

@@ -46,8 +46,11 @@ class _PlayersScreenState extends ConsumerState<PlayersScreen> {
           ),
         ],
       ),
-      body: Column(
-        children: [
+      body: SoftHeaderScrollBlend(
+        topBarBottomPx:
+            MediaQuery.paddingOf(context).top + GlassAppBar.barHeight,
+        child: Column(
+          children: [
           Padding(
             padding: EdgeInsets.fromLTRB(
               VarsityCobaltSpacing.pageMargin,
@@ -226,6 +229,7 @@ class _PlayersScreenState extends ConsumerState<PlayersScreen> {
             ),
           ),
         ],
+      ),
       ),
     );
   }

@@ -30,6 +30,16 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
   }) =>
       MediaQuery.paddingOf(context).top + barHeight + extra;
 
+  /// Top padding for nested tab views inside a [Scaffold] with
+  /// `extendBodyBehindAppBar: true`, where `MediaQuery.paddingOf(context).top`
+  /// already includes [barHeight].
+  static double nestedTabTopPadding(
+    BuildContext context, {
+    double extra =
+        VarsityCobaltSpacing.gutterXl + VarsityCobaltSpacing.gutterXs,
+  }) =>
+      MediaQuery.paddingOf(context).top + extra;
+
   @override
   Size get preferredSize => const Size.fromHeight(barHeight);
 
@@ -40,35 +50,31 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final appearance = AppAppearanceExtension.of(context);
     final sigma = appearance.blurSigma;
-    final alpha = appearance.barSurfaceOpacity(isDark: isDark);
     final softEdge = appearance.useSoftBlurEdge;
+    final veilOpacity =
+        (0.30 + appearance.glassBlurLevel * 0.45).clamp(0.25, 0.78);
 
     return Stack(
       children: [
         if (softEdge)
           Positioned.fill(
             child: IgnorePointer(
-              child: ClipRect(
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        stops: const [0.0, 0.56, 0.80, 1.0],
-                        colors: [
-                          scheme.surface.withValues(
-                            alpha: (alpha + 0.34).clamp(0.75, 0.98),
-                          ),
-                          scheme.surface.withValues(
-                            alpha: (alpha + 0.20).clamp(0.58, 0.94),
-                          ),
-                          scheme.surface.withValues(alpha: alpha * 0.42),
-                          scheme.surface.withValues(alpha: 0.0),
-                        ],
+              child: Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    stops: const [0.0, 0.62, 0.85, 1.0],
+                    colors: [
+                      scheme.surface.withValues(
+                        alpha: (veilOpacity + 0.25).clamp(0.75, 0.98),
                       ),
-                    ),
+                      scheme.surface.withValues(
+                        alpha: (veilOpacity + 0.14).clamp(0.62, 0.92),
+                      ),
+                      scheme.surface.withValues(alpha: veilOpacity * 0.36),
+                      scheme.surface.withValues(alpha: 0.0),
+                    ],
                   ),
                 ),
               ),
@@ -78,10 +84,16 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
           Positioned.fill(
             child: ClipRect(
               child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+                filter: ImageFilter.blur(
+                  sigmaX: sigma,
+                  sigmaY: sigma,
+                  tileMode: TileMode.clamp,
+                ),
                 child: Container(
                   decoration: BoxDecoration(
-                    color: scheme.surface.withValues(alpha: alpha),
+                    color: scheme.surface.withValues(
+                      alpha: appearance.barSurfaceOpacity(isDark: isDark),
+                    ),
                     border: Border(
                       bottom: BorderSide(
                         color: scheme.outlineVariant.withValues(alpha: 0.65),
@@ -194,6 +206,62 @@ class GlassCircleButton extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Softly dissolves scrolling body content into [GlassAppBar] when `Soft Blur` edge is active.
+class SoftHeaderScrollBlend extends StatelessWidget {
+  const SoftHeaderScrollBlend({
+    super.key,
+    required this.topBarBottomPx,
+    required this.child,
+  });
+
+  final double topBarBottomPx;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final appearance = AppAppearanceExtension.of(context);
+    if (!appearance.useSoftBlurEdge || appearance.glassBlurLevel <= 0.01) {
+      return child;
+    }
+
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (bounds) {
+        if (bounds.height <= 0) {
+          return const LinearGradient(
+            colors: [Colors.white, Colors.white],
+          ).createShader(bounds);
+        }
+        final fadeSpan = 18.0 + appearance.glassBlurLevel * 12.0;
+        final fadeEnd = (topBarBottomPx + 12).clamp(1.0, bounds.height);
+        final fadeStart = (fadeEnd - fadeSpan).clamp(0.0, fadeEnd - 1.0);
+        final s0 = (fadeStart / bounds.height).clamp(0.0, 1.0);
+        final s1 =
+            ((fadeStart + (fadeEnd - fadeStart) * 0.38) / bounds.height)
+                .clamp(s0, 1.0);
+        final s2 =
+            ((fadeStart + (fadeEnd - fadeStart) * 0.72) / bounds.height)
+                .clamp(s1, 1.0);
+        final s3 = (fadeEnd / bounds.height).clamp(s2, 1.0);
+        return LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          stops: [0.0, s0, s1, s2, s3, 1.0],
+          colors: const [
+            Colors.transparent,
+            Colors.transparent,
+            Color(0x38FFFFFF),
+            Color(0x9EFFFFFF),
+            Colors.white,
+            Colors.white,
+          ],
+        ).createShader(bounds);
+      },
+      child: child,
     );
   }
 }
