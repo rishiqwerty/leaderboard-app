@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -281,8 +283,10 @@ class _CreateCompetitionScreenState
           const SizedBox(height: VarsityCobaltSpacing.gutterSm),
           Wrap(
             spacing: VarsityCobaltSpacing.gutterSm,
+            runSpacing: VarsityCobaltSpacing.gutterXs,
             children: [
               for (final option in [
+                (hours: 1, label: '1 hour'),
                 (hours: 12, label: '12 hours'),
                 (hours: 24, label: '24 hours'),
                 (hours: 48, label: '48 hours'),
@@ -299,9 +303,21 @@ class _CreateCompetitionScreenState
           const SizedBox(height: VarsityCobaltSpacing.gutterLg),
 
           // Inline Player Entry (Manual fill during tournament creation)
-          Text(
-            'Add players (${_participants.length} selected)',
-            style: Theme.of(context).textTheme.titleMedium,
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Add players (${_participants.length} selected)',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              if (_participants.length >= 2)
+                TextButton.icon(
+                  onPressed: _shuffleParticipants,
+                  icon: const Icon(Symbols.shuffle, size: 16),
+                  label: const Text('Shuffle'),
+                ),
+            ],
           ),
           const SizedBox(height: VarsityCobaltSpacing.gutterSm),
           Container(
@@ -538,6 +554,20 @@ class _CreateCompetitionScreenState
       _inlineColor = BadgeColorKey.values[
           (_inlineColor.index + 1) % BadgeColorKey.values.length];
     });
+  }
+
+  void _shuffleParticipants() {
+    if (_participants.length < 2) return;
+    setState(() {
+      _participants.shuffle(Random());
+      for (var i = 0; i < _participants.length; i++) {
+        _participants[i].groupLabel = i.isEven ? 'A' : 'B';
+      }
+      _hasConfirmedOddChoice = false;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Players shuffled for random seeding.')),
+    );
   }
 
   Future<void> _submitCompetition() async {

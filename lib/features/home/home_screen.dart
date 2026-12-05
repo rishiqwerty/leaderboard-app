@@ -12,6 +12,7 @@ import '../../domain/models/player.dart';
 import '../../domain/repositories/competition_repository.dart';
 import '../../games/football/football_models.dart';
 import '../../ui/theme/varsity_cobalt_tokens.dart';
+import '../../ui/widgets/animated_entrance.dart';
 import '../../ui/widgets/glass_app_bar.dart';
 import '../../ui/widgets/participant_avatar.dart';
 import '../../ui/widgets/status_pill.dart';
@@ -103,30 +104,37 @@ class HomeScreen extends ConsumerWidget {
           const SizedBox(height: VarsityCobaltSpacing.gutterSm),
 
           if (recentMatches.isEmpty) ...[
-            _StarterOrActiveTournamentCard(
-              stats: stats,
-              onCreateTournament: () => context.push(AppRoutes.createCompetition),
-              onOpenCompetition: (id) =>
-                  context.push(AppRoutes.competitionDetail(id)),
+            StaggeredEntrance(
+              index: 0,
+              child: _StarterOrActiveTournamentCard(
+                stats: stats,
+                onCreateTournament: () =>
+                    context.push(AppRoutes.createCompetition),
+                onOpenCompetition: (id) =>
+                    context.push(AppRoutes.competitionDetail(id)),
+              ),
             ),
           ] else ...[
-            _FeaturedRecentMatchCard(
-              bundle: recentMatches.first,
-              competitionName:
-                  statsByCompId[recentMatches.first.match.competitionId]
-                          ?.competition
-                          .name ??
-                      'Tournament',
-              onOpenTournament: () => context.push(
-                AppRoutes.competitionDetail(
-                  recentMatches.first.match.competitionId,
+            StaggeredEntrance(
+              index: 0,
+              child: _FeaturedRecentMatchCard(
+                bundle: recentMatches.first,
+                competitionName:
+                    statsByCompId[recentMatches.first.match.competitionId]
+                            ?.competition
+                            .name ??
+                        'Tournament',
+                onOpenTournament: () => context.push(
+                  AppRoutes.competitionDetail(
+                    recentMatches.first.match.competitionId,
+                  ),
                 ),
-              ),
-              onEnterScore: () => context.push(
-                AppRoutes.competitionDetail(
-                  recentMatches.first.match.competitionId,
-                  tab: 2,
-                  matchId: recentMatches.first.match.id,
+                onEnterScore: () => context.push(
+                  AppRoutes.competitionDetail(
+                    recentMatches.first.match.competitionId,
+                    tab: 2,
+                    matchId: recentMatches.first.match.id,
+                  ),
                 ),
               ),
             ),
@@ -334,10 +342,13 @@ class _StarterOrActiveTournamentCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardBg = isDark ? scheme.primaryContainer : scheme.primary;
+    final subInk = Colors.white.withValues(alpha: 0.85);
     final latest = stats.firstOrNull;
 
     return Material(
-      color: scheme.primary,
+      color: cardBg,
       borderRadius: BorderRadius.circular(VarsityCobaltRadii.lg),
       child: InkWell(
         onTap: latest == null
@@ -353,16 +364,14 @@ class _StarterOrActiveTournamentCard extends StatelessWidget {
                 latest == null
                     ? 'Start your first tournament'
                     : latest.competition.name,
-                style: textTheme.headlineMedium?.copyWith(color: scheme.onPrimary),
+                style: textTheme.headlineMedium?.copyWith(color: Colors.white),
               ),
               const SizedBox(height: VarsityCobaltSpacing.gutterXs),
               Text(
                 latest == null
                     ? 'Create an EA SPORTS FC 27 league, group cup, or knockout bracket offline.'
                     : '${latest.competition.format.label} · ${latest.participantCount} players · ${latest.completedMatches}/${latest.totalMatches} matches played',
-                style: textTheme.bodySmall?.copyWith(
-                  color: scheme.onPrimaryContainer,
-                ),
+                style: textTheme.bodySmall?.copyWith(color: subInk),
               ),
               const SizedBox(height: VarsityCobaltSpacing.gutterMd),
               FilledButton.icon(
@@ -421,11 +430,14 @@ class _FeaturedRecentMatchCard extends ConsumerWidget {
     final p2 = mp2 == null ? null : profileById[mp2.competitionParticipantId];
 
     final isLive = bundle.match.status == MatchStatus.inProgress;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardBg = isDark ? scheme.primaryContainer : scheme.primary;
+    final subInk = Colors.white.withValues(alpha: 0.85);
 
     return Container(
       padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterLg),
       decoration: BoxDecoration(
-        color: scheme.primary,
+        color: cardBg,
         borderRadius: BorderRadius.circular(VarsityCobaltRadii.lg),
       ),
       child: Column(
@@ -443,9 +455,7 @@ class _FeaturedRecentMatchCard extends ConsumerWidget {
                   '$competitionName · Football'.toUpperCase(),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: VarsityCobaltTypography.labelSm.copyWith(
-                    color: scheme.onPrimaryContainer,
-                  ),
+                  style: VarsityCobaltTypography.labelSm.copyWith(color: subInk),
                 ),
               ),
               const SizedBox(width: VarsityCobaltSpacing.gutterSm),
@@ -472,7 +482,7 @@ class _FeaturedRecentMatchCard extends ConsumerWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: VarsityCobaltTypography.titleMd.copyWith(
-                        color: scheme.onPrimary,
+                        color: Colors.white,
                       ),
                     ),
                   ],
@@ -487,7 +497,7 @@ class _FeaturedRecentMatchCard extends ConsumerWidget {
                     Text(
                       '${details?.side1Goals ?? 0}',
                       style: VarsityCobaltTypography.scoreLgMobile.copyWith(
-                        color: scheme.onPrimary,
+                        color: Colors.white,
                       ),
                     ),
                     Padding(
@@ -495,14 +505,14 @@ class _FeaturedRecentMatchCard extends ConsumerWidget {
                       child: Text(
                         ':',
                         style: VarsityCobaltTypography.headlineMd.copyWith(
-                          color: scheme.onPrimaryContainer,
+                          color: subInk,
                         ),
                       ),
                     ),
                     Text(
                       '${details?.side2Goals ?? 0}',
                       style: VarsityCobaltTypography.scoreLgMobile.copyWith(
-                        color: scheme.onPrimary,
+                        color: Colors.white,
                       ),
                     ),
                   ],
@@ -521,7 +531,7 @@ class _FeaturedRecentMatchCard extends ConsumerWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: VarsityCobaltTypography.titleMd.copyWith(
-                        color: scheme.onPrimary,
+                        color: Colors.white,
                       ),
                     ),
                   ],
@@ -534,7 +544,7 @@ class _FeaturedRecentMatchCard extends ConsumerWidget {
             padding: const EdgeInsets.only(top: VarsityCobaltSpacing.gutterSm),
             decoration: BoxDecoration(
               border: Border(
-                top: BorderSide(color: scheme.onPrimary.withValues(alpha: 0.15)),
+                top: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
               ),
             ),
             child: Row(
@@ -543,11 +553,11 @@ class _FeaturedRecentMatchCard extends ConsumerWidget {
                   child: OutlinedButton(
                     onPressed: onOpenTournament,
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: scheme.onPrimary,
+                      foregroundColor: Colors.white,
                       side: BorderSide(
-                        color: scheme.onPrimary.withValues(alpha: 0.25),
+                        color: Colors.white.withValues(alpha: 0.30),
                       ),
-                      backgroundColor: scheme.onPrimary.withValues(alpha: 0.12),
+                      backgroundColor: Colors.white.withValues(alpha: 0.12),
                     ),
                     child: const Text('Tournament'),
                   ),
@@ -660,7 +670,9 @@ class _CompactRecentMatchRow extends ConsumerWidget {
               ),
               child: Text(
                 '${details?.side1Goals ?? 0} - ${details?.side2Goals ?? 0}',
-                style: VarsityCobaltTypography.monoSm,
+                style: VarsityCobaltTypography.monoSm.copyWith(
+                  color: scheme.onSurface,
+                ),
               ),
             ),
           ],

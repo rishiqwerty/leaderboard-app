@@ -8,8 +8,10 @@ import '../../../domain/models/standings.dart';
 import '../../../domain/services/tournament_winner_service.dart';
 import '../../../games/football/football_models.dart';
 import '../../../ui/theme/varsity_cobalt_tokens.dart';
+import '../../../ui/widgets/animated_entrance.dart';
 import '../../../ui/widgets/participant_avatar.dart';
 import '../../../ui/widgets/status_pill.dart';
+import '../widgets/winner_prompt_sheet.dart';
 
 class OverviewTab extends StatelessWidget {
   const OverviewTab({
@@ -76,21 +78,38 @@ class OverviewTab extends StatelessWidget {
         VarsityCobaltSpacing.pageMargin,
         VarsityCobaltSpacing.gutterLg,
         VarsityCobaltSpacing.pageMargin,
-        VarsityCobaltSpacing.gutterXl,
+        VarsityCobaltSpacing.gutterXl + 88,
       ),
       children: [
         if (winner != null) ...[
-          _WinnerTrophyCard(
-            winner: winner!,
-            competition: competition,
-            isLocked: isLocked,
-            onEditName: onEditName,
+          StaggeredEntrance(
+            index: 0,
+            child: _WinnerTrophyCard(
+              winner: winner!,
+              competition: competition,
+              isLocked: isLocked,
+              onEditName: onEditName,
+              onOpenImagePrompt: () => showModalBottomSheet<void>(
+                context: context,
+                isScrollControlled: true,
+                showDragHandle: true,
+                builder: (_) => WinnerPromptSheet(
+                  competition: competition,
+                  winner: winner!,
+                  profiles: profiles,
+                  standings: standings,
+                  matches: matches,
+                ),
+              ),
+            ),
           ),
           const SizedBox(height: VarsityCobaltSpacing.gutterLg),
         ],
 
         // Tournament Summary Strip (Teams, Played, Stage)
-        Row(
+        StaggeredEntrance(
+          index: winner != null ? 1 : 0,
+          child: Row(
           children: [
             Expanded(
               child: _SummaryStripCard(
@@ -116,6 +135,7 @@ class OverviewTab extends StatelessWidget {
               ),
             ),
           ],
+        ),
         ),
 
         // Live Match Spotlight
@@ -417,10 +437,14 @@ class _LiveSpotlightCard extends StatelessWidget {
     final s1 = standingById[mp1.competitionParticipantId];
     final s2 = standingById[mp2.competitionParticipantId];
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardBg = isDark ? scheme.primaryContainer : scheme.primary;
+    final subInk = Colors.white.withValues(alpha: 0.85);
+
     return Container(
       padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterLg),
       decoration: BoxDecoration(
-        color: scheme.primary,
+        color: cardBg,
         borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
       ),
       child: Column(
@@ -431,9 +455,7 @@ class _LiveSpotlightCard extends StatelessWidget {
               Text(
                 (bundle.match.matchLabel ?? bundle.match.stage.label)
                     .toUpperCase(),
-                style: VarsityCobaltTypography.labelSm.copyWith(
-                  color: scheme.onPrimaryContainer,
-                ),
+                style: VarsityCobaltTypography.labelSm.copyWith(color: subInk),
               ),
               Text(
                 details?.periodLabel ?? 'In Progress',
@@ -461,14 +483,14 @@ class _LiveSpotlightCard extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: VarsityCobaltTypography.titleMd.copyWith(
-                        color: scheme.onPrimary,
+                        color: Colors.white,
                       ),
                     ),
                     if (s1 != null)
                       Text(
                         '#${s1.rank} · ${s1.points.toInt()} pts',
                         style: VarsityCobaltTypography.bodySm.copyWith(
-                          color: scheme.onPrimaryContainer,
+                          color: subInk,
                         ),
                       ),
                   ],
@@ -483,7 +505,7 @@ class _LiveSpotlightCard extends StatelessWidget {
                     Text(
                       '${details?.side1Goals ?? 0}',
                       style: VarsityCobaltTypography.scoreLgMobile.copyWith(
-                        color: scheme.onPrimary,
+                        color: Colors.white,
                       ),
                     ),
                     Padding(
@@ -491,14 +513,14 @@ class _LiveSpotlightCard extends StatelessWidget {
                       child: Text(
                         ':',
                         style: VarsityCobaltTypography.headlineMd.copyWith(
-                          color: scheme.onPrimaryContainer,
+                          color: subInk,
                         ),
                       ),
                     ),
                     Text(
                       '${details?.side2Goals ?? 0}',
                       style: VarsityCobaltTypography.scoreLgMobile.copyWith(
-                        color: scheme.onPrimary,
+                        color: Colors.white,
                       ),
                     ),
                   ],
@@ -519,14 +541,14 @@ class _LiveSpotlightCard extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: VarsityCobaltTypography.titleMd.copyWith(
-                        color: scheme.onPrimary,
+                        color: Colors.white,
                       ),
                     ),
                     if (s2 != null)
                       Text(
                         '#${s2.rank} · ${s2.points.toInt()} pts',
                         style: VarsityCobaltTypography.bodySm.copyWith(
-                          color: scheme.onPrimaryContainer,
+                          color: subInk,
                         ),
                       ),
                   ],
@@ -538,7 +560,9 @@ class _LiveSpotlightCard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.only(top: VarsityCobaltSpacing.gutterSm),
             decoration: BoxDecoration(
-              border: Border(top: BorderSide(color: scheme.primaryContainer)),
+              border: Border(
+                top: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+              ),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.end,
@@ -673,6 +697,7 @@ class _TopFourTableCard extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: VarsityCobaltTypography.bodyMd.copyWith(
                               fontWeight: FontWeight.w500,
+                              color: scheme.onSurface,
                             ),
                           ),
                         ),
@@ -746,16 +771,21 @@ class _WinnerTrophyCard extends StatelessWidget {
     required this.competition,
     required this.isLocked,
     this.onEditName,
+    this.onOpenImagePrompt,
   });
 
   final TournamentWinner winner;
   final Competition competition;
   final bool isLocked;
   final VoidCallback? onEditName;
+  final VoidCallback? onOpenImagePrompt;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardBg = isDark ? scheme.primaryContainer : scheme.primary;
+    final subInk = Colors.white.withValues(alpha: 0.85);
     final lockHours = competition.scoreLockHours;
     final lockText = isLocked
         ? 'Scores locked (${lockHours}h elapsed)'
@@ -766,7 +796,7 @@ class _WinnerTrophyCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterLg),
       decoration: BoxDecoration(
-        color: scheme.primary,
+        color: cardBg,
         borderRadius: BorderRadius.circular(VarsityCobaltRadii.lg),
       ),
       child: Column(
@@ -803,13 +833,13 @@ class _WinnerTrophyCard extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: VarsityCobaltTypography.headlineMd.copyWith(
-                        color: scheme.onPrimary,
+                        color: Colors.white,
                       ),
                     ),
                     Text(
                       winner.summaryLabel,
                       style: VarsityCobaltTypography.bodySm.copyWith(
-                        color: scheme.onPrimaryContainer,
+                        color: subInk,
                       ),
                     ),
                   ],
@@ -822,12 +852,27 @@ class _WinnerTrophyCard extends StatelessWidget {
               ),
             ],
           ),
+          if (onOpenImagePrompt != null) ...[
+            const SizedBox(height: VarsityCobaltSpacing.gutterMd),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: onOpenImagePrompt,
+                style: FilledButton.styleFrom(
+                  backgroundColor: scheme.secondaryContainer,
+                  foregroundColor: scheme.onSecondaryContainer,
+                ),
+                icon: const Icon(Symbols.auto_awesome, size: 18),
+                label: const Text('Generate Winner Chart Prompt'),
+              ),
+            ),
+          ],
           const SizedBox(height: VarsityCobaltSpacing.gutterMd),
           Container(
             padding: const EdgeInsets.only(top: VarsityCobaltSpacing.gutterSm),
             decoration: BoxDecoration(
               border: Border(
-                top: BorderSide(color: scheme.onPrimary.withValues(alpha: 0.18)),
+                top: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
               ),
             ),
             child: Row(
@@ -839,7 +884,7 @@ class _WinnerTrophyCard extends StatelessWidget {
                       Icon(
                         isLocked ? Symbols.lock : Symbols.verified,
                         size: 14,
-                        color: scheme.onPrimaryContainer,
+                        color: subInk,
                       ),
                       const SizedBox(width: 4),
                       Flexible(
@@ -848,7 +893,7 @@ class _WinnerTrophyCard extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: VarsityCobaltTypography.bodySm.copyWith(
-                            color: scheme.onPrimaryContainer,
+                            color: subInk,
                           ),
                         ),
                       ),

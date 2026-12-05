@@ -103,7 +103,7 @@ class _PointsTableTabState extends ConsumerState<PointsTableTab> {
         VarsityCobaltSpacing.pageMargin,
         VarsityCobaltSpacing.gutterLg,
         VarsityCobaltSpacing.pageMargin,
-        VarsityCobaltSpacing.gutterXl,
+        VarsityCobaltSpacing.gutterXl + 88,
       ),
       children: [
         // Filter & Sort Controls
@@ -159,7 +159,9 @@ class _PointsTableTabState extends ConsumerState<PointsTableTab> {
                     const SizedBox(width: 4),
                     Text(
                       _sortBy.toUpperCase(),
-                      style: VarsityCobaltTypography.labelSm,
+                      style: VarsityCobaltTypography.labelSm.copyWith(
+                        color: scheme.onSurface,
+                      ),
                     ),
                   ],
                 ),
@@ -302,7 +304,8 @@ class _PointsTableTabState extends ConsumerState<PointsTableTab> {
                                         profile?.displayName ?? 'Player',
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: VarsityCobaltTypography.bodyMd,
+                                        style: VarsityCobaltTypography.bodyMd
+                                            .copyWith(color: scheme.onSurface),
                                       ),
                                       if (row.recentForm.isNotEmpty) ...[
                                         const SizedBox(height: 2),
@@ -778,7 +781,12 @@ class _MiniStatChip extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 2),
-          Text(value, style: VarsityCobaltTypography.monoMd),
+          Text(
+            value,
+            style: VarsityCobaltTypography.monoMd.copyWith(
+              color: Theme.of(context).colorScheme.onSurface,
+            ),
+          ),
         ],
       ),
     );

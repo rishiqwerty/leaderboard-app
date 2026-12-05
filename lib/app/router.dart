@@ -31,44 +31,92 @@ abstract final class AppRoutes {
   }
 }
 
+CustomTransitionPage<void> _buildTransitionPage({
+  required GoRouterState state,
+  required Widget child,
+}) {
+  return CustomTransitionPage<void>(
+    key: state.pageKey,
+    child: child,
+    transitionDuration: const Duration(milliseconds: 220),
+    reverseTransitionDuration: const Duration(milliseconds: 180),
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      );
+      final slide = Tween<Offset>(
+        begin: const Offset(0.05, 0.015),
+        end: Offset.zero,
+      ).animate(curved);
+      return FadeTransition(
+        opacity: curved,
+        child: SlideTransition(
+          position: slide,
+          child: child,
+        ),
+      );
+    },
+  );
+}
+
 GoRouter createAppRouter({Widget? homeBuilder}) {
   return GoRouter(
     initialLocation: AppRoutes.home,
     routes: [
       GoRoute(
         path: AppRoutes.home,
-        builder: (context, state) => homeBuilder ?? const HomeScreen(),
+        pageBuilder: (context, state) => _buildTransitionPage(
+          state: state,
+          child: homeBuilder ?? const HomeScreen(),
+        ),
       ),
       GoRoute(
         path: AppRoutes.players,
-        builder: (context, state) => const PlayersScreen(),
+        pageBuilder: (context, state) => _buildTransitionPage(
+          state: state,
+          child: const PlayersScreen(),
+        ),
       ),
       GoRoute(
         path: AppRoutes.settings,
-        builder: (context, state) => const SettingsScreen(),
+        pageBuilder: (context, state) => _buildTransitionPage(
+          state: state,
+          child: const SettingsScreen(),
+        ),
       ),
       GoRoute(
         path: AppRoutes.competitions,
-        builder: (context, state) => CompetitionsListScreen(
-          gameId: state.uri.queryParameters['gameId'],
+        pageBuilder: (context, state) => _buildTransitionPage(
+          state: state,
+          child: CompetitionsListScreen(
+            gameId: state.uri.queryParameters['gameId'],
+          ),
         ),
       ),
       GoRoute(
         path: AppRoutes.createCompetition,
-        builder: (context, state) => CreateCompetitionScreen(
-          initialGameId: state.uri.queryParameters['gameId'],
+        pageBuilder: (context, state) => _buildTransitionPage(
+          state: state,
+          child: CreateCompetitionScreen(
+            initialGameId: state.uri.queryParameters['gameId'],
+          ),
         ),
       ),
       GoRoute(
         path: '/competitions/:id',
-        builder: (context, state) {
+        pageBuilder: (context, state) {
           final id = state.pathParameters['id']!;
           final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
           final matchId = state.uri.queryParameters['matchId'];
-          return CompetitionWorkspaceScreen(
-            competitionId: id,
-            initialTabIndex: tab,
-            initialMatchId: matchId,
+          return _buildTransitionPage(
+            state: state,
+            child: CompetitionWorkspaceScreen(
+              competitionId: id,
+              initialTabIndex: tab,
+              initialMatchId: matchId,
+            ),
           );
         },
       ),

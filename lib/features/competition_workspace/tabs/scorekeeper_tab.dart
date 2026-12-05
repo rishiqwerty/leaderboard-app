@@ -9,6 +9,7 @@ import '../../../domain/models/match_record.dart';
 import '../../../domain/models/validation_result.dart';
 import '../../../games/football/football_models.dart';
 import '../../../ui/theme/varsity_cobalt_tokens.dart';
+import '../../../ui/widgets/animated_entrance.dart';
 import '../../../ui/widgets/participant_avatar.dart';
 import '../../../ui/widgets/status_pill.dart';
 
@@ -107,7 +108,7 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
         VarsityCobaltSpacing.pageMargin,
         VarsityCobaltSpacing.gutterLg,
         VarsityCobaltSpacing.pageMargin,
-        VarsityCobaltSpacing.gutterXl,
+        VarsityCobaltSpacing.gutterXl + 88,
       ),
       children: [
         if (isScoreLocked) ...[
@@ -839,11 +840,13 @@ class _StepperBox extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
-            style: VarsityCobaltTypography.titleMd,
+            style: VarsityCobaltTypography.titleMd.copyWith(
+              color: scheme.onSurface,
+            ),
           ),
           const SizedBox(height: VarsityCobaltSpacing.gutterXs),
-          Text(
-            '$score',
+          AnimatedScoreDigit(
+            score: score,
             style: VarsityCobaltTypography.scoreLgMobile.copyWith(
               color: highlighted ? scheme.primary : scheme.onSurface,
             ),
@@ -932,16 +935,27 @@ class _CompactCounter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text('$label: ', style: VarsityCobaltTypography.labelSm),
+        Text(
+          '$label: ',
+          style: VarsityCobaltTypography.labelSm.copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
         IconButton(
           onPressed: onMinus,
           icon: const Icon(Symbols.remove, size: 16),
           visualDensity: VisualDensity.compact,
         ),
-        Text('$value', style: VarsityCobaltTypography.monoMd),
+        Text(
+          '$value',
+          style: VarsityCobaltTypography.monoMd.copyWith(
+            color: scheme.onSurface,
+          ),
+        ),
         IconButton(
           onPressed: onPlus,
           icon: const Icon(Symbols.add, size: 16),

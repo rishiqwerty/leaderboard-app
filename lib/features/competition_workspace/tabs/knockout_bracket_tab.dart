@@ -174,7 +174,7 @@ class _KnockoutBracketTabState extends State<KnockoutBracketTab> {
         VarsityCobaltSpacing.pageMargin,
         VarsityCobaltSpacing.gutterSm,
         VarsityCobaltSpacing.pageMargin,
-        VarsityCobaltSpacing.gutterXl,
+        VarsityCobaltSpacing.gutterXl + 88,
       ),
       children: [
         Container(
@@ -371,7 +371,7 @@ class _KnockoutBracketTabState extends State<KnockoutBracketTab> {
           child: InteractiveViewer(
             transformationController: _chartController,
             constrained: false,
-            boundaryMargin: const EdgeInsets.all(80),
+            boundaryMargin: const EdgeInsets.fromLTRB(80, 60, 80, 140),
             minScale: 0.4,
             maxScale: 2.2,
             child: SizedBox(
@@ -1028,10 +1028,14 @@ class _FinalSpotlightCard extends StatelessWidget {
       }
     }
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardBg = isDark ? scheme.primaryContainer : scheme.primary;
+    final subInk = Colors.white.withValues(alpha: 0.85);
+
     return Container(
       padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterXl),
       decoration: BoxDecoration(
-        color: scheme.primary,
+        color: cardBg,
         borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
       ),
       child: Column(
@@ -1054,23 +1058,21 @@ class _FinalSpotlightCard extends StatelessWidget {
             '$competitionName Final',
             textAlign: TextAlign.center,
             style: VarsityCobaltTypography.titleMd.copyWith(
-              color: scheme.onPrimary,
+              color: Colors.white,
             ),
           ),
           const SizedBox(height: VarsityCobaltSpacing.gutterXs),
           Text(
             '${p1?.displayName ?? 'Winner SF 1'} vs ${p2?.displayName ?? 'Winner SF 2'}',
             textAlign: TextAlign.center,
-            style: VarsityCobaltTypography.bodySm.copyWith(
-              color: scheme.onPrimaryContainer,
-            ),
+            style: VarsityCobaltTypography.bodySm.copyWith(color: subInk),
           ),
           if (isCompleted && details != null) ...[
             const SizedBox(height: VarsityCobaltSpacing.gutterMd),
             Text(
               '${details.side1Goals} - ${details.side2Goals}',
               style: VarsityCobaltTypography.scoreLgMobile.copyWith(
-                color: scheme.onPrimary,
+                color: Colors.white,
               ),
             ),
             if (championName != null) ...[

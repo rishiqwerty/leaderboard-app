@@ -38,7 +38,7 @@ void main() {
     final db = AppDatabase.inMemory();
     await pumpMobileApp(tester, db);
 
-    // Create a 2-player league tournament.
+    // Create a 2-player league tournament with 1 hour score lock.
     await tester.tap(find.text('New'));
     await tester.pumpAndSettle();
 
@@ -46,6 +46,9 @@ void main() {
       find.widgetWithText(TextField, 'Tournament Name'),
       'Pitchside Derby',
     );
+    expect(find.text('1 hour'), findsOneWidget);
+    await tester.tap(find.text('1 hour'));
+    await tester.pumpAndSettle();
     final addIcon = find.byIcon(Symbols.person_add);
     for (final name in ['Dorm Utd', 'Cedar FC']) {
       await tester.enterText(
@@ -104,10 +107,11 @@ void main() {
     expect(find.text('+2'), findsOneWidget);
     expect(find.text('3'), findsOneWidget);
 
-    // Switch back to Overview tab -> verify Winner Trophy card & Edit Name work.
+    // Switch back to Overview tab -> verify Winner Trophy card, 1h lock note, & Edit Name work.
     await tester.tap(find.text('Overview'));
     await tester.pumpAndSettle();
 
+    expect(find.byType(BackdropFilter), findsWidgets);
     expect(find.text('TOURNAMENT WINNER'), findsOneWidget);
     expect(find.text('League Champion · 3 pts'), findsOneWidget);
     expect(find.text('Generate Winner Chart Prompt'), findsOneWidget);
