@@ -1,6 +1,6 @@
 # Privacy Policy — Points Table
 
-**App Package:** `com.pointstable.points_table`  
+**App Package:** `com.rishiqwerty.points_table`  
 **Effective Date:** December 8, 2026
 
 > **Summary:** Points Table operates completely offline. We do not collect, transmit, sell, or share any personal data, analytics, or crash telemetry.

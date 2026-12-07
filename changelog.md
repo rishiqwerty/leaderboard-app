@@ -63,6 +63,7 @@ All notable project changes should be recorded here in reverse chronological ord
 - **Existing-Player Team Label Editing**: Added inline editing (`Edit team / label`) for any selected participant — including existing local players picked from quick chips — directly inside `CreateCompetitionScreen`.
 
 ### Changed
+- Updated Android `namespace`/`applicationId` (`com.rishiqwerty.points_table`), Kotlin `MainActivity` package path, iOS `PRODUCT_BUNDLE_IDENTIFIER` (`com.rishiqwerty.pointsTable`), and Privacy Policy metadata to `com.rishiqwerty.points_table`.
 - Enabled R8 code minification (`isMinifyEnabled = true`), Android resource shrinking (`isShrinkResources = true`), and native library Deflate compression (`packaging.jniLibs.useLegacyPackaging = true`) in `android/app/build.gradle.kts` + `android/app/proguard-rules.pro`, reducing standalone `arm64-v8a` release APK size from `22.6 MB` (`216 MB` debug APK) down to `11.0 MB`.
 - Added `GlassAppBar.nestedTabTopPadding` (`MediaQuery.paddingOf(context).top + 28dp`) and applied it uniformly across `OverviewTab`, `PointsTableTab`, `ScorekeeperTab`, and `KnockoutBracketTab` so competition workspace content starts lower and cleanly clears the top bar and scroll-blend fade zone.
 - Updated `architecture.md`, `database.md`, `docs/design-audit.md`, `PROGRESS.md`, and `README.md` with Phase 1–4 deliverables, schema v4 multi-player squads/goal events, generalized 1v1 game presets, and setup commands.
