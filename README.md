@@ -64,7 +64,7 @@ flutter build appbundle --release
 - [database.md](file:///Users/rishavsharma/Documents/projects/leaderboard/database.md) — local SQLite database design.
 - [api.md](file:///Users/rishavsharma/Documents/projects/leaderboard/api.md) — explicitly deferred backend/API scope.
 - [docs/design-audit.md](file:///Users/rishavsharma/Documents/projects/leaderboard/docs/design-audit.md) — complete HTML design audit and screen-to-feature mapping.
-- [docs/privacy-policy.html](file:///Users/rishavsharma/Documents/projects/leaderboard/docs/privacy-policy.html) & [docs/PRIVACY_POLICY.md](file:///Users/rishavsharma/Documents/projects/leaderboard/docs/PRIVACY_POLICY.md) — Play Store offline-first privacy policy pages.
+- [docs/index.html](file:///Users/rishavsharma/Documents/projects/leaderboard/docs/index.html), [docs/privacy-policy.html](file:///Users/rishavsharma/Documents/projects/leaderboard/docs/privacy-policy.html) & [docs/PRIVACY_POLICY.md](file:///Users/rishavsharma/Documents/projects/leaderboard/docs/PRIVACY_POLICY.md) — Play Store offline-first privacy policy pages (GitHub Pages `/docs` entry point).
 - [PROGRESS.md](file:///Users/rishavsharma/Documents/projects/leaderboard/PROGRESS.md) — feature checklist tracking built vs. upcoming work.
 - [docs/decisions/](file:///Users/rishavsharma/Documents/projects/leaderboard/docs/decisions/README.md) — Architecture Decision Records (ADRs).
 - [changelog.md](file:///Users/rishavsharma/Documents/projects/leaderboard/changelog.md) — project history.

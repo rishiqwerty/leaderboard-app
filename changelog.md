@@ -54,7 +54,7 @@ All notable project changes should be recorded here in reverse chronological ord
   - Added accepted ADRs in `docs/decisions/` (`0001`–`0003`).
 
 ### Added
-- **Play Store Privacy Policy**: Added offline-first Privacy Policy pages in `docs/privacy-policy.html` and `docs/PRIVACY_POLICY.md` documenting local-only SQLite storage, zero telemetry/network access, and user-initiated backup/share handling for Google Play Console Beta/Production.
+- **Play Store Privacy Policy**: Added offline-first Privacy Policy pages in `docs/index.html`, `docs/privacy-policy.html`, and `docs/PRIVACY_POLICY.md` (with `docs/.nojekyll` for clean GitHub Pages `/docs` serving), documenting local-only SQLite storage, zero telemetry/network access, and user-initiated backup/share handling for Google Play Console Beta/Production.
 - **Release Signing & Store Assets**: Added `android/key.properties.example`, `.gitignore` rules for `android/key.properties`/`*.jks`/`*.keystore`/`*.p12`, conditional release keystore loading in `android/app/build.gradle.kts` (safe debug fallback locally), and `docs/store/play_store_icon_512.png` (`512x512` Google Play hi-res icon).
 - **App Logo & Launcher Icons**: Added the trophy & ascending bars emblem as the Android (adaptive + `<monochrome>` themed + `roundIcon` + mipmaps) and iOS launcher icon (`assets/images/app_logo.png`), updated the Android launcher label to `"Points Table"`, and integrated the logo into the `HomeScreen` `GlassAppBar` header matching light and dark themes.
 - **Double-Back Exit Guard**: Wrapped `HomeScreen` with `PopScope` so a single system back press prompts `"Press back again to exit"` cleanly via SnackBar and exits only on a second back press within 2 seconds.
