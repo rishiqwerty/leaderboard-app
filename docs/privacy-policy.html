@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Privacy Policy — Points Table</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f7f9fc;
+      --card: #ffffff;
+      --text: #191c1e;
+      --muted: #434655;
+      --border: #c4c5d7;
+      --accent: #0037b0;
+      --pill-bg: #82f5c1;
+      --pill-ink: #005138;
+      --warn-bg: #eef2ff;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0e1215;
+        --card: #151a1f;
+        --text: #f4f6fa;
+        --muted: #c0c6d6;
+        --border: #343b45;
+        --accent: #b7c4ff;
+        --pill-bg: #143d2d;
+        --pill-ink: #82f5c1;
+        --warn-bg: #1b2230;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      padding: 32px 16px 64px;
+    }
+    main {
+      max-width: 740px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 32px 24px;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--pill-bg);
+      color: var(--pill-ink);
+      margin-bottom: 12px;
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 28px;
+      line-height: 1.2;
+    }
+    .meta {
+      margin: 0 0 24px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    h2 {
+      margin: 28px 0 8px;
+      font-size: 18px;
+      color: var(--accent);
+    }
+    p, li {
+      font-size: 15px;
+      color: var(--text);
+    }
+    ul {
+      padding-left: 20px;
+      margin: 8px 0 16px;
+    }
+    li { margin-bottom: 6px; }
+    .callout {
+      background: var(--warn-bg);
+      border-left: 4px solid var(--accent);
+      padding: 12px 16px;
+      border-radius: 8px;
+      margin: 16px 0;
+      font-size: 14px;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <span class="badge">Offline-First App</span>
+    <h1>Privacy Policy for Points Table</h1>
+    <p class="meta">
+      App Package: <code>com.pointstable.points_table</code> &middot; Effective Date: December 8, 2026
+    </p>
+
+    <div class="callout">
+      <strong>Summary:</strong> Points Table operates completely offline. We do not collect, transmit, sell, or share any personal data, analytics, or crash telemetry.
+    </div>
+
+    <h2>1. Who We Are</h2>
+    <p>
+      This Privacy Policy describes how the <strong>Points Table</strong> mobile application handles information on your device.
+    </p>
+
+    <h2>2. Data Stored Locally on Your Device</h2>
+    <p>
+      Everything you create in Points Table is stored strictly in an on-device SQLite database (<code>points_table.sqlite</code>) inside the app's private storage:
+    </p>
+    <ul>
+      <li><strong>Player &amp; Team Profiles:</strong> Display names, short codes, optional club/team labels, and badge color choices you enter.</li>
+      <li><strong>Competitions &amp; Matches:</strong> Tournament titles, formats (League, Groups + Knockout, Knockout), match scores, optional player goals/assists, and standings history.</li>
+      <li><strong>App Preferences:</strong> Theme mode, dark surface preference, accent color, visual effects, and score-lock preferences.</li>
+    </ul>
+    <p>
+      Points Table requires <strong>no account, login, or internet access</strong>, and requests no Android <code>INTERNET</code> permission.
+    </p>
+
+    <h2>3. Data Collection, Analytics, and Third Parties</h2>
+    <ul>
+      <li><strong>No Data Collection:</strong> We do not operate servers or collect personal data, usage analytics, device identifiers, location data, or advertising IDs.</li>
+      <li><strong>No Ads or Trackers:</strong> Points Table contains zero third-party advertising SDKs or tracking libraries.</li>
+    </ul>
+
+    <h2>4. User-Initiated Backups and Sharing</h2>
+    <p>
+      Points Table includes optional features that act only when you explicitly tap them:
+    </p>
+    <ul>
+      <li><strong>Export / Restore Backup:</strong> Uses Android's system file picker or share sheet so you can save or restore a local JSON backup file to a folder or app of your choice.</li>
+      <li><strong>Winner Chart Prompt Sharing:</strong> Formats a text summary on your device that you can copy or share to another app you choose.</li>
+    </ul>
+    <p>
+      We never see or receive any file or text you choose to export or share.
+    </p>
+
+    <h2>5. Data Retention and Deletion</h2>
+    <p>
+      Your data remains only on your device for as long as you keep the app installed. You can delete all app data at any time by:
+    </p>
+    <ul>
+      <li>Archiving or deleting items inside the app, or</li>
+      <li>Clearing app storage in Android Settings or uninstalling <strong>Points Table</strong> (this permanently removes the local database; any backup JSON files you manually saved elsewhere remain under your control).</li>
+    </ul>
+
+    <h2>6. Children's Privacy</h2>
+    <p>
+      Because Points Table collects no personal information from anyone and operates solely offline on the user's device, we do not knowingly collect personal data from children under 13 (or the applicable age in your region).
+    </p>
+
+    <h2>7. Changes to This Policy</h2>
+    <p>
+      If future versions add optional online or cloud features, this Privacy Policy will be updated before those features are released.
+    </p>
+
+    <h2>8. Contact Us</h2>
+    <p>
+      If you have any questions about this Privacy Policy or Points Table, contact the developer at:
+      <br />
+      <strong>Email:</strong> <a href="mailto:jidmad75@gmail.com">jidmad75@gmail.com</a>
+    </p>
+  </main>
+</body>
+</html>
