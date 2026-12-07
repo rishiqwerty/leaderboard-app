@@ -566,7 +566,7 @@ void main() {
     // Swiping left slides smoothly from Overview to Table tab via PageView.
     await tester.fling(find.byType(PageView), const Offset(-320, 0), 800);
     await tester.pumpAndSettle();
-    expect(find.text('FC (FIFA) · Points Table'), findsOneWidget);
+    expect(find.text('Football (Digital) · Points Table'), findsOneWidget);
 
     await tester.tap(find.text('Matches'));
     await tester.pumpAndSettle();

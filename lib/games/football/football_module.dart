@@ -311,14 +311,14 @@ class FootballTeamModule extends HeadToHeadScoreModule {
   static const String gameSlug = 'football_team';
 }
 
-/// Digital solo-control Football (EA FC / FIFA). Preserves legacy `'football_fc27'` slug.
+/// Digital solo-control Football. Preserves legacy `'football_fc27'` slug.
 class FootballModule extends HeadToHeadScoreModule {
   const FootballModule()
       : super(
           definition: const GameDefinition(
             id: gameSlug,
-            name: 'FC (FIFA)',
-            subtitle: 'Football (Digital) · Solo Control',
+            name: 'Football (Digital)',
+            subtitle: 'Console & Solo Control · 1v1',
             iconKey: 'sports_esports',
             status: GameAvailability.active,
             sortOrder: 2,
@@ -331,14 +331,14 @@ class FootballModule extends HeadToHeadScoreModule {
   static const String gameSlug = 'football_fc27';
 }
 
-/// Fighting 1v1 preset (Tekken).
+/// Fighting 1v1 preset.
 class TekkenModule extends HeadToHeadScoreModule {
   const TekkenModule()
       : super(
           definition: const GameDefinition(
             id: gameSlug,
-            name: 'Tekken',
-            subtitle: 'Fighting 1v1 · Rounds & Brackets',
+            name: 'Fighting 1v1',
+            subtitle: 'Arcade & Rounds · 1v1 Brackets',
             iconKey: 'sports_mma',
             status: GameAvailability.active,
             sortOrder: 3,
@@ -351,13 +351,13 @@ class TekkenModule extends HeadToHeadScoreModule {
   static const String gameSlug = 'tekken';
 }
 
-/// Pro Wrestling 1v1 preset (WWE).
+/// Wrestling 1v1 preset.
 class WweModule extends HeadToHeadScoreModule {
   const WweModule()
       : super(
           definition: const GameDefinition(
             id: gameSlug,
-            name: 'WWE',
+            name: 'Wrestling 1v1',
             subtitle: 'Pro Wrestling · 1v1 & Brackets',
             iconKey: 'sports_kabaddi',
             status: GameAvailability.active,

@@ -92,10 +92,10 @@ class _CreateCompetitionScreenState
       };
 
   String get _aliasFieldHint => switch (_selectedGameId) {
-        TekkenModule.gameSlug => 'e.g. Kazuya / Jin',
-        WweModule.gameSlug => 'e.g. Roman Reigns',
+        TekkenModule.gameSlug => 'e.g. Fighter A / Style',
+        WweModule.gameSlug => 'e.g. Wrestler A / Team',
         Custom1v1Module.gameSlug => 'e.g. Team Red / Character',
-        _ => 'e.g. Real Madrid',
+        _ => 'e.g. Northside Club',
       };
 
   @override
@@ -222,7 +222,7 @@ class _CreateCompetitionScreenState
               textCapitalization: TextCapitalization.words,
               decoration: const InputDecoration(
                 labelText: 'Game Title (optional)',
-                hintText: 'e.g. eFootball, Mortal Kombat, NBA 2K',
+                hintText: 'e.g. Table Tennis, Boxing, Console Football',
                 border: OutlineInputBorder(),
               ),
             ),
@@ -253,7 +253,7 @@ class _CreateCompetitionScreenState
             textCapitalization: TextCapitalization.words,
             decoration: const InputDecoration(
               labelText: 'Tournament Name',
-              hintText: 'e.g. Weekend FC 27 Cup',
+              hintText: 'e.g. Weekend Champions Cup',
               border: OutlineInputBorder(),
             ),
           ),

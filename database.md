@@ -40,7 +40,7 @@ games (1) ────────< competitions (N)
 | Column | Type | Constraints | Notes |
 |---|---|---|---|
 | `id` | TEXT | PRIMARY KEY | Stable slug: `'football_team'`, `'football_fc27'`, `'tekken'`, `'wwe'`, `'custom_1v1'`, `'basketball'`, `'badminton'`, `'cricket'` |
-| `name` | TEXT | NOT NULL | Display name (`'Football'`, `'FC (FIFA)'`, `'Tekken'`, `'WWE'`, `'Custom 1v1 Game'`, `'Basketball'`, etc.) |
+| `name` | TEXT | NOT NULL | Display name (`'Football'`, `'Football (Digital)'`, `'Fighting 1v1'`, `'Wrestling 1v1'`, `'Custom 1v1 Game'`, `'Basketball'`, etc.) |
 | `subtitle` | TEXT | NOT NULL | e.g. `'Team Squads · Goals & Assists'`, `'Football (Digital) · Solo Control'` |
 | `icon_key` | TEXT | NOT NULL | Local icon key (`'sports_soccer'`, etc.) |
 | `status` | TEXT | NOT NULL CHECK (`status IN ('active','coming_soon','disabled')`) | Controls availability on Home |
@@ -201,7 +201,7 @@ Unique constraints:
 - **Migrations**: Managed via Drift's `schemaVersion` (`4`) and `MigrationStrategy(onCreate, onUpgrade)`.
   - `v1 → v2`: Uses `TableMigration(matches)` to expand `matches.stage` CHECK constraint to include `'play_in'` and `'round_of_16'` while preserving all existing matches and dependent child rows. Tested in `database_foundation_test.dart`.
   - `v2 → v3`: Adds `competitions.completed_at` (`INTEGER NULL`) via `m.addColumn(competitions, competitions.completedAt)` to support configurable post-completion score locking.
-  - `v3 → v4`: Creates `competition_squad_members` and `match_goal_events` tables plus `idx_squad_members_cp` and `idx_goal_events_comp_player` indexes, and seeds `football_team`, `football_fc27` (`FC (FIFA)`), `tekken`, `wwe`, and `custom_1v1`.
+  - `v3 → v4`: Creates `competition_squad_members` and `match_goal_events` tables plus `idx_squad_members_cp` and `idx_goal_events_comp_player` indexes, and seeds `football_team`, `football_fc27` (`Football (Digital)`), `tekken` (`Fighting 1v1`), `wwe` (`Wrestling 1v1`), and `custom_1v1`.
 - **Deletion vs. archiving**:
   - Deleting a player who has participated in any competition is blocked by `ON DELETE RESTRICT`; the UI offers **Archive Player** (`is_archived = 1`), preserving all historical matches and standings.
   - Deleting a competition with completed matches requires explicit confirmation or defaults to **Archive** (`status = 'archived'`).

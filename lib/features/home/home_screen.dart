@@ -460,7 +460,7 @@ class _StarterOrActiveTournamentCard extends StatelessWidget {
               const SizedBox(height: VarsityCobaltSpacing.gutterXs),
               Text(
                 latest == null
-                    ? 'Create a Football, FC (FIFA), Tekken, WWE, or custom 1v1 tournament offline.'
+                    ? 'Create a Football, Digital Football, Fighting, Wrestling, or custom 1v1 tournament offline.'
                     : '${latest.competition.format.label} · ${latest.participantCount} players · ${latest.completedMatches}/${latest.totalMatches} matches played',
                 style: textTheme.bodySmall?.copyWith(color: subInk),
               ),

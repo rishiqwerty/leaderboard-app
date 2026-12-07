@@ -88,8 +88,8 @@ A local-first, multi-game points, competition, and leaderboard mobile applicatio
 - **Head-to-head & team game modules (`lib/games/football/`)**:
   - Generalized `HeadToHeadScoreModule` powers active presets registered in `GameRegistry`:
     - `football_team` (`Football` — multi-player squads per team via `competition_squad_members` + optional per-player goal & assist tracking via `match_goal_events`).
-    - `football_fc27` (`FC (FIFA)` — digital solo-control football preserving legacy slug compatibility).
-    - `tekken` (`Tekken` — 1v1 fighting rounds & brackets), `wwe` (`WWE` — 1v1 pro wrestling & brackets), and `custom_1v1` (`Custom 1v1 Game` with configurable `customGameName` and `scoreUnit` in `scoring_config_json`).
+    - `football_fc27` (`Football (Digital)` — digital solo-control football preserving legacy slug compatibility).
+    - `tekken` (`Fighting 1v1` — 1v1 fighting rounds & brackets), `wwe` (`Wrestling 1v1` — 1v1 pro wrestling & brackets), and `custom_1v1` (`Custom 1v1 Game` with configurable `customGameName` and `scoreUnit` in `scoring_config_json`).
   - Supports head-to-head scores (`side1Goals`, `side2Goals`), optional match minute/period label (`LIVE · 38'`, `FT`), configurable W/D/L points (default `3 / 1 / 0`), configurable tie-breaks (default: Points -> Goal Difference -> Goals Scored -> Wins -> Display Name), recent form (`W`/`D`/`L`), and `Win %`.
 
 ### 3. Local data (`lib/data/local/`)
