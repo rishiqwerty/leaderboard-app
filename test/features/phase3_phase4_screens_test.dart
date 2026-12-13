@@ -964,6 +964,14 @@ void main() {
     await tester.tap(find.byTooltip('Settings & backup'));
     await tester.pumpAndSettle();
 
+    // Dynamic (Monet) is active by default and falls back cleanly without OS dynamic colors.
+    expect(
+      find.text('Wallpaper colors apply on Android 12+; using Varsity Cobalt fallback here.'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Varsity Cobalt'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Dynamic (Monet)'));
     await tester.pumpAndSettle();
 
@@ -971,10 +979,6 @@ void main() {
     expect(
       rows.any((r) => r.key == 'accent_preset' && r.value == 'monet'),
       isTrue,
-    );
-    expect(
-      find.text('Wallpaper colors apply on Android 12+; using Varsity Cobalt fallback here.'),
-      findsOneWidget,
     );
 
     // Verify VarsityCobaltTheme applies dynamicScheme primary while preserving semantic green & Pitch Black.

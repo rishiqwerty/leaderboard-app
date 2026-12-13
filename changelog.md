@@ -10,7 +10,7 @@ All notable project changes should be recorded here in reverse chronological ord
 
 ### Added
 - **Material You / Dynamic Color (Monet) Support**:
-  - Added `dynamic_color` (`2.1.0`) and `AppAccentPreset.monet` (`Dynamic (Monet)`) in `lib/domain/models/app_settings.dart`, `lib/app/app.dart` (`DynamicColorBuilder`), `lib/ui/theme/varsity_cobalt_theme.dart`, and `lib/features/settings/settings_screen.dart`.
+  - Added `dynamic_color` (`2.1.0`) and defaulted `AppAccentPreset` to `AppAccentPreset.monet` (`Dynamic (Monet)`) in `lib/domain/models/app_settings.dart`, `lib/app/app.dart` (`DynamicColorBuilder`), `lib/ui/theme/varsity_cobalt_theme.dart`, and `lib/features/settings/settings_screen.dart`.
   - Applies Android 12+ wallpaper-derived primary/tertiary/surface palette while preserving semantic live/win greens (`secondary`) and custom dark surface options (`Pitch Black`, `Midnight Turf`), falling back cleanly to `Varsity Cobalt` on unsupported platforms.
 - **Tournament Logos (Creation, Lists & Workspace)**:
   - Bundled 5 predefined tournament crest logos under `assets/tournament_logos/` (`trophy`, `shield`, `star`, `flame`, `bolt`) with `PredefinedTournamentLogo` and `Competition.copyWithLogo` in `lib/domain/models/competition.dart` (persisted via `scoringConfigJson['logoKey']` / `['customLogoPath']`, automatically preserved across backups).

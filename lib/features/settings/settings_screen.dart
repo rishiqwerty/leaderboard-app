@@ -36,7 +36,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final settings = settingsAsync.asData?.value;
     final currentTheme = settings?.themeMode ?? AppThemeMode.light;
     final currentAccent =
-        settings?.accentPreset ?? AppAccentPreset.varsityCobalt;
+        settings?.accentPreset ?? AppAccentPreset.monet;
     final currentDarkSurface =
         settings?.darkSurfaceStyle ?? AppDarkSurfaceStyle.slate;
     final currentBlur = settings?.glassBlurLevel ?? 0.75;

@@ -101,7 +101,7 @@ abstract final class VarsityCobaltTheme {
   }
 
   static ThemeData light({
-    AppAccentPreset accent = AppAccentPreset.varsityCobalt,
+    AppAccentPreset accent = AppAccentPreset.monet,
     AppAppearanceExtension appearance = const AppAppearanceExtension(),
     ColorScheme? dynamicScheme,
   }) {
@@ -220,7 +220,7 @@ abstract final class VarsityCobaltTheme {
   }
 
   static ThemeData dark({
-    AppAccentPreset accent = AppAccentPreset.varsityCobalt,
+    AppAccentPreset accent = AppAccentPreset.monet,
     AppDarkSurfaceStyle darkSurface = AppDarkSurfaceStyle.slate,
     AppAppearanceExtension appearance = const AppAppearanceExtension(),
     ColorScheme? dynamicScheme,

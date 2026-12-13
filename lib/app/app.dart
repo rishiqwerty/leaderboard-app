@@ -33,7 +33,7 @@ class _PointsTableAppState extends ConsumerState<PointsTableApp> {
       AppThemeMode.system => ThemeMode.system,
       _ => ThemeMode.light,
     };
-    final accent = settings?.accentPreset ?? AppAccentPreset.varsityCobalt;
+    final accent = settings?.accentPreset ?? AppAccentPreset.monet;
     final darkSurface =
         settings?.darkSurfaceStyle ?? AppDarkSurfaceStyle.slate;
     final appearance = AppAppearanceExtension(

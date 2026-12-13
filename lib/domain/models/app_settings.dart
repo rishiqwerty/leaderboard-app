@@ -17,8 +17,8 @@ enum AppThemeMode {
 
 /// User-selectable color accent preset in Settings.
 enum AppAccentPreset {
-  varsityCobalt('varsity_cobalt', 'Varsity Cobalt'),
   monet('monet', 'Dynamic (Monet)'),
+  varsityCobalt('varsity_cobalt', 'Varsity Cobalt'),
   pitchEmerald('pitch_emerald', 'Pitch Emerald'),
   crimsonDerby('crimson_derby', 'Crimson Derby'),
   floodlightAmber('floodlight_amber', 'Floodlight Amber'),
@@ -33,7 +33,7 @@ enum AppAccentPreset {
   static AppAccentPreset fromValue(String? value) {
     return AppAccentPreset.values.firstWhere(
       (e) => e.value == value,
-      orElse: () => AppAccentPreset.varsityCobalt,
+      orElse: () => AppAccentPreset.monet,
     );
   }
 }
@@ -114,7 +114,7 @@ enum AppWinnerDesign {
 class AppSettings {
   const AppSettings({
     this.themeMode = AppThemeMode.light,
-    this.accentPreset = AppAccentPreset.varsityCobalt,
+    this.accentPreset = AppAccentPreset.monet,
     this.darkSurfaceStyle = AppDarkSurfaceStyle.slate,
     this.glassBlurLevel = 0.75,
     this.glassEdgeStyle = AppBarEdgeStyle.softBlur,
