@@ -454,6 +454,17 @@ class $PlayersTable extends Players with TableInfo<$PlayersTable, PlayerRow> {
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _avatarKeyMeta = const VerificationMeta(
+    'avatarKey',
+  );
+  @override
+  late final GeneratedColumn<String> avatarKey = GeneratedColumn<String>(
+    'avatar_key',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _isArchivedMeta = const VerificationMeta(
     'isArchived',
   );
@@ -497,6 +508,7 @@ class $PlayersTable extends Players with TableInfo<$PlayersTable, PlayerRow> {
     displayName,
     shortCode,
     badgeColorKey,
+    avatarKey,
     isArchived,
     createdAt,
     updatedAt,
@@ -548,6 +560,12 @@ class $PlayersTable extends Players with TableInfo<$PlayersTable, PlayerRow> {
     } else if (isInserting) {
       context.missing(_badgeColorKeyMeta);
     }
+    if (data.containsKey('avatar_key')) {
+      context.handle(
+        _avatarKeyMeta,
+        avatarKey.isAcceptableOrUnknown(data['avatar_key']!, _avatarKeyMeta),
+      );
+    }
     if (data.containsKey('is_archived')) {
       context.handle(
         _isArchivedMeta,
@@ -595,6 +613,10 @@ class $PlayersTable extends Players with TableInfo<$PlayersTable, PlayerRow> {
         DriftSqlType.string,
         data['${effectivePrefix}badge_color_key'],
       )!,
+      avatarKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}avatar_key'],
+      ),
       isArchived: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}is_archived'],
@@ -621,6 +643,7 @@ class PlayerRow extends DataClass implements Insertable<PlayerRow> {
   final String displayName;
   final String shortCode;
   final String badgeColorKey;
+  final String? avatarKey;
   final bool isArchived;
   final int createdAt;
   final int updatedAt;
@@ -629,6 +652,7 @@ class PlayerRow extends DataClass implements Insertable<PlayerRow> {
     required this.displayName,
     required this.shortCode,
     required this.badgeColorKey,
+    this.avatarKey,
     required this.isArchived,
     required this.createdAt,
     required this.updatedAt,
@@ -640,6 +664,9 @@ class PlayerRow extends DataClass implements Insertable<PlayerRow> {
     map['display_name'] = Variable<String>(displayName);
     map['short_code'] = Variable<String>(shortCode);
     map['badge_color_key'] = Variable<String>(badgeColorKey);
+    if (!nullToAbsent || avatarKey != null) {
+      map['avatar_key'] = Variable<String>(avatarKey);
+    }
     map['is_archived'] = Variable<bool>(isArchived);
     map['created_at'] = Variable<int>(createdAt);
     map['updated_at'] = Variable<int>(updatedAt);
@@ -652,6 +679,9 @@ class PlayerRow extends DataClass implements Insertable<PlayerRow> {
       displayName: Value(displayName),
       shortCode: Value(shortCode),
       badgeColorKey: Value(badgeColorKey),
+      avatarKey: avatarKey == null && nullToAbsent
+          ? const Value.absent()
+          : Value(avatarKey),
       isArchived: Value(isArchived),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
@@ -668,6 +698,7 @@ class PlayerRow extends DataClass implements Insertable<PlayerRow> {
       displayName: serializer.fromJson<String>(json['displayName']),
       shortCode: serializer.fromJson<String>(json['shortCode']),
       badgeColorKey: serializer.fromJson<String>(json['badgeColorKey']),
+      avatarKey: serializer.fromJson<String?>(json['avatarKey']),
       isArchived: serializer.fromJson<bool>(json['isArchived']),
       createdAt: serializer.fromJson<int>(json['createdAt']),
       updatedAt: serializer.fromJson<int>(json['updatedAt']),
@@ -681,6 +712,7 @@ class PlayerRow extends DataClass implements Insertable<PlayerRow> {
       'displayName': serializer.toJson<String>(displayName),
       'shortCode': serializer.toJson<String>(shortCode),
       'badgeColorKey': serializer.toJson<String>(badgeColorKey),
+      'avatarKey': serializer.toJson<String?>(avatarKey),
       'isArchived': serializer.toJson<bool>(isArchived),
       'createdAt': serializer.toJson<int>(createdAt),
       'updatedAt': serializer.toJson<int>(updatedAt),
@@ -692,6 +724,7 @@ class PlayerRow extends DataClass implements Insertable<PlayerRow> {
     String? displayName,
     String? shortCode,
     String? badgeColorKey,
+    Value<String?> avatarKey = const Value.absent(),
     bool? isArchived,
     int? createdAt,
     int? updatedAt,
@@ -700,6 +733,7 @@ class PlayerRow extends DataClass implements Insertable<PlayerRow> {
     displayName: displayName ?? this.displayName,
     shortCode: shortCode ?? this.shortCode,
     badgeColorKey: badgeColorKey ?? this.badgeColorKey,
+    avatarKey: avatarKey.present ? avatarKey.value : this.avatarKey,
     isArchived: isArchived ?? this.isArchived,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -714,6 +748,7 @@ class PlayerRow extends DataClass implements Insertable<PlayerRow> {
       badgeColorKey: data.badgeColorKey.present
           ? data.badgeColorKey.value
           : this.badgeColorKey,
+      avatarKey: data.avatarKey.present ? data.avatarKey.value : this.avatarKey,
       isArchived: data.isArchived.present
           ? data.isArchived.value
           : this.isArchived,
@@ -729,6 +764,7 @@ class PlayerRow extends DataClass implements Insertable<PlayerRow> {
           ..write('displayName: $displayName, ')
           ..write('shortCode: $shortCode, ')
           ..write('badgeColorKey: $badgeColorKey, ')
+          ..write('avatarKey: $avatarKey, ')
           ..write('isArchived: $isArchived, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
@@ -742,6 +778,7 @@ class PlayerRow extends DataClass implements Insertable<PlayerRow> {
     displayName,
     shortCode,
     badgeColorKey,
+    avatarKey,
     isArchived,
     createdAt,
     updatedAt,
@@ -754,6 +791,7 @@ class PlayerRow extends DataClass implements Insertable<PlayerRow> {
           other.displayName == this.displayName &&
           other.shortCode == this.shortCode &&
           other.badgeColorKey == this.badgeColorKey &&
+          other.avatarKey == this.avatarKey &&
           other.isArchived == this.isArchived &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt);
@@ -764,6 +802,7 @@ class PlayersCompanion extends UpdateCompanion<PlayerRow> {
   final Value<String> displayName;
   final Value<String> shortCode;
   final Value<String> badgeColorKey;
+  final Value<String?> avatarKey;
   final Value<bool> isArchived;
   final Value<int> createdAt;
   final Value<int> updatedAt;
@@ -773,6 +812,7 @@ class PlayersCompanion extends UpdateCompanion<PlayerRow> {
     this.displayName = const Value.absent(),
     this.shortCode = const Value.absent(),
     this.badgeColorKey = const Value.absent(),
+    this.avatarKey = const Value.absent(),
     this.isArchived = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -783,6 +823,7 @@ class PlayersCompanion extends UpdateCompanion<PlayerRow> {
     required String displayName,
     required String shortCode,
     required String badgeColorKey,
+    this.avatarKey = const Value.absent(),
     this.isArchived = const Value.absent(),
     required int createdAt,
     required int updatedAt,
@@ -798,6 +839,7 @@ class PlayersCompanion extends UpdateCompanion<PlayerRow> {
     Expression<String>? displayName,
     Expression<String>? shortCode,
     Expression<String>? badgeColorKey,
+    Expression<String>? avatarKey,
     Expression<bool>? isArchived,
     Expression<int>? createdAt,
     Expression<int>? updatedAt,
@@ -808,6 +850,7 @@ class PlayersCompanion extends UpdateCompanion<PlayerRow> {
       if (displayName != null) 'display_name': displayName,
       if (shortCode != null) 'short_code': shortCode,
       if (badgeColorKey != null) 'badge_color_key': badgeColorKey,
+      if (avatarKey != null) 'avatar_key': avatarKey,
       if (isArchived != null) 'is_archived': isArchived,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -820,6 +863,7 @@ class PlayersCompanion extends UpdateCompanion<PlayerRow> {
     Value<String>? displayName,
     Value<String>? shortCode,
     Value<String>? badgeColorKey,
+    Value<String?>? avatarKey,
     Value<bool>? isArchived,
     Value<int>? createdAt,
     Value<int>? updatedAt,
@@ -830,6 +874,7 @@ class PlayersCompanion extends UpdateCompanion<PlayerRow> {
       displayName: displayName ?? this.displayName,
       shortCode: shortCode ?? this.shortCode,
       badgeColorKey: badgeColorKey ?? this.badgeColorKey,
+      avatarKey: avatarKey ?? this.avatarKey,
       isArchived: isArchived ?? this.isArchived,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -851,6 +896,9 @@ class PlayersCompanion extends UpdateCompanion<PlayerRow> {
     }
     if (badgeColorKey.present) {
       map['badge_color_key'] = Variable<String>(badgeColorKey.value);
+    }
+    if (avatarKey.present) {
+      map['avatar_key'] = Variable<String>(avatarKey.value);
     }
     if (isArchived.present) {
       map['is_archived'] = Variable<bool>(isArchived.value);
@@ -874,6 +922,7 @@ class PlayersCompanion extends UpdateCompanion<PlayerRow> {
           ..write('displayName: $displayName, ')
           ..write('shortCode: $shortCode, ')
           ..write('badgeColorKey: $badgeColorKey, ')
+          ..write('avatarKey: $avatarKey, ')
           ..write('isArchived: $isArchived, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -6871,6 +6920,7 @@ typedef $$PlayersTableCreateCompanionBuilder = PlayersCompanion Function({
   required String displayName,
   required String shortCode,
   required String badgeColorKey,
+  Value<String?> avatarKey,
   Value<bool> isArchived,
   required int createdAt,
   required int updatedAt,
@@ -6881,6 +6931,7 @@ typedef $$PlayersTableUpdateCompanionBuilder = PlayersCompanion Function({
   Value<String> displayName,
   Value<String> shortCode,
   Value<String> badgeColorKey,
+  Value<String?> avatarKey,
   Value<bool> isArchived,
   Value<int> createdAt,
   Value<int> updatedAt,
@@ -6988,6 +7039,11 @@ class $$PlayersTableFilterComposer
 
   ColumnFilters<String> get badgeColorKey => $composableBuilder(
     column: $table.badgeColorKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get avatarKey => $composableBuilder(
+    column: $table.avatarKey,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -7113,6 +7169,11 @@ class $$PlayersTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get avatarKey => $composableBuilder(
+    column: $table.avatarKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get isArchived => $composableBuilder(
     column: $table.isArchived,
     builder: (column) => ColumnOrderings(column),
@@ -7153,6 +7214,9 @@ class $$PlayersTableAnnotationComposer
     column: $table.badgeColorKey,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get avatarKey =>
+      $composableBuilder(column: $table.avatarKey, builder: (column) => column);
 
   GeneratedColumn<bool> get isArchived => $composableBuilder(
     column: $table.isArchived,
@@ -7281,6 +7345,7 @@ class $$PlayersTableTableManager
                 Value<String> displayName = const Value.absent(),
                 Value<String> shortCode = const Value.absent(),
                 Value<String> badgeColorKey = const Value.absent(),
+                Value<String?> avatarKey = const Value.absent(),
                 Value<bool> isArchived = const Value.absent(),
                 Value<int> createdAt = const Value.absent(),
                 Value<int> updatedAt = const Value.absent(),
@@ -7290,6 +7355,7 @@ class $$PlayersTableTableManager
                 displayName: displayName,
                 shortCode: shortCode,
                 badgeColorKey: badgeColorKey,
+                avatarKey: avatarKey,
                 isArchived: isArchived,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
@@ -7301,6 +7367,7 @@ class $$PlayersTableTableManager
                 required String displayName,
                 required String shortCode,
                 required String badgeColorKey,
+                Value<String?> avatarKey = const Value.absent(),
                 Value<bool> isArchived = const Value.absent(),
                 required int createdAt,
                 required int updatedAt,
@@ -7310,6 +7377,7 @@ class $$PlayersTableTableManager
                 displayName: displayName,
                 shortCode: shortCode,
                 badgeColorKey: badgeColorKey,
+                avatarKey: avatarKey,
                 isArchived: isArchived,
                 createdAt: createdAt,
                 updatedAt: updatedAt,

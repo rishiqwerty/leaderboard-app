@@ -175,9 +175,43 @@ class _PlayersScreenState extends ConsumerState<PlayersScreen> {
                         border: Border.all(color: scheme.outlineVariant),
                       ),
                       child: ListTile(
-                        leading: ParticipantAvatar(
-                          shortCode: player.shortCode,
-                          colorKey: player.badgeColorKey,
+                        leading: Tooltip(
+                          message: 'Change profile image',
+                          child: InkWell(
+                            onTap: () => _openAvatarPicker(context, player),
+                            customBorder: const CircleBorder(),
+                            child: Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                ParticipantAvatar(
+                                  shortCode: player.shortCode,
+                                  colorKey: player.badgeColorKey,
+                                  avatarKey: player.avatarKey,
+                                  size: 40,
+                                ),
+                                Positioned(
+                                  right: -2,
+                                  bottom: -2,
+                                  child: Container(
+                                    width: 16,
+                                    height: 16,
+                                    decoration: BoxDecoration(
+                                      color: scheme.surfaceContainerLowest,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: scheme.outlineVariant,
+                                      ),
+                                    ),
+                                    child: Icon(
+                                      Symbols.photo_camera,
+                                      size: 10,
+                                      color: scheme.primary,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                         title: Row(
                           children: [
@@ -207,6 +241,10 @@ class _PlayersScreenState extends ConsumerState<PlayersScreen> {
                             action,
                           ),
                           itemBuilder: (context) => [
+                            const PopupMenuItem(
+                              value: 'avatar',
+                              child: Text('Change profile image'),
+                            ),
                             const PopupMenuItem(
                               value: 'edit',
                               child: Text('Edit'),
@@ -243,6 +281,8 @@ class _PlayersScreenState extends ConsumerState<PlayersScreen> {
     final messenger = ScaffoldMessenger.of(context);
 
     switch (action) {
+      case 'avatar':
+        await _openAvatarPicker(context, player);
       case 'edit':
         await _openPlayerEditor(context, existing: player);
       case 'archive':
@@ -268,10 +308,134 @@ class _PlayersScreenState extends ConsumerState<PlayersScreen> {
     }
   }
 
+  Future<void> _openAvatarPicker(BuildContext context, Player player) async {
+    final messenger = ScaffoldMessenger.of(context);
+    var selectedAvatarKey = player.avatarKey;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        final scheme = Theme.of(sheetContext).colorScheme;
+        return StatefulBuilder(
+          builder: (sheetContext, setSheetState) {
+            Future<void> applySelection(String? nextAvatarKey) async {
+              setSheetState(() => selectedAvatarKey = nextAvatarKey);
+              final updated = player.copyWith(
+                avatarKey: nextAvatarKey,
+                clearAvatarKey: nextAvatarKey == null,
+                updatedAt: DateTime.now().toUtc(),
+              );
+              await ref.read(playerRepositoryProvider).savePlayer(updated);
+              if (sheetContext.mounted) {
+                Navigator.of(sheetContext).pop();
+              }
+              final chosen = PredefinedPlayerAvatar.findByKey(nextAvatarKey);
+              messenger.showSnackBar(
+                SnackBar(
+                  content: Text(
+                    chosen == null
+                        ? 'Switched ${player.displayName} back to initials badge.'
+                        : 'Updated ${player.displayName}\'s profile image to ${chosen.label}.',
+                  ),
+                ),
+              );
+            }
+
+            return SafeArea(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(
+                  VarsityCobaltSpacing.pageMargin,
+                  VarsityCobaltSpacing.gutterXs,
+                  VarsityCobaltSpacing.pageMargin,
+                  VarsityCobaltSpacing.gutterLg,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        ParticipantAvatar(
+                          shortCode: player.shortCode,
+                          colorKey: player.badgeColorKey,
+                          avatarKey: selectedAvatarKey,
+                          size: 44,
+                        ),
+                        const SizedBox(width: VarsityCobaltSpacing.gutterMd),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Choose profile image',
+                                style: Theme.of(sheetContext)
+                                    .textTheme
+                                    .titleLarge,
+                              ),
+                              Text(
+                                player.displayName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(sheetContext)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(color: scheme.onSurfaceVariant),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: VarsityCobaltSpacing.gutterMd),
+                    GridView.count(
+                      crossAxisCount: 3,
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      mainAxisSpacing: VarsityCobaltSpacing.gutterSm,
+                      crossAxisSpacing: VarsityCobaltSpacing.gutterSm,
+                      childAspectRatio: 0.96,
+                      children: [
+                        _AvatarPresetTile(
+                          label: 'Initials',
+                          selected: selectedAvatarKey == null,
+                          avatar: ParticipantAvatar(
+                            shortCode: player.shortCode,
+                            colorKey: player.badgeColorKey,
+                            size: 48,
+                          ),
+                          onTap: () => applySelection(null),
+                        ),
+                        for (final preset in PredefinedPlayerAvatar.presets)
+                          _AvatarPresetTile(
+                            label: preset.label,
+                            selected: selectedAvatarKey == preset.key,
+                            avatar: ParticipantAvatar(
+                              shortCode: player.shortCode,
+                              colorKey: player.badgeColorKey,
+                              avatarKey: preset.key,
+                              size: 48,
+                            ),
+                            onTap: () => applySelection(preset.key),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
   Future<void> _openPlayerEditor(BuildContext context, {Player? existing}) async {
     final nameCtrl = TextEditingController(text: existing?.displayName ?? '');
     final codeCtrl = TextEditingController(text: existing?.shortCode ?? '');
     var selectedColor = existing?.badgeColorKey ?? BadgeColorKey.primary;
+    var selectedAvatarKey = existing?.avatarKey;
     String? errorText;
 
     await showModalBottomSheet<void>(
@@ -281,7 +445,15 @@ class _PlayersScreenState extends ConsumerState<PlayersScreen> {
       builder: (sheetContext) {
         return StatefulBuilder(
           builder: (sheetContext, setSheetState) {
-            return Padding(
+            final previewCode = codeCtrl.text.trim().isEmpty
+                ? Player.deriveShortCode(
+                    nameCtrl.text.trim().isEmpty
+                        ? (existing?.displayName ?? 'PL')
+                        : nameCtrl.text,
+                  )
+                : codeCtrl.text.trim().toUpperCase();
+
+            return SingleChildScrollView(
               padding: EdgeInsets.fromLTRB(
                 VarsityCobaltSpacing.pageMargin,
                 VarsityCobaltSpacing.gutterSm,
@@ -293,9 +465,20 @@ class _PlayersScreenState extends ConsumerState<PlayersScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    existing == null ? 'New player' : 'Edit player',
-                    style: Theme.of(sheetContext).textTheme.headlineMedium,
+                  Row(
+                    children: [
+                      ParticipantAvatar(
+                        shortCode: previewCode,
+                        colorKey: selectedColor,
+                        avatarKey: selectedAvatarKey,
+                        size: 44,
+                      ),
+                      const SizedBox(width: VarsityCobaltSpacing.gutterMd),
+                      Text(
+                        existing == null ? 'New player' : 'Edit player',
+                        style: Theme.of(sheetContext).textTheme.headlineMedium,
+                      ),
+                    ],
                   ),
                   const SizedBox(height: VarsityCobaltSpacing.gutterMd),
                   TextField(
@@ -308,11 +491,10 @@ class _PlayersScreenState extends ConsumerState<PlayersScreen> {
                       border: const OutlineInputBorder(),
                     ),
                     onChanged: (value) {
-                      if (existing == null && codeCtrl.text.trim().isEmpty) {
-                        // Keep auto-derived preview clear.
-                      }
                       if (errorText != null) {
                         setSheetState(() => errorText = null);
+                      } else {
+                        setSheetState(() {});
                       }
                     },
                   ),
@@ -325,8 +507,48 @@ class _PlayersScreenState extends ConsumerState<PlayersScreen> {
                       labelText: 'Short Code (optional, e.g. DU)',
                       border: OutlineInputBorder(),
                     ),
+                    onChanged: (_) => setSheetState(() {}),
                   ),
                   const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+                  Text(
+                    'Profile image',
+                    style: Theme.of(sheetContext).textTheme.labelLarge,
+                  ),
+                  const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+                  SizedBox(
+                    height: 82,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      children: [
+                        _InlineAvatarChoice(
+                          label: 'Initials',
+                          selected: selectedAvatarKey == null,
+                          avatar: ParticipantAvatar(
+                            shortCode: previewCode,
+                            colorKey: selectedColor,
+                            size: 42,
+                          ),
+                          onTap: () =>
+                              setSheetState(() => selectedAvatarKey = null),
+                        ),
+                        for (final preset in PredefinedPlayerAvatar.presets)
+                          _InlineAvatarChoice(
+                            label: preset.label,
+                            selected: selectedAvatarKey == preset.key,
+                            avatar: ParticipantAvatar(
+                              shortCode: previewCode,
+                              colorKey: selectedColor,
+                              avatarKey: preset.key,
+                              size: 42,
+                            ),
+                            onTap: () => setSheetState(
+                              () => selectedAvatarKey = preset.key,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: VarsityCobaltSpacing.gutterMd),
                   Text(
                     'Badge color',
                     style: Theme.of(sheetContext).textTheme.labelLarge,
@@ -339,7 +561,8 @@ class _PlayersScreenState extends ConsumerState<PlayersScreen> {
                       return ChoiceChip(
                         label: Text(key.value.toUpperCase()),
                         selected: selected,
-                        onSelected: (_) => setSheetState(() => selectedColor = key),
+                        onSelected: (_) =>
+                            setSheetState(() => selectedColor = key),
                       );
                     }).toList(),
                   ),
@@ -348,7 +571,9 @@ class _PlayersScreenState extends ConsumerState<PlayersScreen> {
                     onPressed: () async {
                       final trimmed = nameCtrl.text.trim();
                       if (trimmed.isEmpty) {
-                        setSheetState(() => errorText = 'Enter a player name.');
+                        setSheetState(
+                          () => errorText = 'Enter a player name.',
+                        );
                         return;
                       }
                       final now = DateTime.now().toUtc();
@@ -362,6 +587,7 @@ class _PlayersScreenState extends ConsumerState<PlayersScreen> {
                               displayName: trimmed,
                               shortCode: code,
                               badgeColorKey: selectedColor,
+                              avatarKey: selectedAvatarKey,
                               isArchived: false,
                               createdAt: now,
                               updatedAt: now,
@@ -370,6 +596,8 @@ class _PlayersScreenState extends ConsumerState<PlayersScreen> {
                               displayName: trimmed,
                               shortCode: code,
                               badgeColorKey: selectedColor,
+                              avatarKey: selectedAvatarKey,
+                              clearAvatarKey: selectedAvatarKey == null,
                               updatedAt: now,
                             );
 
@@ -378,7 +606,9 @@ class _PlayersScreenState extends ConsumerState<PlayersScreen> {
                         Navigator.of(sheetContext).pop();
                       }
                     },
-                    child: Text(existing == null ? 'Save Player' : 'Update Player'),
+                    child: Text(
+                      existing == null ? 'Save Player' : 'Update Player',
+                    ),
                   ),
                 ],
               ),
@@ -386,6 +616,139 @@ class _PlayersScreenState extends ConsumerState<PlayersScreen> {
           },
         );
       },
+    );
+  }
+}
+
+class _AvatarPresetTile extends StatelessWidget {
+  const _AvatarPresetTile({
+    required this.label,
+    required this.selected,
+    required this.avatar,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final Widget avatar;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
+      child: AnimatedContainer(
+        duration: VarsityCobaltMotion.stateChange,
+        padding: const EdgeInsets.symmetric(
+          horizontal: VarsityCobaltSpacing.gutterXs,
+          vertical: VarsityCobaltSpacing.gutterSm,
+        ),
+        decoration: BoxDecoration(
+          color: selected
+              ? scheme.primaryContainer.withValues(alpha: 0.22)
+              : scheme.surfaceContainerLowest,
+          borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
+          border: Border.all(
+            color: selected ? scheme.primary : scheme.outlineVariant,
+            width: selected ? 2 : 1,
+          ),
+        ),
+        child: Stack(
+          children: [
+            Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  avatar,
+                  const SizedBox(height: VarsityCobaltSpacing.gutterXs),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: VarsityCobaltTypography.labelSm.copyWith(
+                      color: selected ? scheme.primary : scheme.onSurface,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (selected)
+              Positioned(
+                top: 0,
+                right: 0,
+                child: Icon(
+                  Symbols.check_circle,
+                  size: 16,
+                  fill: 1,
+                  color: scheme.primary,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _InlineAvatarChoice extends StatelessWidget {
+  const _InlineAvatarChoice({
+    required this.label,
+    required this.selected,
+    required this.avatar,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final Widget avatar;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(right: VarsityCobaltSpacing.gutterSm),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
+        child: Container(
+          width: 70,
+          padding: const EdgeInsets.symmetric(
+            horizontal: VarsityCobaltSpacing.gutterXs,
+            vertical: VarsityCobaltSpacing.gutterXs,
+          ),
+          decoration: BoxDecoration(
+            color: selected
+                ? scheme.primaryContainer.withValues(alpha: 0.22)
+                : scheme.surfaceContainerLowest,
+            borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
+            border: Border.all(
+              color: selected ? scheme.primary : scheme.outlineVariant,
+              width: selected ? 2 : 1,
+            ),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              avatar,
+              const SizedBox(height: 4),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: VarsityCobaltTypography.labelSm.copyWith(
+                  fontSize: 10,
+                  color: selected ? scheme.primary : scheme.onSurfaceVariant,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

@@ -39,6 +39,55 @@ abstract interface class ScoringConfig {
   Map<String, dynamic> toJson();
 }
 
+/// Built-in predefined tournament crest logos bundled with the app.
+class PredefinedTournamentLogo {
+  const PredefinedTournamentLogo({
+    required this.key,
+    required this.label,
+    required this.assetPath,
+  });
+
+  final String key;
+  final String label;
+  final String assetPath;
+
+  static const List<PredefinedTournamentLogo> presets = [
+    PredefinedTournamentLogo(
+      key: 'trophy',
+      label: 'Golden Cup',
+      assetPath: 'assets/tournament_logos/trophy.png',
+    ),
+    PredefinedTournamentLogo(
+      key: 'shield',
+      label: 'Varsity Shield',
+      assetPath: 'assets/tournament_logos/shield.png',
+    ),
+    PredefinedTournamentLogo(
+      key: 'star',
+      label: 'All-Star',
+      assetPath: 'assets/tournament_logos/star.png',
+    ),
+    PredefinedTournamentLogo(
+      key: 'flame',
+      label: 'Derby Flame',
+      assetPath: 'assets/tournament_logos/flame.png',
+    ),
+    PredefinedTournamentLogo(
+      key: 'bolt',
+      label: 'Blitz Cup',
+      assetPath: 'assets/tournament_logos/bolt.png',
+    ),
+  ];
+
+  static PredefinedTournamentLogo? findByKey(String? key) {
+    if (key == null || key.trim().isEmpty) return null;
+    for (final preset in presets) {
+      if (preset.key == key) return preset;
+    }
+    return null;
+  }
+}
+
 /// Shared competition entity belonging to one [gameId].
 class Competition {
   const Competition({
@@ -64,6 +113,23 @@ class Competition {
   final DateTime? completedAt;
   final DateTime createdAt;
   final DateTime updatedAt;
+
+  /// Optional predefined tournament logo key stored in [scoringConfigJson].
+  String? get logoKey {
+    final raw = scoringConfigJson['logoKey']?.toString().trim();
+    return raw == null || raw.isEmpty ? null : raw;
+  }
+
+  /// Optional local file path for a user-uploaded custom tournament logo.
+  String? get customLogoPath {
+    final raw = scoringConfigJson['customLogoPath']?.toString().trim();
+    return raw == null || raw.isEmpty ? null : raw;
+  }
+
+  /// Whether this tournament has either a custom logo file or predefined emblem.
+  bool get hasLogo =>
+      customLogoPath != null ||
+      PredefinedTournamentLogo.findByKey(logoKey) != null;
 
   /// Hours after completion before score edits lock. Defaults to 12; null means never lock.
   int? get scoreLockHours {
@@ -104,6 +170,32 @@ class Competition {
       completedAt: clearCompletedAt ? null : (completedAt ?? this.completedAt),
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+    );
+  }
+
+  /// Returns a copy with updated tournament logo fields inside [scoringConfigJson].
+  Competition copyWithLogo({
+    String? logoKey,
+    String? customLogoPath,
+    bool clearLogo = false,
+    DateTime? updatedAt,
+  }) {
+    final nextConfig = Map<String, dynamic>.from(scoringConfigJson);
+    if (clearLogo) {
+      nextConfig.remove('logoKey');
+      nextConfig.remove('customLogoPath');
+    } else {
+      if (customLogoPath != null && customLogoPath.trim().isNotEmpty) {
+        nextConfig['customLogoPath'] = customLogoPath.trim();
+        nextConfig.remove('logoKey');
+      } else if (logoKey != null && logoKey.trim().isNotEmpty) {
+        nextConfig['logoKey'] = logoKey.trim();
+        nextConfig.remove('customLogoPath');
+      }
+    }
+    return copyWith(
+      scoringConfigJson: nextConfig,
+      updatedAt: updatedAt,
     );
   }
 }

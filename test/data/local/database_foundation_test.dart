@@ -373,8 +373,8 @@ void main() {
     );
   });
 
-  test('enforces SQLite foreign keys, CHECK constraints, and schemaVersion v4', () async {
-    expect(db.schemaVersion, 4);
+  test('enforces SQLite foreign keys, CHECK constraints, and schemaVersion v5', () async {
+    expect(db.schemaVersion, 5);
     final fkResult = await db.customSelect('PRAGMA foreign_keys').getSingle();
     expect(fkResult.data['foreign_keys'], 1);
 
@@ -1018,5 +1018,165 @@ void main() {
     expect(custom1v1.scoreUnitFor(customComp), 'Rounds');
     expect(tekken.defaultScoreUnit, 'Rounds');
     expect(wwe.defaultTiebreakerLabel, 'Overtime');
+  });
+
+  test('migrates v4 SQLite database to v5 adding nullable player avatar_key and preserves avatarKey across backup', () async {
+    final tempDir = await Directory.systemTemp.createTemp('points_table_v4_mig_');
+    addTearDown(() => tempDir.delete(recursive: true));
+    final dbFile = File(p.join(tempDir.path, 'v4.sqlite'));
+
+    final raw = sql.sqlite3.open(dbFile.path);
+    raw.execute('''
+      PRAGMA user_version = 4;
+      CREATE TABLE games (
+        id TEXT PRIMARY KEY NOT NULL,
+        name TEXT NOT NULL,
+        subtitle TEXT NOT NULL,
+        icon_key TEXT NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('active', 'coming_soon', 'disabled')),
+        sort_order INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE TABLE players (
+        id TEXT PRIMARY KEY NOT NULL,
+        display_name TEXT NOT NULL,
+        short_code TEXT NOT NULL,
+        badge_color_key TEXT NOT NULL,
+        is_archived INTEGER NOT NULL DEFAULT 0 CHECK (is_archived IN (0, 1)),
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+      CREATE TABLE competitions (
+        id TEXT PRIMARY KEY NOT NULL,
+        game_id TEXT NOT NULL REFERENCES games(id) ON DELETE RESTRICT,
+        name TEXT NOT NULL,
+        format TEXT NOT NULL CHECK (format IN ('league', 'groups_knockout', 'knockout')),
+        status TEXT NOT NULL CHECK (status IN ('draft', 'active', 'completed', 'archived')),
+        qualification_cutoff INTEGER,
+        scoring_config_json TEXT NOT NULL,
+        completed_at INTEGER,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+      CREATE TABLE competition_participants (
+        id TEXT PRIMARY KEY NOT NULL,
+        competition_id TEXT NOT NULL REFERENCES competitions(id) ON DELETE CASCADE,
+        player_id TEXT NOT NULL REFERENCES players(id) ON DELETE RESTRICT,
+        display_alias TEXT,
+        group_label TEXT,
+        seed INTEGER,
+        status TEXT NOT NULL CHECK (status IN ('active', 'withdrawn')),
+        joined_at INTEGER NOT NULL,
+        UNIQUE(competition_id, player_id)
+      );
+      CREATE TABLE competition_squad_members (
+        id TEXT PRIMARY KEY NOT NULL,
+        competition_id TEXT NOT NULL REFERENCES competitions(id) ON DELETE CASCADE,
+        competition_participant_id TEXT NOT NULL REFERENCES competition_participants(id) ON DELETE CASCADE,
+        player_id TEXT NOT NULL REFERENCES players(id) ON DELETE RESTRICT,
+        role_label TEXT,
+        joined_at INTEGER NOT NULL,
+        UNIQUE(competition_id, player_id)
+      );
+      CREATE TABLE matches (
+        id TEXT PRIMARY KEY NOT NULL,
+        competition_id TEXT NOT NULL REFERENCES competitions(id) ON DELETE CASCADE,
+        stage TEXT NOT NULL CHECK (stage IN ('league', 'group', 'play_in', 'round_of_16', 'quarter_final', 'semi_final', 'final')),
+        round_number INTEGER NOT NULL DEFAULT 1,
+        match_label TEXT,
+        venue_label TEXT,
+        bracket_slot INTEGER,
+        feeder_match1_id TEXT,
+        feeder_match2_id TEXT,
+        status TEXT NOT NULL CHECK (status IN ('scheduled', 'in_progress', 'completed', 'cancelled', 'voided')),
+        scheduled_at INTEGER,
+        played_at INTEGER,
+        notes TEXT,
+        version INTEGER NOT NULL DEFAULT 1,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+      CREATE TABLE match_participants (
+        id TEXT PRIMARY KEY NOT NULL,
+        match_id TEXT NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
+        competition_participant_id TEXT NOT NULL REFERENCES competition_participants(id) ON DELETE RESTRICT,
+        slot INTEGER NOT NULL CHECK (slot >= 1),
+        outcome TEXT CHECK (outcome IS NULL OR outcome IN ('win', 'draw', 'loss')),
+        points_awarded REAL,
+        UNIQUE(match_id, competition_participant_id),
+        UNIQUE(match_id, slot)
+      );
+      CREATE TABLE match_goal_events (
+        id TEXT PRIMARY KEY NOT NULL,
+        match_id TEXT NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
+        competition_id TEXT NOT NULL REFERENCES competitions(id) ON DELETE CASCADE,
+        competition_participant_id TEXT NOT NULL REFERENCES competition_participants(id) ON DELETE CASCADE,
+        scorer_player_id TEXT NOT NULL REFERENCES players(id) ON DELETE RESTRICT,
+        goals INTEGER NOT NULL DEFAULT 0 CHECK (goals >= 0),
+        assists INTEGER NOT NULL DEFAULT 0 CHECK (assists >= 0),
+        updated_at INTEGER NOT NULL,
+        UNIQUE(match_id, scorer_player_id)
+      );
+      CREATE TABLE football_match_details (
+        match_id TEXT PRIMARY KEY NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
+        side1_goals INTEGER NOT NULL DEFAULT 0 CHECK (side1_goals >= 0),
+        side2_goals INTEGER NOT NULL DEFAULT 0 CHECK (side2_goals >= 0),
+        period_label TEXT,
+        minute_mark INTEGER CHECK (minute_mark IS NULL OR minute_mark >= 0),
+        penalties_side1 INTEGER CHECK (penalties_side1 IS NULL OR penalties_side1 >= 0),
+        penalties_side2 INTEGER CHECK (penalties_side2 IS NULL OR penalties_side2 >= 0),
+        updated_at INTEGER NOT NULL
+      );
+      CREATE TABLE point_adjustments (
+        id TEXT PRIMARY KEY NOT NULL,
+        competition_id TEXT NOT NULL REFERENCES competitions(id) ON DELETE CASCADE,
+        competition_participant_id TEXT NOT NULL REFERENCES competition_participants(id) ON DELETE RESTRICT,
+        points_delta REAL NOT NULL,
+        reason TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+      );
+      CREATE TABLE standings_snapshots (
+        competition_id TEXT NOT NULL REFERENCES competitions(id) ON DELETE CASCADE,
+        competition_participant_id TEXT NOT NULL REFERENCES competition_participants(id) ON DELETE CASCADE,
+        rank INTEGER NOT NULL,
+        played INTEGER NOT NULL DEFAULT 0,
+        wins INTEGER NOT NULL DEFAULT 0,
+        draws INTEGER NOT NULL DEFAULT 0,
+        losses INTEGER NOT NULL DEFAULT 0,
+        points REAL NOT NULL DEFAULT 0,
+        recent_form_json TEXT NOT NULL DEFAULT '[]',
+        game_stats_json TEXT NOT NULL DEFAULT '{}',
+        rebuilt_at INTEGER NOT NULL,
+        PRIMARY KEY (competition_id, competition_participant_id)
+      );
+      CREATE TABLE app_settings (
+        key TEXT PRIMARY KEY NOT NULL,
+        value TEXT NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+      INSERT INTO players (id, display_name, short_code, badge_color_key, is_archived, created_at, updated_at)
+      VALUES ('p-old', 'Legacy Player', 'LP', 'primary', 0, 1000, 1000);
+    ''');
+    raw.close();
+
+    final migratedDb = AppDatabase(NativeDatabase(dbFile));
+    addTearDown(() async => migratedDb.close());
+    final migPlayerRepo = DriftPlayerRepository(migratedDb);
+    final migMatchRepo = DriftMatchRepository(migratedDb, detailsRegistry);
+    final migBackupRepo = DriftBackupRepository(migratedDb, gameRegistry, migMatchRepo);
+
+    final loaded = await migPlayerRepo.findById('p-old');
+    expect(loaded, isNotNull);
+    expect(loaded!.avatarKey, isNull);
+
+    await migPlayerRepo.savePlayer(loaded.copyWith(avatarKey: 'striker'));
+    final updated = await migPlayerRepo.findById('p-old');
+    expect(updated!.avatarKey, 'striker');
+
+    final jsonPayload = await migBackupRepo.exportToJson();
+    await migPlayerRepo.savePlayer(updated.copyWith(clearAvatarKey: true));
+    expect((await migPlayerRepo.findById('p-old'))!.avatarKey, isNull);
+
+    await migBackupRepo.restoreFromJson(jsonPayload);
+    expect((await migPlayerRepo.findById('p-old'))!.avatarKey, 'striker');
   });
 }

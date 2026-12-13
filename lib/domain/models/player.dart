@@ -17,6 +17,70 @@ enum BadgeColorKey {
   }
 }
 
+/// Built-in predefined player profile avatars bundled with the app.
+class PredefinedPlayerAvatar {
+  const PredefinedPlayerAvatar({
+    required this.key,
+    required this.label,
+    required this.assetPath,
+  });
+
+  final String key;
+  final String label;
+  final String assetPath;
+
+  static const List<PredefinedPlayerAvatar> presets = [
+    PredefinedPlayerAvatar(
+      key: 'striker',
+      label: 'Striker',
+      assetPath: 'assets/avatars/striker.png',
+    ),
+    PredefinedPlayerAvatar(
+      key: 'gamer',
+      label: 'Pro Gamer',
+      assetPath: 'assets/avatars/gamer.png',
+    ),
+    PredefinedPlayerAvatar(
+      key: 'champion',
+      label: 'Champion',
+      assetPath: 'assets/avatars/champion.png',
+    ),
+    PredefinedPlayerAvatar(
+      key: 'lion',
+      label: 'Lion',
+      assetPath: 'assets/avatars/lion.png',
+    ),
+    PredefinedPlayerAvatar(
+      key: 'ninja',
+      label: 'Ninja',
+      assetPath: 'assets/avatars/ninja.png',
+    ),
+    PredefinedPlayerAvatar(
+      key: 'knight',
+      label: 'Knight',
+      assetPath: 'assets/avatars/knight.png',
+    ),
+    PredefinedPlayerAvatar(
+      key: 'falcon',
+      label: 'Falcon',
+      assetPath: 'assets/avatars/falcon.png',
+    ),
+    PredefinedPlayerAvatar(
+      key: 'wolf',
+      label: 'Wolf',
+      assetPath: 'assets/avatars/wolf.png',
+    ),
+  ];
+
+  static PredefinedPlayerAvatar? findByKey(String? key) {
+    if (key == null || key.trim().isEmpty) return null;
+    for (final preset in presets) {
+      if (preset.key == key) return preset;
+    }
+    return null;
+  }
+}
+
 /// Local player/participant profile. No account or remote identity required.
 class Player {
   const Player({
@@ -24,6 +88,7 @@ class Player {
     required this.displayName,
     required this.shortCode,
     required this.badgeColorKey,
+    this.avatarKey,
     required this.isArchived,
     required this.createdAt,
     required this.updatedAt,
@@ -33,6 +98,7 @@ class Player {
   final String displayName;
   final String shortCode;
   final BadgeColorKey badgeColorKey;
+  final String? avatarKey;
   final bool isArchived;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -58,6 +124,8 @@ class Player {
     String? displayName,
     String? shortCode,
     BadgeColorKey? badgeColorKey,
+    String? avatarKey,
+    bool clearAvatarKey = false,
     bool? isArchived,
     DateTime? updatedAt,
   }) {
@@ -66,6 +134,7 @@ class Player {
       displayName: displayName ?? this.displayName,
       shortCode: shortCode ?? this.shortCode,
       badgeColorKey: badgeColorKey ?? this.badgeColorKey,
+      avatarKey: clearAvatarKey ? null : (avatarKey ?? this.avatarKey),
       isArchived: isArchived ?? this.isArchived,
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,

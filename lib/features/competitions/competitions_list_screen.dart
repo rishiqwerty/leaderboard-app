@@ -8,8 +8,10 @@ import '../../app/router.dart';
 import '../../domain/models/competition.dart';
 import '../../domain/repositories/competition_repository.dart';
 import '../../ui/theme/varsity_cobalt_tokens.dart';
+import '../../ui/widgets/game_icon.dart';
 import '../../ui/widgets/glass_app_bar.dart';
 import '../../ui/widgets/status_pill.dart';
+import '../../ui/widgets/tournament_logo.dart';
 
 class CompetitionsListScreen extends ConsumerStatefulWidget {
   const CompetitionsListScreen({super.key, this.gameId});
@@ -24,6 +26,40 @@ class CompetitionsListScreen extends ConsumerStatefulWidget {
 class _CompetitionsListScreenState
     extends ConsumerState<CompetitionsListScreen> {
   bool _showArchived = false;
+
+  Future<void> _changeTournamentLogo(
+    BuildContext context,
+    Competition comp,
+    IconData fallbackIcon,
+  ) async {
+    final selection = await TournamentLogoPickerSheet.show(
+      context,
+      tournamentName: comp.name,
+      initialLogoKey: comp.logoKey,
+      initialCustomLogoPath: comp.customLogoPath,
+      fallbackIcon: fallbackIcon,
+    );
+    if (selection == null || !mounted) return;
+
+    final updated = comp.copyWithLogo(
+      logoKey: selection.logoKey,
+      customLogoPath: selection.customLogoPath,
+      clearLogo: selection.isEmpty,
+      updatedAt: DateTime.now().toUtc(),
+    );
+    await ref.read(competitionRepositoryProvider).updateCompetition(updated);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            selection.isEmpty
+                ? 'Reset ${comp.name} to default logo.'
+                : 'Updated logo for ${comp.name}.',
+          ),
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -159,6 +195,12 @@ class _CompetitionsListScreenState
                     final item = items[index];
                     final comp = item.competition;
                     final isArchived = comp.status == CompetitionStatus.archived;
+                    final matchingGame = gamesAsync.asData?.value
+                        .where((g) => g.id == comp.gameId)
+                        .firstOrNull;
+                    final fallbackIcon = matchingGame != null
+                        ? iconForGameKey(matchingGame.iconKey)
+                        : Symbols.emoji_events;
 
                     return Container(
                       decoration: BoxDecoration(
@@ -177,6 +219,25 @@ class _CompetitionsListScreenState
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: VarsityCobaltSpacing.gutterLg,
                           vertical: VarsityCobaltSpacing.gutterSm,
+                        ),
+                        leading: Tooltip(
+                          message: 'Change tournament logo',
+                          child: InkWell(
+                            onTap: () => _changeTournamentLogo(
+                              context,
+                              comp,
+                              fallbackIcon,
+                            ),
+                            borderRadius: BorderRadius.circular(
+                              VarsityCobaltRadii.md,
+                            ),
+                            child: TournamentLogo(
+                              logoKey: comp.logoKey,
+                              customLogoPath: comp.customLogoPath,
+                              fallbackIcon: fallbackIcon,
+                              size: 42,
+                            ),
+                          ),
                         ),
                         title: Row(
                           children: [
@@ -207,7 +268,13 @@ class _CompetitionsListScreenState
                         ),
                         trailing: PopupMenuButton<String>(
                           onSelected: (action) async {
-                            if (action == 'archive') {
+                            if (action == 'logo') {
+                              await _changeTournamentLogo(
+                                context,
+                                comp,
+                                fallbackIcon,
+                              );
+                            } else if (action == 'archive') {
                               final updated = comp.copyWith(
                                 status: isArchived
                                     ? CompetitionStatus.active
@@ -220,6 +287,10 @@ class _CompetitionsListScreenState
                             }
                           },
                           itemBuilder: (_) => [
+                            const PopupMenuItem(
+                              value: 'logo',
+                              child: Text('Change logo'),
+                            ),
                             PopupMenuItem(
                               value: 'archive',
                               child: Text(isArchived ? 'Restore' : 'Archive'),

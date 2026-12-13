@@ -12,12 +12,14 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
     required this.title,
     required this.subtitle,
     this.leading,
+    this.titleLeading,
     this.actions = const [],
   });
 
   final String title;
   final String subtitle;
   final Widget? leading;
+  final Widget? titleLeading;
   final List<Widget> actions;
 
   static const double barHeight = 76;
@@ -118,6 +120,10 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
               children: [
                 if (leading != null) ...[
                   leading!,
+                  const SizedBox(width: VarsityCobaltSpacing.gutterSm),
+                ],
+                if (titleLeading != null) ...[
+                  titleLeading!,
                   const SizedBox(width: VarsityCobaltSpacing.gutterSm),
                 ],
                 Expanded(

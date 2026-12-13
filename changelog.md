@@ -4,7 +4,23 @@ All notable project changes should be recorded here in reverse chronological ord
 
 ## Unreleased
 
+### Fixed
+- **Knockout Chart Pan & Zoom Inside Swipeable Workspace Tabs**:
+  - Updated `CompetitionWorkspaceScreen` and `KnockoutBracketTab` (`onChartModeChanged`) so the outer workspace `PageView` switches to `NeverScrollableScrollPhysics` while `KnockoutBracketTab` is in interactive `Chart` mode, preventing horizontal tab-swiping from intercepting `InteractiveViewer` chart panning while preserving tab swiping across `Overview`, `Table`, `Matches`, and `Bracket -> Rounds`.
+
 ### Added
+- **Material You / Dynamic Color (Monet) Support**:
+  - Added `dynamic_color` (`2.1.0`) and `AppAccentPreset.monet` (`Dynamic (Monet)`) in `lib/domain/models/app_settings.dart`, `lib/app/app.dart` (`DynamicColorBuilder`), `lib/ui/theme/varsity_cobalt_theme.dart`, and `lib/features/settings/settings_screen.dart`.
+  - Applies Android 12+ wallpaper-derived primary/tertiary/surface palette while preserving semantic live/win greens (`secondary`) and custom dark surface options (`Pitch Black`, `Midnight Turf`), falling back cleanly to `Varsity Cobalt` on unsupported platforms.
+- **Tournament Logos (Creation, Lists & Workspace)**:
+  - Bundled 5 predefined tournament crest logos under `assets/tournament_logos/` (`trophy`, `shield`, `star`, `flame`, `bolt`) with `PredefinedTournamentLogo` and `Competition.copyWithLogo` in `lib/domain/models/competition.dart` (persisted via `scoringConfigJson['logoKey']` / `['customLogoPath']`, automatically preserved across backups).
+  - Created `TournamentLogo`, `TournamentLogoInlineSelector`, and `TournamentLogoPickerSheet` in `lib/ui/widgets/tournament_logo.dart` supporting both predefined crests and persistent on-device custom image upload via `file_picker`.
+  - Integrated tournament logo selection into `CreateCompetitionScreen`, `CompetitionsListScreen`, and `CompetitionWorkspaceScreen` (`GlassAppBar.titleLeading` & Edit tournament dialog), and displayed logos on `HomeScreen`, `CompetitionsListScreen`, and `CompetitionWorkspaceScreen`.
+- **Predefined Player Profile Images (Players Directory & Avatars)**:
+  - Bundled 8 offline predefined sports/gaming profile avatar PNGs under `assets/avatars/` (`striker`, `gamer`, `champion`, `lion`, `ninja`, `knight`, `falcon`, `wolf`) with `PredefinedPlayerAvatar` definitions in `lib/domain/models/player.dart`.
+  - Added Drift schema `v5` migration (`players.avatar_key` nullable text column) with `v4 → v5` upgrade test and JSON backup/restore persistence in `DriftBackupRepository`.
+  - Updated `ParticipantAvatar` and all participant surfaces (`HomeScreen`, `PlayersScreen`, `CreateCompetitionScreen`, `OverviewTab`, `PointsTableTab`, `ScorekeeperTab`, `KnockoutBracketTab`) to render selected predefined profile images or fall back to 2-letter monogram circles.
+  - Added quick avatar tap + `Change profile image` menu sheet (`_openAvatarPicker`) and inline profile image selector inside `_openPlayerEditor` in `PlayersScreen`.
 - **Phase 3 & 4 — Football Match Lifecycle, 9-Player Knockout Modes & Full UI Integration**:
   - Added Drift schema `v2` migration (`TableMigration(matches)`) expanding `matches.stage` to support `play_in` and `round_of_16` with an automated `v1 → v2` migration test.
   - Implemented 9-player Knockout strategies in `ScheduleGenerator` and `CreateCompetitionScreen`: (1) Change to League mode, (2) Play-In match to decide #8 before Quarter-Finals, and (3) 8-player Quarter-Finals where the highest-scoring QF winner faces the Extra Player in a Wildcard match before Semi-Finals.

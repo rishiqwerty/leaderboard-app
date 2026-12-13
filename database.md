@@ -1,6 +1,6 @@
 # Local Database Design
 
-> Status: **Accepted (Phase 4+)** — Schema v4 implemented in Drift with v1→v2, v2→v3, and v3→v4 migrations.
+> Status: **Accepted (Phase 4+)** — Schema v5 implemented in Drift with v1→v2, v2→v3, v3→v4, and v4→v5 migrations.
 
 ## Scope
 
@@ -53,6 +53,7 @@ games (1) ────────< competitions (N)
 | `display_name` | TEXT | NOT NULL | Player or team display name |
 | `short_code` | TEXT | NOT NULL | 2–3 uppercase chars for circular monogram (`'DU'`, `'CF'`) |
 | `badge_color_key` | TEXT | NOT NULL | Design token color key (`'primary'`, `'secondary'`, `'tertiary'`, `'error'`, `'variant'`) |
+| `avatar_key` | TEXT | NULLABLE | Optional key for bundled predefined profile image (`'striker'`, `'gamer'`, etc.); `NULL` renders monogram |
 | `is_archived` | INTEGER (BOOL) | NOT NULL DEFAULT 0 | Archive instead of hard delete to preserve match history |
 | `created_at` | INTEGER | NOT NULL | UTC epoch millis |
 | `updated_at` | INTEGER | NOT NULL | UTC epoch millis |

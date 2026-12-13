@@ -25,6 +25,7 @@ class Players extends Table {
   TextColumn get displayName => text()();
   TextColumn get shortCode => text()();
   TextColumn get badgeColorKey => text()();
+  TextColumn get avatarKey => text().nullable()();
   BoolColumn get isArchived => boolean().withDefault(const Constant(false))();
   IntColumn get createdAt => integer()();
   IntColumn get updatedAt => integer()();

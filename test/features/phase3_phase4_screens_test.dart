@@ -7,6 +7,8 @@ import 'package:points_table/app/app.dart';
 import 'package:points_table/app/providers.dart';
 import 'package:points_table/data/local/app_database.dart';
 import 'package:points_table/domain/models/app_settings.dart';
+import 'package:points_table/ui/theme/varsity_cobalt_theme.dart';
+import 'package:points_table/ui/theme/varsity_cobalt_tokens.dart';
 import 'package:points_table/ui/widgets/glass_app_bar.dart';
 
 void main() {
@@ -208,6 +210,25 @@ void main() {
 
     expect(find.byType(InteractiveViewer), findsOneWidget);
     expect(find.text('Pinch to zoom · Tap a player to trace their path'), findsOneWidget);
+
+    // Panning horizontally on the knockout chart moves the InteractiveViewer
+    // instead of sliding the parent PageView to another tab.
+    final viewer = tester.widget<InteractiveViewer>(
+      find.byType(InteractiveViewer),
+    );
+    final initialTranslation = viewer.transformationController!.value
+        .getTranslation();
+    await tester.drag(
+      find.byType(InteractiveViewer),
+      const Offset(-140, -60),
+    );
+    await tester.pumpAndSettle();
+
+    final afterTranslation = viewer.transformationController!.value
+        .getTranslation();
+    expect(afterTranslation.x, isNot(equals(initialTranslation.x)));
+    expect(afterTranslation.y, isNot(equals(initialTranslation.y)));
+    expect(find.byType(InteractiveViewer), findsOneWidget);
 
     await tester.tap(find.widgetWithText(FilterChip, 'Alice'));
     await tester.pumpAndSettle();
@@ -930,6 +951,57 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pump();
     expect(popCount, 1);
+
+    await disposeApp(tester, db);
+  });
+
+  testWidgets('Settings persists Dynamic (Monet) preset and theme applies dynamic scheme while keeping semantic greens', (
+    tester,
+  ) async {
+    final db = AppDatabase.inMemory();
+    await pumpMobileApp(tester, db);
+
+    await tester.tap(find.byTooltip('Settings & backup'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Dynamic (Monet)'));
+    await tester.pumpAndSettle();
+
+    final rows = await db.select(db.appSettingsTable).get();
+    expect(
+      rows.any((r) => r.key == 'accent_preset' && r.value == 'monet'),
+      isTrue,
+    );
+    expect(
+      find.text('Wallpaper colors apply on Android 12+; using Varsity Cobalt fallback here.'),
+      findsOneWidget,
+    );
+
+    // Verify VarsityCobaltTheme applies dynamicScheme primary while preserving semantic green & Pitch Black.
+    final monetLightSeed = ColorScheme.fromSeed(
+      seedColor: const Color(0xFFE65100),
+      brightness: Brightness.light,
+    );
+    final monetDarkSeed = ColorScheme.fromSeed(
+      seedColor: const Color(0xFFE65100),
+      brightness: Brightness.dark,
+    );
+
+    final lightTheme = VarsityCobaltTheme.light(
+      accent: AppAccentPreset.monet,
+      dynamicScheme: monetLightSeed,
+    );
+    expect(lightTheme.colorScheme.primary, monetLightSeed.primary);
+    expect(lightTheme.colorScheme.secondary, VarsityCobaltColors.lightSecondary);
+
+    final darkPitchBlackTheme = VarsityCobaltTheme.dark(
+      accent: AppAccentPreset.monet,
+      darkSurface: AppDarkSurfaceStyle.pitchBlack,
+      dynamicScheme: monetDarkSeed,
+    );
+    expect(darkPitchBlackTheme.colorScheme.primary, monetDarkSeed.primary);
+    expect(darkPitchBlackTheme.colorScheme.secondary, VarsityCobaltColors.darkSecondary);
+    expect(darkPitchBlackTheme.colorScheme.surface, const Color(0xFF000000));
 
     await disposeApp(tester, db);
   });

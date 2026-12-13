@@ -502,6 +502,7 @@ class _LiveSpotlightCard extends StatelessWidget {
                       ParticipantAvatar(
                         shortCode: p1.player.shortCode,
                         colorKey: p1.player.badgeColorKey,
+                        avatarKey: p1.player.avatarKey,
                         size: 40,
                       ),
                     const SizedBox(height: VarsityCobaltSpacing.gutterXs),
@@ -566,6 +567,7 @@ class _LiveSpotlightCard extends StatelessWidget {
                       ParticipantAvatar(
                         shortCode: p2.player.shortCode,
                         colorKey: p2.player.badgeColorKey,
+                        avatarKey: p2.player.avatarKey,
                         size: 40,
                       ),
                     const SizedBox(height: VarsityCobaltSpacing.gutterXs),
@@ -725,6 +727,7 @@ class _TopFourTableCard extends StatelessWidget {
                           ParticipantAvatar(
                             shortCode: profile.player.shortCode,
                             colorKey: profile.player.badgeColorKey,
+                            avatarKey: profile.player.avatarKey,
                             size: 24,
                           ),
                           const SizedBox(width: VarsityCobaltSpacing.gutterSm),
@@ -947,6 +950,7 @@ class _WinnerTrophyCard extends StatelessWidget {
                   ParticipantAvatar(
                     shortCode: winner.profile.player.shortCode,
                     colorKey: winner.profile.player.badgeColorKey,
+                    avatarKey: winner.profile.player.avatarKey,
                     size: 44,
                   ),
                   const SizedBox(width: VarsityCobaltSpacing.gutterMd),
@@ -1082,6 +1086,7 @@ class _WinnerTrophyCard extends StatelessWidget {
               ParticipantAvatar(
                 shortCode: winner.profile.player.shortCode,
                 colorKey: winner.profile.player.badgeColorKey,
+                avatarKey: winner.profile.player.avatarKey,
                 size: 42,
               ),
             ],

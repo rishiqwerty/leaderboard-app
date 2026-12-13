@@ -17,6 +17,7 @@ import '../../games/football/football_module.dart';
 import '../../ui/theme/varsity_cobalt_tokens.dart';
 import '../../ui/widgets/glass_app_bar.dart';
 import '../../ui/widgets/participant_avatar.dart';
+import '../../ui/widgets/tournament_logo.dart';
 
 class _DraftSquadMember {
   const _DraftSquadMember({required this.player, required this.isNewPlayer});
@@ -76,6 +77,8 @@ class _CreateCompetitionScreenState
   bool _hasConfirmedOddChoice = false;
   int? _scoreLockHours = 12;
   int _groupsKoCutoff = 4;
+  String? _selectedLogoKey;
+  String? _customLogoPath;
   BadgeColorKey _inlineColor = BadgeColorKey.primary;
   final List<_DraftParticipant> _participants = [];
   final List<_DraftSquadMember> _draftSquad = [];
@@ -247,15 +250,75 @@ class _CreateCompetitionScreenState
           ],
           const SizedBox(height: VarsityCobaltSpacing.gutterMd),
 
-          // Tournament Name
-          TextField(
-            controller: _nameCtrl,
-            textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(
-              labelText: 'Tournament Name',
-              hintText: 'e.g. Weekend Champions Cup',
-              border: OutlineInputBorder(),
-            ),
+          // Tournament Logo + Name Row
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Tooltip(
+                message: 'Choose tournament logo',
+                child: InkWell(
+                  onTap: () async {
+                    final selection = await TournamentLogoPickerSheet.show(
+                      context,
+                      tournamentName: _nameCtrl.text.trim().isEmpty
+                          ? 'New tournament'
+                          : _nameCtrl.text.trim(),
+                      initialLogoKey: _selectedLogoKey,
+                      initialCustomLogoPath: _customLogoPath,
+                      fallbackIcon: Symbols.emoji_events,
+                    );
+                    if (selection != null && mounted) {
+                      setState(() {
+                        _selectedLogoKey = selection.logoKey;
+                        _customLogoPath = selection.customLogoPath;
+                      });
+                    }
+                  },
+                  borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      TournamentLogo(
+                        logoKey: _selectedLogoKey,
+                        customLogoPath: _customLogoPath,
+                        fallbackIcon: Symbols.emoji_events,
+                        size: 52,
+                      ),
+                      Positioned(
+                        right: -4,
+                        bottom: -4,
+                        child: Container(
+                          width: 20,
+                          height: 20,
+                          decoration: BoxDecoration(
+                            color: scheme.surfaceContainerLowest,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: scheme.outlineVariant),
+                          ),
+                          child: Icon(
+                            Symbols.add_photo_alternate,
+                            size: 12,
+                            color: scheme.primary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: VarsityCobaltSpacing.gutterMd),
+              Expanded(
+                child: TextField(
+                  controller: _nameCtrl,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(
+                    labelText: 'Tournament Name',
+                    hintText: 'e.g. Weekend Champions Cup',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: VarsityCobaltSpacing.gutterLg),
 
@@ -550,6 +613,7 @@ class _CreateCompetitionScreenState
                             avatar: ParticipantAvatar(
                               shortCode: player.shortCode,
                               colorKey: player.badgeColorKey,
+                              avatarKey: player.avatarKey,
                               size: 22,
                             ),
                             label: Text(player.displayName),
@@ -605,6 +669,7 @@ class _CreateCompetitionScreenState
                           ? Player.deriveShortCode(item.entryTitle)
                           : item.player.shortCode,
                       colorKey: item.player.badgeColorKey,
+                      avatarKey: _isTeamSport ? null : item.player.avatarKey,
                     ),
                     title: Text(
                       item.entryTitle,
@@ -838,6 +903,7 @@ class _CreateCompetitionScreenState
                           avatar: ParticipantAvatar(
                             shortCode: player.shortCode,
                             colorKey: player.badgeColorKey,
+                            avatarKey: player.avatarKey,
                             size: 22,
                           ),
                           label: Text(player.displayName),
@@ -877,6 +943,7 @@ class _CreateCompetitionScreenState
                   avatar: ParticipantAvatar(
                     shortCode: member.player.shortCode,
                     colorKey: member.player.badgeColorKey,
+                    avatarKey: member.player.avatarKey,
                     size: 20,
                   ),
                   label: Text(
@@ -1255,7 +1322,12 @@ class _CreateCompetitionScreenState
         scoreUnit: _selectedGameId == Custom1v1Module.gameSlug
             ? _customScoreUnit
             : null,
-      ).toJson()..['scoreLockHours'] = _scoreLockHours;
+      ).toJson()
+        ..['scoreLockHours'] = _scoreLockHours
+        ..addAll({
+          if (_selectedLogoKey != null) 'logoKey': _selectedLogoKey,
+          if (_customLogoPath != null) 'customLogoPath': _customLogoPath,
+        });
 
       final compParticipants = <CompetitionParticipant>[
         for (var i = 0; i < _participants.length; i++)

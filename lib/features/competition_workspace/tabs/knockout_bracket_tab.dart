@@ -21,12 +21,14 @@ class KnockoutBracketTab extends StatefulWidget {
     required this.profiles,
     required this.matches,
     required this.onOpenMatch,
+    this.onChartModeChanged,
   });
 
   final Competition competition;
   final List<ParticipantProfile> profiles;
   final List<MatchWithDetails<dynamic>> matches;
   final ValueChanged<String?> onOpenMatch;
+  final ValueChanged<bool>? onChartModeChanged;
 
   @override
   State<KnockoutBracketTab> createState() => _KnockoutBracketTabState();
@@ -124,8 +126,13 @@ class _KnockoutBracketTabState extends State<KnockoutBracketTab> {
                     ),
                   ],
                   selected: {_viewMode},
-                  onSelectionChanged: (sel) =>
-                      setState(() => _viewMode = sel.first),
+                  onSelectionChanged: (sel) {
+                    final next = sel.first;
+                    setState(() => _viewMode = next);
+                    widget.onChartModeChanged?.call(
+                      next == _BracketViewMode.chart,
+                    );
+                  },
                 ),
               ),
               if (_viewMode == _BracketViewMode.chart) ...[
@@ -354,6 +361,7 @@ class _KnockoutBracketTabState extends State<KnockoutBracketTab> {
                           avatar: ParticipantAvatar(
                             shortCode: profile.player.shortCode,
                             colorKey: profile.player.badgeColorKey,
+                            avatarKey: profile.player.avatarKey,
                             size: 20,
                           ),
                           label: Text(profile.primaryLabel),
@@ -779,6 +787,7 @@ class _ChartPlayerSlot extends StatelessWidget {
               ParticipantAvatar(
                 shortCode: profile!.player.shortCode,
                 colorKey: profile!.player.badgeColorKey,
+                avatarKey: profile!.player.avatarKey,
                 size: 20,
               ),
               const SizedBox(width: 6),
@@ -960,6 +969,7 @@ class _TieParticipantRow extends StatelessWidget {
             ParticipantAvatar(
               shortCode: profile!.player.shortCode,
               colorKey: profile!.player.badgeColorKey,
+              avatarKey: profile!.player.avatarKey,
               size: 24,
             ),
             const SizedBox(width: VarsityCobaltSpacing.gutterSm),

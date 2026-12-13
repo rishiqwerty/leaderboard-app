@@ -3,56 +3,87 @@ import 'package:flutter/material.dart';
 import '../../domain/models/player.dart';
 import '../theme/varsity_cobalt_tokens.dart';
 
-/// 2-letter monogram circle matching the Varsity Cobalt player/team badges.
+/// Player/team circular avatar displaying either a selected predefined
+/// profile image or a 2-letter monogram circle matching Varsity Cobalt tokens.
 class ParticipantAvatar extends StatelessWidget {
   const ParticipantAvatar({
     super.key,
     required this.shortCode,
     required this.colorKey,
+    this.avatarKey,
     this.size = 36,
   });
 
   final String shortCode;
   final BadgeColorKey colorKey;
+  final String? avatarKey;
   final double size;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final (bg, fg) = switch (colorKey) {
-      BadgeColorKey.primary => (scheme.primary, scheme.onPrimary),
-      BadgeColorKey.secondary => (
-          scheme.secondaryContainer,
-          scheme.onSecondaryContainer,
-        ),
-      BadgeColorKey.tertiary => (
-          scheme.tertiaryContainer,
-          scheme.onTertiaryContainer,
-        ),
-      BadgeColorKey.error => (scheme.errorContainer, scheme.onErrorContainer),
-      BadgeColorKey.variant => (
-          scheme.surfaceContainerHighest,
-          scheme.onSurfaceVariant,
-        ),
-    };
+    final preset = PredefinedPlayerAvatar.findByKey(avatarKey);
 
-    return Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: bg,
-        shape: BoxShape.circle,
-      ),
-      child: Text(
-        shortCode.toUpperCase(),
-        style: VarsityCobaltTypography.monoSm.copyWith(
-          color: fg,
-          fontSize: size <= 28 ? 10 : 12,
-          fontWeight: FontWeight.w600,
+    Widget buildMonogram() {
+      final (bg, fg) = switch (colorKey) {
+        BadgeColorKey.primary => (scheme.primary, scheme.onPrimary),
+        BadgeColorKey.secondary => (
+            scheme.secondaryContainer,
+            scheme.onSecondaryContainer,
+          ),
+        BadgeColorKey.tertiary => (
+            scheme.tertiaryContainer,
+            scheme.onTertiaryContainer,
+          ),
+        BadgeColorKey.error => (scheme.errorContainer, scheme.onErrorContainer),
+        BadgeColorKey.variant => (
+            scheme.surfaceContainerHighest,
+            scheme.onSurfaceVariant,
+          ),
+      };
+
+      return Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: bg,
+          shape: BoxShape.circle,
         ),
-      ),
-    );
+        child: Text(
+          shortCode.toUpperCase(),
+          style: VarsityCobaltTypography.monoSm.copyWith(
+            color: fg,
+            fontSize: size <= 28 ? 10 : 12,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      );
+    }
+
+    if (preset != null) {
+      return Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: scheme.outlineVariant.withValues(alpha: 0.55),
+            width: 1,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Image.asset(
+          preset.assetPath,
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => buildMonogram(),
+        ),
+      );
+    }
+
+    return buildMonogram();
   }
 }
 

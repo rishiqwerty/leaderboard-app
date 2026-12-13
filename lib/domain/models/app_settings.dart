@@ -18,6 +18,7 @@ enum AppThemeMode {
 /// User-selectable color accent preset in Settings.
 enum AppAccentPreset {
   varsityCobalt('varsity_cobalt', 'Varsity Cobalt'),
+  monet('monet', 'Dynamic (Monet)'),
   pitchEmerald('pitch_emerald', 'Pitch Emerald'),
   crimsonDerby('crimson_derby', 'Crimson Derby'),
   floodlightAmber('floodlight_amber', 'Floodlight Amber'),

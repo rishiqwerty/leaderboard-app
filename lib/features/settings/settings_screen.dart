@@ -14,6 +14,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../app/providers.dart';
 import '../../domain/models/app_settings.dart';
 import '../../domain/models/validation_result.dart';
+import '../../ui/theme/monet_color_builder.dart';
 import '../../ui/theme/varsity_cobalt_theme.dart';
 import '../../ui/theme/varsity_cobalt_tokens.dart';
 import '../../ui/widgets/glass_app_bar.dart';
@@ -117,33 +118,64 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
                 const SizedBox(height: VarsityCobaltSpacing.gutterSm),
-                Wrap(
-                  spacing: VarsityCobaltSpacing.gutterSm,
-                  runSpacing: VarsityCobaltSpacing.gutterSm,
-                  children: AppAccentPreset.values.map((preset) {
-                    final selected = preset == currentAccent;
-                    final swatch = VarsityCobaltTheme.accentPreviewColor(
-                      preset,
-                      isDark: isDark,
-                    );
-                    return ChoiceChip(
-                      avatar: Container(
-                        width: 14,
-                        height: 14,
-                        decoration: BoxDecoration(
-                          color: swatch,
-                          shape: BoxShape.circle,
+                MonetColorBuilder(
+                  builder: (context, lightDynamic, darkDynamic) {
+                    final monetScheme = isDark ? darkDynamic : lightDynamic;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Wrap(
+                          spacing: VarsityCobaltSpacing.gutterSm,
+                          runSpacing: VarsityCobaltSpacing.gutterSm,
+                          children: AppAccentPreset.values.map((preset) {
+                            final selected = preset == currentAccent;
+                            final isMonet = preset == AppAccentPreset.monet;
+                            final swatch = VarsityCobaltTheme.accentPreviewColor(
+                              preset,
+                              isDark: isDark,
+                              dynamicColor: monetScheme?.primary,
+                            );
+                            return ChoiceChip(
+                              avatar: isMonet && monetScheme == null
+                                  ? Icon(
+                                      Symbols.auto_awesome,
+                                      size: 15,
+                                      color: selected
+                                          ? scheme.onSecondaryContainer
+                                          : scheme.primary,
+                                    )
+                                  : Container(
+                                      width: 14,
+                                      height: 14,
+                                      decoration: BoxDecoration(
+                                        color: swatch,
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                              label: Text(preset.label),
+                              selected: selected,
+                              onSelected: (_) {
+                                ref
+                                    .read(settingsRepositoryProvider)
+                                    .setAccentPreset(preset);
+                              },
+                            );
+                          }).toList(),
                         ),
-                      ),
-                      label: Text(preset.label),
-                      selected: selected,
-                      onSelected: (_) {
-                        ref
-                            .read(settingsRepositoryProvider)
-                            .setAccentPreset(preset);
-                      },
+                        if (currentAccent == AppAccentPreset.monet) ...[
+                          const SizedBox(height: VarsityCobaltSpacing.gutterXs),
+                          Text(
+                            monetScheme != null
+                                ? 'Adapting to your Android Material You wallpaper palette.'
+                                : 'Wallpaper colors apply on Android 12+; using Varsity Cobalt fallback here.',
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                          ),
+                        ],
+                      ],
                     );
-                  }).toList(),
+                  },
                 ),
                 const SizedBox(height: VarsityCobaltSpacing.gutterLg),
                 Text(

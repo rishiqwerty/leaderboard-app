@@ -73,12 +73,18 @@ abstract final class VarsityCobaltTheme {
   static Color accentPreviewColor(
     AppAccentPreset preset, {
     bool isDark = false,
+    Color? dynamicColor,
   }) {
     return switch (preset) {
       AppAccentPreset.varsityCobalt =>
         isDark
             ? VarsityCobaltColors.darkPrimary
             : VarsityCobaltColors.lightPrimary,
+      AppAccentPreset.monet =>
+        dynamicColor ??
+            (isDark
+                ? VarsityCobaltColors.darkPrimary
+                : VarsityCobaltColors.lightPrimary),
       AppAccentPreset.pitchEmerald =>
         isDark ? const Color(0xFF72E8B5) : const Color(0xFF006C4A),
       AppAccentPreset.crimsonDerby =>
@@ -97,9 +103,48 @@ abstract final class VarsityCobaltTheme {
   static ThemeData light({
     AppAccentPreset accent = AppAccentPreset.varsityCobalt,
     AppAppearanceExtension appearance = const AppAppearanceExtension(),
+    ColorScheme? dynamicScheme,
   }) {
+    if (accent == AppAccentPreset.monet && dynamicScheme != null) {
+      final monetScheme = ColorScheme(
+        brightness: Brightness.light,
+        primary: dynamicScheme.primary,
+        onPrimary: dynamicScheme.onPrimary,
+        primaryContainer: dynamicScheme.primaryContainer,
+        onPrimaryContainer: dynamicScheme.onPrimaryContainer,
+        secondary: VarsityCobaltColors.lightSecondary,
+        onSecondary: VarsityCobaltColors.lightOnSecondary,
+        secondaryContainer: VarsityCobaltColors.lightSecondaryContainer,
+        onSecondaryContainer: VarsityCobaltColors.lightOnSecondaryContainer,
+        tertiary: dynamicScheme.tertiary,
+        onTertiary: dynamicScheme.onTertiary,
+        tertiaryContainer: dynamicScheme.tertiaryContainer,
+        onTertiaryContainer: dynamicScheme.onTertiaryContainer,
+        error: VarsityCobaltColors.lightError,
+        onError: VarsityCobaltColors.lightOnError,
+        errorContainer: VarsityCobaltColors.lightErrorContainer,
+        onErrorContainer: VarsityCobaltColors.lightOnErrorContainer,
+        surface: dynamicScheme.surface,
+        onSurface: dynamicScheme.onSurface,
+        surfaceDim: dynamicScheme.surfaceDim,
+        surfaceBright: dynamicScheme.surfaceBright,
+        surfaceContainerLowest: dynamicScheme.surfaceContainerLowest,
+        surfaceContainerLow: dynamicScheme.surfaceContainerLow,
+        surfaceContainer: dynamicScheme.surfaceContainer,
+        surfaceContainerHigh: dynamicScheme.surfaceContainerHigh,
+        surfaceContainerHighest: dynamicScheme.surfaceContainerHighest,
+        onSurfaceVariant: dynamicScheme.onSurfaceVariant,
+        outline: dynamicScheme.outline,
+        outlineVariant: dynamicScheme.outlineVariant,
+        inverseSurface: dynamicScheme.inverseSurface,
+        onInverseSurface: dynamicScheme.onInverseSurface,
+        inversePrimary: dynamicScheme.inversePrimary,
+      );
+      return _buildTheme(monetScheme, appearance);
+    }
+
     final (primary, primaryContainer, onPrimaryContainer) = switch (accent) {
-      AppAccentPreset.varsityCobalt => (
+      AppAccentPreset.varsityCobalt || AppAccentPreset.monet => (
         VarsityCobaltColors.lightPrimary,
         VarsityCobaltColors.lightPrimaryContainer,
         VarsityCobaltColors.lightOnPrimaryContainer,
@@ -178,57 +223,67 @@ abstract final class VarsityCobaltTheme {
     AppAccentPreset accent = AppAccentPreset.varsityCobalt,
     AppDarkSurfaceStyle darkSurface = AppDarkSurfaceStyle.slate,
     AppAppearanceExtension appearance = const AppAppearanceExtension(),
+    ColorScheme? dynamicScheme,
   }) {
+    final useMonet = accent == AppAccentPreset.monet && dynamicScheme != null;
     final (
       primary,
       onPrimary,
       primaryContainer,
       onPrimaryContainer,
-    ) = switch (accent) {
-      AppAccentPreset.varsityCobalt => (
-        VarsityCobaltColors.darkPrimary,
-        VarsityCobaltColors.darkOnPrimary,
-        VarsityCobaltColors.darkPrimaryContainer,
-        VarsityCobaltColors.darkOnPrimaryContainer,
-      ),
-      AppAccentPreset.pitchEmerald => (
-        const Color(0xFF72E8B5),
-        const Color(0xFF003825),
-        const Color(0xFF0D6B4A),
-        const Color(0xFFD8FFF0),
-      ),
-      AppAccentPreset.crimsonDerby => (
-        const Color(0xFFFFB3B4),
-        const Color(0xFF5F0812),
-        const Color(0xFF8C1924),
-        const Color(0xFFFFE0E2),
-      ),
-      AppAccentPreset.floodlightAmber => (
-        const Color(0xFFFFC178),
-        const Color(0xFF4F1F00),
-        const Color(0xFF8A3A00),
-        const Color(0xFFFFE8D6),
-      ),
-      AppAccentPreset.royalViolet => (
-        const Color(0xFFD0BCFF),
-        const Color(0xFF381E72),
-        const Color(0xFF5B39AC),
-        const Color(0xFFEDE7F6),
-      ),
-      AppAccentPreset.electricCyan => (
-        const Color(0xFF7AD7F0),
-        const Color(0xFF003544),
-        const Color(0xFF00648C),
-        const Color(0xFFE0F7FA),
-      ),
-      AppAccentPreset.magentaStrike => (
-        const Color(0xFFFFB1E8),
-        const Color(0xFF57003A),
-        const Color(0xFF961168),
-        const Color(0xFFFFE4F4),
-      ),
-    };
+    ) = useMonet
+        ? (
+            dynamicScheme.primary,
+            dynamicScheme.onPrimary,
+            dynamicScheme.primaryContainer,
+            dynamicScheme.onPrimaryContainer,
+          )
+        : switch (accent) {
+            AppAccentPreset.varsityCobalt || AppAccentPreset.monet => (
+              VarsityCobaltColors.darkPrimary,
+              VarsityCobaltColors.darkOnPrimary,
+              VarsityCobaltColors.darkPrimaryContainer,
+              VarsityCobaltColors.darkOnPrimaryContainer,
+            ),
+            AppAccentPreset.pitchEmerald => (
+              const Color(0xFF72E8B5),
+              const Color(0xFF003825),
+              const Color(0xFF0D6B4A),
+              const Color(0xFFD8FFF0),
+            ),
+            AppAccentPreset.crimsonDerby => (
+              const Color(0xFFFFB3B4),
+              const Color(0xFF5F0812),
+              const Color(0xFF8C1924),
+              const Color(0xFFFFE0E2),
+            ),
+            AppAccentPreset.floodlightAmber => (
+              const Color(0xFFFFC178),
+              const Color(0xFF4F1F00),
+              const Color(0xFF8A3A00),
+              const Color(0xFFFFE8D6),
+            ),
+            AppAccentPreset.royalViolet => (
+              const Color(0xFFD0BCFF),
+              const Color(0xFF381E72),
+              const Color(0xFF5B39AC),
+              const Color(0xFFEDE7F6),
+            ),
+            AppAccentPreset.electricCyan => (
+              const Color(0xFF7AD7F0),
+              const Color(0xFF003544),
+              const Color(0xFF00648C),
+              const Color(0xFFE0F7FA),
+            ),
+            AppAccentPreset.magentaStrike => (
+              const Color(0xFFFFB1E8),
+              const Color(0xFF57003A),
+              const Color(0xFF961168),
+              const Color(0xFFFFE4F4),
+            ),
+          };
 
+    final useMonetSurface = useMonet && darkSurface == AppDarkSurfaceStyle.slate;
     final (
       surface,
       surfaceDim,
@@ -237,35 +292,45 @@ abstract final class VarsityCobaltTheme {
       container,
       containerHigh,
       containerHighest,
-    ) = switch (darkSurface) {
-      AppDarkSurfaceStyle.slate => (
-        VarsityCobaltColors.darkSurface,
-        VarsityCobaltColors.darkSurfaceDim,
-        VarsityCobaltColors.darkSurfaceContainerLowest,
-        VarsityCobaltColors.darkSurfaceContainerLow,
-        VarsityCobaltColors.darkSurfaceContainer,
-        VarsityCobaltColors.darkSurfaceContainerHigh,
-        VarsityCobaltColors.darkSurfaceContainerHighest,
-      ),
-      AppDarkSurfaceStyle.pitchBlack => (
-        const Color(0xFF000000),
-        const Color(0xFF000000),
-        const Color(0xFF0B0D12),
-        const Color(0xFF10131A),
-        const Color(0xFF161A24),
-        const Color(0xFF1D222E),
-        const Color(0xFF262C3B),
-      ),
-      AppDarkSurfaceStyle.midnightTurf => (
-        const Color(0xFF06110D),
-        const Color(0xFF040B08),
-        const Color(0xFF0D1B16),
-        const Color(0xFF12231D),
-        const Color(0xFF182C25),
-        const Color(0xFF20372F),
-        const Color(0xFF28433A),
-      ),
-    };
+    ) = useMonetSurface
+        ? (
+            dynamicScheme.surface,
+            dynamicScheme.surfaceDim,
+            dynamicScheme.surfaceContainerLowest,
+            dynamicScheme.surfaceContainerLow,
+            dynamicScheme.surfaceContainer,
+            dynamicScheme.surfaceContainerHigh,
+            dynamicScheme.surfaceContainerHighest,
+          )
+        : switch (darkSurface) {
+            AppDarkSurfaceStyle.slate => (
+              VarsityCobaltColors.darkSurface,
+              VarsityCobaltColors.darkSurfaceDim,
+              VarsityCobaltColors.darkSurfaceContainerLowest,
+              VarsityCobaltColors.darkSurfaceContainerLow,
+              VarsityCobaltColors.darkSurfaceContainer,
+              VarsityCobaltColors.darkSurfaceContainerHigh,
+              VarsityCobaltColors.darkSurfaceContainerHighest,
+            ),
+            AppDarkSurfaceStyle.pitchBlack => (
+              const Color(0xFF000000),
+              const Color(0xFF000000),
+              const Color(0xFF0B0D12),
+              const Color(0xFF10131A),
+              const Color(0xFF161A24),
+              const Color(0xFF1D222E),
+              const Color(0xFF262C3B),
+            ),
+            AppDarkSurfaceStyle.midnightTurf => (
+              const Color(0xFF06110D),
+              const Color(0xFF040B08),
+              const Color(0xFF0D1B16),
+              const Color(0xFF12231D),
+              const Color(0xFF182C25),
+              const Color(0xFF20372F),
+              const Color(0xFF28433A),
+            ),
+          };
 
     final colorScheme = ColorScheme(
       brightness: Brightness.dark,
@@ -277,29 +342,43 @@ abstract final class VarsityCobaltTheme {
       onSecondary: VarsityCobaltColors.darkOnSecondary,
       secondaryContainer: VarsityCobaltColors.darkSecondaryContainer,
       onSecondaryContainer: VarsityCobaltColors.darkOnSecondaryContainer,
-      tertiary: VarsityCobaltColors.darkTertiary,
-      onTertiary: VarsityCobaltColors.darkOnTertiary,
-      tertiaryContainer: VarsityCobaltColors.darkTertiaryContainer,
-      onTertiaryContainer: VarsityCobaltColors.darkOnTertiaryContainer,
+      tertiary: useMonet ? dynamicScheme.tertiary : VarsityCobaltColors.darkTertiary,
+      onTertiary: useMonet ? dynamicScheme.onTertiary : VarsityCobaltColors.darkOnTertiary,
+      tertiaryContainer: useMonet
+          ? dynamicScheme.tertiaryContainer
+          : VarsityCobaltColors.darkTertiaryContainer,
+      onTertiaryContainer: useMonet
+          ? dynamicScheme.onTertiaryContainer
+          : VarsityCobaltColors.darkOnTertiaryContainer,
       error: VarsityCobaltColors.darkError,
       onError: VarsityCobaltColors.darkOnError,
       errorContainer: VarsityCobaltColors.darkErrorContainer,
       onErrorContainer: VarsityCobaltColors.darkOnErrorContainer,
       surface: surface,
-      onSurface: VarsityCobaltColors.darkOnSurface,
+      onSurface: useMonetSurface ? dynamicScheme.onSurface : VarsityCobaltColors.darkOnSurface,
       surfaceDim: surfaceDim,
-      surfaceBright: VarsityCobaltColors.darkSurfaceBright,
+      surfaceBright: useMonetSurface ? dynamicScheme.surfaceBright : VarsityCobaltColors.darkSurfaceBright,
       surfaceContainerLowest: containerLowest,
       surfaceContainerLow: containerLow,
       surfaceContainer: container,
       surfaceContainerHigh: containerHigh,
       surfaceContainerHighest: containerHighest,
-      onSurfaceVariant: VarsityCobaltColors.darkOnSurfaceVariant,
-      outline: VarsityCobaltColors.darkOutline,
-      outlineVariant: VarsityCobaltColors.darkOutlineVariant,
-      inverseSurface: VarsityCobaltColors.darkInverseSurface,
-      onInverseSurface: VarsityCobaltColors.darkInverseOnSurface,
-      inversePrimary: VarsityCobaltColors.darkInversePrimary,
+      onSurfaceVariant: useMonetSurface
+          ? dynamicScheme.onSurfaceVariant
+          : VarsityCobaltColors.darkOnSurfaceVariant,
+      outline: useMonetSurface ? dynamicScheme.outline : VarsityCobaltColors.darkOutline,
+      outlineVariant: useMonetSurface
+          ? dynamicScheme.outlineVariant
+          : VarsityCobaltColors.darkOutlineVariant,
+      inverseSurface: useMonetSurface
+          ? dynamicScheme.inverseSurface
+          : VarsityCobaltColors.darkInverseSurface,
+      onInverseSurface: useMonetSurface
+          ? dynamicScheme.onInverseSurface
+          : VarsityCobaltColors.darkInverseOnSurface,
+      inversePrimary: useMonet
+          ? dynamicScheme.inversePrimary
+          : VarsityCobaltColors.darkInversePrimary,
     );
 
     return _buildTheme(colorScheme, appearance);

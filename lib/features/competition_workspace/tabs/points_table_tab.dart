@@ -312,6 +312,7 @@ class _PointsTableTabState extends ConsumerState<PointsTableTab> {
                                   ParticipantAvatar(
                                     shortCode: profile.player.shortCode,
                                     colorKey: profile.player.badgeColorKey,
+                                    avatarKey: profile.player.avatarKey,
                                     size: 24,
                                   ),
                                   const SizedBox(
@@ -646,6 +647,7 @@ class _PointsTableTabState extends ConsumerState<PointsTableTab> {
                   ParticipantAvatar(
                     shortCode: profile.player.shortCode,
                     colorKey: profile.player.badgeColorKey,
+                    avatarKey: profile.player.avatarKey,
                     size: 40,
                   ),
                   const SizedBox(width: VarsityCobaltSpacing.gutterMd),

@@ -20,6 +20,7 @@ import '../../ui/widgets/game_icon.dart';
 import '../../ui/widgets/glass_app_bar.dart';
 import '../../ui/widgets/participant_avatar.dart';
 import '../../ui/widgets/status_pill.dart';
+import '../../ui/widgets/tournament_logo.dart';
 
 /// Home Hub matching `docs/design/home_sports_recent_games/code.html`.
 class HomeScreen extends ConsumerStatefulWidget {
@@ -251,6 +252,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ),
                         child: Row(
                           children: [
+                            TournamentLogo(
+                              logoKey: item.competition.logoKey,
+                              customLogoPath: item.competition.customLogoPath,
+                              fallbackIcon: iconForGameKey(
+                                gamesAsync.asData?.value
+                                        .where(
+                                          (g) => g.id == item.competition.gameId,
+                                        )
+                                        .firstOrNull
+                                        ?.iconKey ??
+                                    'sports_esports',
+                              ),
+                              size: 40,
+                            ),
+                            const SizedBox(width: VarsityCobaltSpacing.gutterMd),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -451,12 +467,33 @@ class _StarterOrActiveTournamentCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                latest == null
-                    ? 'Start your first tournament'
-                    : latest.competition.name,
-                style: textTheme.headlineMedium?.copyWith(color: Colors.white),
-              ),
+              if (latest != null && latest.competition.hasLogo) ...[
+                Row(
+                  children: [
+                    TournamentLogo(
+                      logoKey: latest.competition.logoKey,
+                      customLogoPath: latest.competition.customLogoPath,
+                      size: 40,
+                      borderColor: Colors.white.withValues(alpha: 0.3),
+                    ),
+                    const SizedBox(width: VarsityCobaltSpacing.gutterMd),
+                    Expanded(
+                      child: Text(
+                        latest.competition.name,
+                        style: textTheme.headlineMedium?.copyWith(
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ] else
+                Text(
+                  latest == null
+                      ? 'Start your first tournament'
+                      : latest.competition.name,
+                  style: textTheme.headlineMedium?.copyWith(color: Colors.white),
+                ),
               const SizedBox(height: VarsityCobaltSpacing.gutterXs),
               Text(
                 latest == null
@@ -579,11 +616,20 @@ class _FeaturedRecentMatchCard extends ConsumerWidget {
             children: [
               Row(
                 children: [
-                  Icon(
-                    gameIcon,
-                    size: 16,
-                    color: scheme.secondaryContainer,
-                  ),
+                  if (comp != null && comp.hasLogo)
+                    TournamentLogo(
+                      logoKey: comp.logoKey,
+                      customLogoPath: comp.customLogoPath,
+                      fallbackIcon: gameIcon,
+                      size: 22,
+                      borderColor: Colors.white.withValues(alpha: 0.3),
+                    )
+                  else
+                    Icon(
+                      gameIcon,
+                      size: 16,
+                      color: scheme.secondaryContainer,
+                    ),
                   const SizedBox(width: VarsityCobaltSpacing.gutterXs),
                   Expanded(
                     child: Text(
@@ -612,6 +658,7 @@ class _FeaturedRecentMatchCard extends ConsumerWidget {
                     ParticipantAvatar(
                       shortCode: p1?.player.shortCode ?? 'P1',
                       colorKey: p1?.player.badgeColorKey ?? BadgeColorKey.secondary,
+                      avatarKey: p1?.player.avatarKey,
                     ),
                     const SizedBox(height: VarsityCobaltSpacing.gutterXs),
                     ParticipantNameLabel(
@@ -668,6 +715,7 @@ class _FeaturedRecentMatchCard extends ConsumerWidget {
                     ParticipantAvatar(
                       shortCode: p2?.player.shortCode ?? 'P2',
                       colorKey: p2?.player.badgeColorKey ?? BadgeColorKey.tertiary,
+                      avatarKey: p2?.player.avatarKey,
                     ),
                     const SizedBox(height: VarsityCobaltSpacing.gutterXs),
                     ParticipantNameLabel(

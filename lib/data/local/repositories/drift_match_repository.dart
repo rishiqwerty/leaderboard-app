@@ -481,6 +481,7 @@ class DriftMatchRepository implements MatchRepository {
           displayName: p.displayName,
           shortCode: p.shortCode,
           badgeColorKey: BadgeColorKey.fromValue(p.badgeColorKey),
+          avatarKey: p.avatarKey,
           isArchived: p.isArchived,
           createdAt: DateTime.fromMillisecondsSinceEpoch(p.createdAt, isUtc: true),
           updatedAt: DateTime.fromMillisecondsSinceEpoch(p.updatedAt, isUtc: true),

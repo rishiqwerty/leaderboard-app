@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../domain/models/app_settings.dart';
+import '../ui/theme/monet_color_builder.dart';
 import '../ui/theme/varsity_cobalt_theme.dart';
 import 'providers.dart';
 import 'router.dart';
@@ -42,17 +43,26 @@ class _PointsTableAppState extends ConsumerState<PointsTableApp> {
       winnerDesign: settings?.winnerDesign ?? AppWinnerDesign.trophyHero,
     );
 
-    return MaterialApp.router(
-      title: 'Points Table',
-      debugShowCheckedModeBanner: false,
-      theme: VarsityCobaltTheme.light(accent: accent, appearance: appearance),
-      darkTheme: VarsityCobaltTheme.dark(
-        accent: accent,
-        darkSurface: darkSurface,
-        appearance: appearance,
-      ),
-      themeMode: themeMode,
-      routerConfig: _router,
+    return MonetColorBuilder(
+      builder: (context, lightDynamic, darkDynamic) {
+        return MaterialApp.router(
+          title: 'Points Table',
+          debugShowCheckedModeBanner: false,
+          theme: VarsityCobaltTheme.light(
+            accent: accent,
+            appearance: appearance,
+            dynamicScheme: lightDynamic,
+          ),
+          darkTheme: VarsityCobaltTheme.dark(
+            accent: accent,
+            darkSurface: darkSurface,
+            appearance: appearance,
+            dynamicScheme: darkDynamic,
+          ),
+          themeMode: themeMode,
+          routerConfig: _router,
+        );
+      },
     );
   }
 }

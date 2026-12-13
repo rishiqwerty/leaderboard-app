@@ -12,7 +12,9 @@ import '../../domain/models/standings.dart';
 import '../../ui/theme/varsity_cobalt_theme.dart';
 import '../../ui/theme/varsity_cobalt_tokens.dart';
 import '../../ui/widgets/confetti_burst.dart';
+import '../../ui/widgets/game_icon.dart';
 import '../../ui/widgets/glass_app_bar.dart';
+import '../../ui/widgets/tournament_logo.dart';
 import 'tabs/knockout_bracket_tab.dart';
 import 'tabs/overview_tab.dart';
 import 'tabs/points_table_tab.dart';
@@ -41,6 +43,7 @@ class _CompetitionWorkspaceScreenState
   late final PageController _pageController;
   String? _selectedMatchId;
   String? _confettiTriggerKey;
+  bool _isBracketChartMode = false;
 
   @override
   void initState() {
@@ -60,6 +63,7 @@ class _CompetitionWorkspaceScreenState
     setState(() {
       _selectedMatchId = matchId;
       _currentTab = 2; // Matches / Scorekeeper tab
+      _isBracketChartMode = false;
     });
     if (_pageController.hasClients && _pageController.page?.round() != 2) {
       _pageController.animateToPage(
@@ -72,7 +76,12 @@ class _CompetitionWorkspaceScreenState
 
   void _switchTab(int index) {
     final target = index.clamp(0, 3);
-    setState(() => _currentTab = target);
+    setState(() {
+      _currentTab = target;
+      if (target != 3) {
+        _isBracketChartMode = false;
+      }
+    });
     if (_pageController.hasClients && _pageController.page?.round() != target) {
       _pageController.animateToPage(
         target,
@@ -82,51 +91,145 @@ class _CompetitionWorkspaceScreenState
     }
   }
 
-  Future<void> _openEditNameDialog(Competition competition) async {
-    final controller = TextEditingController(text: competition.name);
-    final updatedName = await showDialog<String>(
-      context: context,
-      builder: (dialogCtx) => AlertDialog(
-        title: const Text('Edit tournament name'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(
-            labelText: 'Tournament Name',
-            border: OutlineInputBorder(),
+  Future<void> _openLogoPicker(
+    Competition competition,
+    IconData fallbackIcon,
+  ) async {
+    final selection = await TournamentLogoPickerSheet.show(
+      context,
+      tournamentName: competition.name,
+      initialLogoKey: competition.logoKey,
+      initialCustomLogoPath: competition.customLogoPath,
+      fallbackIcon: fallbackIcon,
+    );
+    if (selection == null || !mounted) return;
+
+    await ref.read(competitionRepositoryProvider).updateCompetition(
+          competition.copyWithLogo(
+            logoKey: selection.logoKey,
+            customLogoPath: selection.customLogoPath,
+            clearLogo: selection.isEmpty,
+            updatedAt: DateTime.now().toUtc(),
+          ),
+        );
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            selection.isEmpty
+                ? 'Reset tournament logo to default.'
+                : 'Updated tournament logo.',
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(),
-            child: const Text('Cancel'),
+      );
+    }
+  }
+
+  Future<void> _openEditNameDialog(
+    Competition competition, {
+    IconData fallbackIcon = Symbols.emoji_events,
+  }) async {
+    final controller = TextEditingController(text: competition.name);
+    var logoKey = competition.logoKey;
+    var customLogoPath = competition.customLogoPath;
+    var logoChanged = false;
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (dialogCtx, setDialogState) => AlertDialog(
+          title: const Text('Edit tournament'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  TournamentLogo(
+                    logoKey: logoKey,
+                    customLogoPath: customLogoPath,
+                    fallbackIcon: fallbackIcon,
+                    size: 44,
+                  ),
+                  const SizedBox(width: VarsityCobaltSpacing.gutterMd),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        final selection = await TournamentLogoPickerSheet.show(
+                          dialogCtx,
+                          tournamentName: controller.text.trim().isEmpty
+                              ? competition.name
+                              : controller.text.trim(),
+                          initialLogoKey: logoKey,
+                          initialCustomLogoPath: customLogoPath,
+                          fallbackIcon: fallbackIcon,
+                        );
+                        if (selection != null && dialogCtx.mounted) {
+                          setDialogState(() {
+                            logoKey = selection.logoKey;
+                            customLogoPath = selection.customLogoPath;
+                            logoChanged = true;
+                          });
+                        }
+                      },
+                      icon: const Icon(Symbols.image, size: 16),
+                      label: const Text('Change logo'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: VarsityCobaltSpacing.gutterMd),
+              TextField(
+                controller: controller,
+                autofocus: true,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(
+                  labelText: 'Tournament Name',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
           ),
-          FilledButton(
-            onPressed: () {
-              final trimmed = controller.text.trim();
-              if (trimmed.isNotEmpty) {
-                Navigator.of(dialogCtx).pop(trimmed);
-              }
-            },
-            child: const Text('Save'),
-          ),
-        ],
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogCtx).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final trimmed = controller.text.trim();
+                if (trimmed.isNotEmpty) {
+                  Navigator.of(dialogCtx).pop(true);
+                }
+              },
+              child: const Text('Save'),
+            ),
+          ],
+        ),
       ),
     );
 
-    if (updatedName != null && updatedName != competition.name && mounted) {
-      await ref
-          .read(competitionRepositoryProvider)
-          .updateCompetition(
-            competition.copyWith(
-              name: updatedName,
-              updatedAt: DateTime.now().toUtc(),
-            ),
-          );
+    final updatedName = controller.text.trim();
+    if (saved == true &&
+        mounted &&
+        (updatedName != competition.name || logoChanged)) {
+      var next = competition.copyWith(
+        name: updatedName,
+        updatedAt: DateTime.now().toUtc(),
+      );
+      if (logoChanged) {
+        next = next.copyWithLogo(
+          logoKey: logoKey,
+          customLogoPath: customLogoPath,
+          clearLogo: (logoKey == null || logoKey!.isEmpty) &&
+              (customLogoPath == null || customLogoPath!.isEmpty),
+          updatedAt: DateTime.now().toUtc(),
+        );
+      }
+      await ref.read(competitionRepositoryProvider).updateCompetition(next);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Renamed tournament to "$updatedName".')),
+          SnackBar(content: Text('Updated "$updatedName".')),
         );
       }
     }
@@ -210,6 +313,7 @@ class _CompetitionWorkspaceScreenState
         }
 
         final sportName = module.displayTitleFor(competition);
+        final sportIcon = iconForGameKey(module.definition.iconKey);
         final subtitle = switch (_currentTab) {
           0 => '$sportName · Overview',
           1 => '$sportName · Points Table',
@@ -230,11 +334,30 @@ class _CompetitionWorkspaceScreenState
                   tooltip: 'Back to all sports',
                   onPressed: () => context.pop(),
                 ),
+                titleLeading: competition.hasLogo
+                    ? Tooltip(
+                        message: 'Change tournament logo',
+                        child: InkWell(
+                          onTap: () => _openLogoPicker(competition, sportIcon),
+                          borderRadius:
+                              BorderRadius.circular(VarsityCobaltRadii.sm),
+                          child: TournamentLogo(
+                            logoKey: competition.logoKey,
+                            customLogoPath: competition.customLogoPath,
+                            fallbackIcon: sportIcon,
+                            size: 32,
+                          ),
+                        ),
+                      )
+                    : null,
                 actions: [
                   GlassCircleButton(
                     icon: Symbols.edit,
                     tooltip: 'Edit tournament name',
-                    onPressed: () => _openEditNameDialog(competition),
+                    onPressed: () => _openEditNameDialog(
+                      competition,
+                      fallbackIcon: sportIcon,
+                    ),
                   ),
                   const SizedBox(width: VarsityCobaltSpacing.gutterXs),
                   GlassCircleButton(
@@ -250,12 +373,19 @@ class _CompetitionWorkspaceScreenState
                     MediaQuery.paddingOf(context).top + GlassAppBar.barHeight,
                 child: PageView(
                   controller: _pageController,
-                physics: const BouncingScrollPhysics(),
-                onPageChanged: (idx) {
-                  if (_currentTab != idx) {
-                    setState(() => _currentTab = idx);
-                  }
-                },
+                  physics: (_currentTab == 3 && _isBracketChartMode)
+                      ? const NeverScrollableScrollPhysics()
+                      : const BouncingScrollPhysics(),
+                  onPageChanged: (idx) {
+                    if (_currentTab != idx) {
+                      setState(() {
+                        _currentTab = idx;
+                        if (idx != 3) {
+                          _isBracketChartMode = false;
+                        }
+                      });
+                    }
+                  },
                 children: [
                   OverviewTab(
                     key: const ValueKey('overview'),
@@ -265,7 +395,10 @@ class _CompetitionWorkspaceScreenState
                     standings: standings,
                     matches: matches,
                     winner: winner,
-                    onEditName: () => _openEditNameDialog(competition),
+                    onEditName: () => _openEditNameDialog(
+                      competition,
+                      fallbackIcon: sportIcon,
+                    ),
                     onViewFullTable: () => _switchTab(1),
                     onViewBracket: () => _switchTab(3),
                     onOpenMatch: _openScorekeeperForMatch,
@@ -291,6 +424,11 @@ class _CompetitionWorkspaceScreenState
                     profiles: profiles,
                     matches: matches,
                     onOpenMatch: _openScorekeeperForMatch,
+                    onChartModeChanged: (isChart) {
+                      if (_isBracketChartMode != isChart) {
+                        setState(() => _isBracketChartMode = isChart);
+                      }
+                    },
                   ),
                 ],
                 ),

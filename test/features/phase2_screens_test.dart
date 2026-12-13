@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +8,7 @@ import 'package:points_table/app/app.dart';
 import 'package:points_table/app/providers.dart';
 import 'package:points_table/data/local/app_database.dart';
 import 'package:points_table/domain/models/app_settings.dart';
+import 'package:points_table/ui/widgets/tournament_logo.dart';
 
 void main() {
   Future<void> pumpApp(WidgetTester tester, AppDatabase db) async {
@@ -46,6 +49,18 @@ void main() {
 
     expect(find.text('Ali Hassan'), findsOneWidget);
     expect(find.text('AH'), findsOneWidget);
+
+    // Change predefined profile image directly from Players directory.
+    await tester.tap(find.byTooltip('Change profile image'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Choose profile image'), findsOneWidget);
+    await tester.tap(find.text('Striker'));
+    await tester.pumpAndSettle();
+
+    final savedPlayers = await db.select(db.players).get();
+    expect(savedPlayers.single.avatarKey, 'striker');
+    expect(find.byType(Image), findsOneWidget);
 
     await disposeApp(tester, db);
   });
@@ -146,6 +161,85 @@ void main() {
 
     final matches = await db.select(db.matches).get();
     expect(matches.length, 1);
+
+    await disposeApp(tester, db);
+  });
+
+  testWidgets('Create competition selects a tournament logo and workspace/list allow updating it', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    final db = AppDatabase.inMemory();
+    await pumpApp(tester, db);
+
+    await tester.tap(find.text('New'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Tournament Name'),
+      'Logo Cup',
+    );
+    await tester.tap(find.byTooltip('Choose tournament logo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Choose tournament logo'), findsOneWidget);
+    await tester.tap(find.text('Golden Cup'));
+    await tester.pumpAndSettle();
+
+    final addIcon = find.byIcon(Symbols.person_add);
+    final nameField = find.widgetWithText(TextField, 'New player name');
+    for (final name in ['Leo', 'Max']) {
+      await tester.dragUntilVisible(
+        nameField,
+        find.byType(ListView),
+        const Offset(0, -160),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(nameField, name);
+      await tester.ensureVisible(addIcon);
+      await tester.pumpAndSettle();
+      await tester.tap(addIcon);
+      await tester.pumpAndSettle();
+    }
+
+    final createBtn = find.widgetWithText(
+      FilledButton,
+      'Create Tournament & Generate Fixtures',
+    );
+    await tester.dragUntilVisible(
+      createBtn,
+      find.byType(ListView),
+      const Offset(0, -300),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(createBtn);
+    await tester.pumpAndSettle();
+
+    final savedComp = (await db.select(db.competitions).get()).single;
+    final config = jsonDecode(savedComp.scoringConfigJson) as Map<String, dynamic>;
+    expect(config['logoKey'], 'trophy');
+    expect(find.byType(TournamentLogo), findsWidgets);
+
+    // Open tournament workspace and update its logo from the top-bar logo control.
+    await tester.tap(find.text('Open Tournament'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Change tournament logo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Choose tournament logo'), findsOneWidget);
+
+    await tester.tap(find.text('Varsity Shield'));
+    await tester.pumpAndSettle();
+
+    final updatedComp = (await db.select(db.competitions).get()).single;
+    final updatedConfig =
+        jsonDecode(updatedComp.scoringConfigJson) as Map<String, dynamic>;
+    expect(updatedConfig['logoKey'], 'shield');
 
     await disposeApp(tester, db);
   });

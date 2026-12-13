@@ -1224,6 +1224,7 @@ class _StepperBox extends StatelessWidget {
             ParticipantAvatar(
               shortCode: profile!.player.shortCode,
               colorKey: profile!.player.badgeColorKey,
+              avatarKey: profile!.player.avatarKey,
               size: 36,
             ),
           const SizedBox(height: VarsityCobaltSpacing.gutterSm),

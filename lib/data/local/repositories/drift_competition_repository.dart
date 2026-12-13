@@ -138,6 +138,7 @@ class DriftCompetitionRepository implements CompetitionRepository {
                       : player.shortCode.trim().toUpperCase(),
                 ),
                 badgeColorKey: Value(player.badgeColorKey.value),
+                avatarKey: Value(player.avatarKey),
                 isArchived: Value(player.isArchived),
                 createdAt: Value(player.createdAt.millisecondsSinceEpoch),
                 updatedAt: Value(player.updatedAt.millisecondsSinceEpoch),
@@ -349,6 +350,7 @@ class DriftCompetitionRepository implements CompetitionRepository {
               displayName: p.displayName,
               shortCode: p.shortCode,
               badgeColorKey: BadgeColorKey.fromValue(p.badgeColorKey),
+              avatarKey: p.avatarKey,
               isArchived: p.isArchived,
               createdAt: DateTime.fromMillisecondsSinceEpoch(
                 p.createdAt,
@@ -513,6 +515,7 @@ class DriftCompetitionRepository implements CompetitionRepository {
         displayName: p.displayName,
         shortCode: p.shortCode,
         badgeColorKey: BadgeColorKey.fromValue(p.badgeColorKey),
+        avatarKey: p.avatarKey,
         isArchived: p.isArchived,
         createdAt: DateTime.fromMillisecondsSinceEpoch(p.createdAt, isUtc: true),
         updatedAt: DateTime.fromMillisecondsSinceEpoch(p.updatedAt, isUtc: true),
