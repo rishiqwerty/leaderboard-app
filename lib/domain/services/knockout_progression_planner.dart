@@ -91,26 +91,49 @@ class KnockoutProgressionPlanner {
       }
     }
 
-    // 2. Option 3 ("Best Round-1 Winner vs Extra Player") for 5 or 9 players.
+    // 2. Option 3 ("Best Round-1 Winner vs Extra") for any non-power-of-two bracket.
     String? redirectedMatchId;
     MatchRecord? wildcardMatch;
     if (competition.format == CompetitionFormat.knockout &&
         koConfig.nineStrategy == KnockoutNineStrategy.bestWinnerVsExtra) {
-      final qfs = matches
-          .where((m) => m.stage == MatchStage.quarterFinal)
+      final r16 = matches
+          .where((m) => m.stage == MatchStage.roundOf16 && m.roundNumber == 1)
           .toList()
         ..sort((a, b) => (a.bracketSlot ?? 0).compareTo(b.bracketSlot ?? 0));
-      final openingRound = qfs.isNotEmpty
-          ? qfs
-          : (matches
-                .where((m) => m.stage == MatchStage.semiFinal && m.roundNumber == 1)
-                .toList()
-              ..sort((a, b) => (a.bracketSlot ?? 0).compareTo(b.bracketSlot ?? 0)));
+      final qfs = matches
+          .where((m) => m.stage == MatchStage.quarterFinal && m.roundNumber == 1)
+          .toList()
+        ..sort((a, b) => (a.bracketSlot ?? 0).compareTo(b.bracketSlot ?? 0));
+      final sfs = matches
+          .where((m) => m.stage == MatchStage.semiFinal && m.roundNumber == 1)
+          .toList()
+        ..sort((a, b) => (a.bracketSlot ?? 0).compareTo(b.bracketSlot ?? 0));
+      final openingRound = r16.isNotEmpty
+          ? r16
+          : (qfs.isNotEmpty ? qfs : sfs);
+
       wildcardMatch = matches
-          .where((m) => m.stage == MatchStage.playIn && m.roundNumber == 2)
-          .firstOrNull;
+              .where(
+                (m) =>
+                    m.stage == MatchStage.playIn &&
+                    (m.matchLabel?.startsWith('Wildcard') == true ||
+                        m.notes?.contains('Wildcard') == true),
+              )
+              .firstOrNull ??
+          matches
+              .where((m) => m.stage == MatchStage.playIn && m.roundNumber == 2)
+              .firstOrNull;
 
       if (openingRound.isNotEmpty && wildcardMatch != null) {
+        final existingWcParts = participantsByMatch[wildcardMatch.id] ?? const [];
+        final slot2FromFeeder = wildcardMatch.feederMatch2Id != null
+            ? winnerOf(matchById[wildcardMatch.feederMatch2Id])
+            : koConfig.extraParticipantId ??
+                existingWcParts
+                    .where((p) => p.slot == 2)
+                    .firstOrNull
+                    ?.competitionParticipantId;
+
         final allOpeningCompleted =
             openingRound.every((m) => m.status == MatchStatus.completed);
         if (allOpeningCompleted) {
@@ -143,26 +166,18 @@ class KnockoutProgressionPlanner {
             _recordUpdateIfSafe(
               updates: updates,
               match: wildcardMatch,
-              existingParts: participantsByMatch[wildcardMatch.id] ?? const [],
+              existingParts: existingWcParts,
               slot1: bestWinnerId,
-              slot2: koConfig.extraParticipantId ??
-                  (participantsByMatch[wildcardMatch.id] ?? const [])
-                      .where((p) => p.slot == 2)
-                      .firstOrNull
-                      ?.competitionParticipantId,
+              slot2: slot2FromFeeder,
             );
           }
         } else {
           _recordUpdateIfSafe(
             updates: updates,
             match: wildcardMatch,
-            existingParts: participantsByMatch[wildcardMatch.id] ?? const [],
+            existingParts: existingWcParts,
             slot1: null,
-            slot2: koConfig.extraParticipantId ??
-                (participantsByMatch[wildcardMatch.id] ?? const [])
-                    .where((p) => p.slot == 2)
-                    .firstOrNull
-                    ?.competitionParticipantId,
+            slot2: slot2FromFeeder,
           );
         }
       }
@@ -172,6 +187,7 @@ class KnockoutProgressionPlanner {
     final orderedMatches = [...matches]
       ..sort((a, b) => a.roundNumber.compareTo(b.roundNumber));
     for (final m in orderedMatches) {
+      if (m.id == wildcardMatch?.id) continue;
       if (m.feederMatch1Id == null && m.feederMatch2Id == null) continue;
 
       final existingParts = participantsByMatch[m.id] ?? const [];

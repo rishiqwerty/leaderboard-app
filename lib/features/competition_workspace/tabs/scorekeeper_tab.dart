@@ -1005,6 +1005,11 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
                           assists: current.assists,
                           cpId: profile.participant.id,
                         );
+                        if (slot == 1 && _homeGoals > 0) {
+                          _homeGoals--;
+                        } else if (slot == 2 && _awayGoals > 0) {
+                          _awayGoals--;
+                        }
                       });
                     },
                     onPlus: () {

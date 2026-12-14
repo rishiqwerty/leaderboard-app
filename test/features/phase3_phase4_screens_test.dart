@@ -874,6 +874,11 @@ void main() {
       find.byType(ListView),
       const Offset(0, -240),
     );
+    await Scrollable.ensureVisible(
+      tester.element(createBtn),
+      alignment: 0.5,
+    );
+    await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
     await tester.tap(createBtn);
     await tester.pumpAndSettle();
@@ -1006,6 +1011,262 @@ void main() {
     expect(darkPitchBlackTheme.colorScheme.primary, monetDarkSeed.primary);
     expect(darkPitchBlackTheme.colorScheme.secondary, VarsityCobaltColors.darkSecondary);
     expect(darkPitchBlackTheme.colorScheme.surface, const Color(0xFF000000));
+
+    await disposeApp(tester, db);
+  });
+
+  testWidgets('Required inputs show inline validation warnings on Create screen', (
+    tester,
+  ) async {
+    final db = AppDatabase.inMemory();
+    await pumpMobileApp(tester, db);
+
+    await tester.tap(find.text('New'));
+    await tester.pumpAndSettle();
+
+    // Tapping Add with empty player name shows inline field warning.
+    await tester.ensureVisible(find.byIcon(Symbols.person_add));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Symbols.person_add));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter a player name before adding.'), findsWidgets);
+
+    // Tapping Create with empty Tournament Name shows inline Required warning.
+    final createBtn = find.widgetWithText(
+      FilledButton,
+      'Create Tournament & Generate Fixtures',
+    );
+    await tester.dragUntilVisible(
+      createBtn,
+      find.byType(ListView),
+      const Offset(0, -240),
+    );
+    await Scrollable.ensureVisible(
+      tester.element(createBtn),
+      alignment: 0.5,
+    );
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await tester.tap(createBtn);
+    await tester.pumpAndSettle();
+    expect(find.text('Required'), findsWidgets);
+    expect(find.text('Tournament name is required.'), findsWidgets);
+
+    // Fill name -> submit with <2 players warns about minimum players.
+    await tester.drag(find.byType(ListView), const Offset(0, 600));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Tournament Name'),
+      'Validation Cup',
+    );
+    await tester.dragUntilVisible(
+      createBtn,
+      find.byType(ListView),
+      const Offset(0, -240),
+    );
+    await Scrollable.ensureVisible(
+      tester.element(createBtn),
+      alignment: 0.5,
+    );
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await tester.tap(createBtn);
+    await tester.pumpAndSettle();
+    expect(find.text('Add at least 2 players to create the tournament.'), findsOneWidget);
+
+    await disposeApp(tester, db);
+  });
+
+  testWidgets('7-fighter Fighting 1v1 Knockout offers full strategy options and modal prompt', (
+    tester,
+  ) async {
+    final db = AppDatabase.inMemory();
+    await pumpMobileApp(tester, db);
+
+    await tester.tap(find.text('New'));
+    await tester.pumpAndSettle();
+
+    // Switch to Fighting 1v1 (Tekken).
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Fighting 1v1').last);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Tournament Name'),
+      'Iron Fist 7',
+    );
+    await tester.tap(find.text('Knockout'));
+    await tester.pumpAndSettle();
+
+    final addIcon = find.byIcon(Symbols.person_add);
+    final nameField = find.widgetWithText(TextField, 'New player name');
+    for (var i = 1; i <= 7; i++) {
+      await tester.dragUntilVisible(
+        nameField,
+        find.byType(ListView),
+        const Offset(0, -160),
+      );
+      await Scrollable.ensureVisible(
+        tester.element(nameField),
+        alignment: 0.45,
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(nameField, 'Fighter $i');
+      await Scrollable.ensureVisible(
+        tester.element(addIcon),
+        alignment: 0.45,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(addIcon);
+      await tester.pumpAndSettle();
+    }
+
+    await tester.drag(find.byType(ListView), const Offset(0, 400));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('7 fighters in Knockout — choose how to proceed'),
+      findsOneWidget,
+    );
+    expect(find.text('3 Play-Ins'), findsOneWidget);
+    expect(find.text('Best Winner vs Extra'), findsOneWidget);
+    expect(find.text('Round-1 Byes'), findsOneWidget);
+
+    final createBtn = find.widgetWithText(
+      FilledButton,
+      'Create Tournament & Generate Fixtures',
+    );
+    await tester.dragUntilVisible(
+      createBtn,
+      find.byType(ListView),
+      const Offset(0, -300),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(createBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.text('1. Change to League Mode (Round-Robin)'), findsOneWidget);
+    expect(find.text('2. 3 Play-In matches to decide Semis'), findsOneWidget);
+    expect(find.text('3. Knockout + Top-Scoring Winner vs Extra'), findsOneWidget);
+    expect(find.text('4. Standard Knockout with Round-1 Byes'), findsOneWidget);
+
+    final useFormatBtn = find.text('Use Selected Knockout Format');
+    await tester.ensureVisible(useFormatBtn);
+    await tester.pumpAndSettle();
+    await tester.tap(useFormatBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Iron Fist 7'), findsWidgets);
+
+    await disposeApp(tester, db);
+  });
+
+  testWidgets('Scorekeeper player goal minus stepper decrements actual team goals', (
+    tester,
+  ) async {
+    final db = AppDatabase.inMemory();
+    await pumpMobileApp(tester, db);
+
+    await tester.tap(find.text('New'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Football (Team Squads)').last);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Tournament Name'),
+      'Decrement Sync Cup',
+    );
+
+    await tester.dragUntilVisible(
+      find.widgetWithText(TextField, 'Team Name'),
+      find.byType(ListView),
+      const Offset(0, -180),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Team Name'),
+      'Red United',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Add squad player'),
+      'Atul',
+    );
+    await tester.tap(find.text('Squad +'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Add Team'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add Team'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Team Name'),
+      'Blue City',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Add squad player'),
+      'Sagar',
+    );
+    await tester.tap(find.text('Squad +'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Add Team'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add Team'));
+    await tester.pumpAndSettle();
+
+    final createBtn = find.widgetWithText(
+      FilledButton,
+      'Create Tournament & Generate Fixtures',
+    );
+    await tester.dragUntilVisible(
+      createBtn,
+      find.byType(ListView),
+      const Offset(0, -240),
+    );
+    await Scrollable.ensureVisible(
+      tester.element(createBtn),
+      alignment: 0.5,
+    );
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await tester.tap(createBtn);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Open Tournament'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Matches'));
+    await tester.pumpAndSettle();
+
+    final gHeader = find.text('PLAYER GOALS & ASSISTS (OPTIONAL)');
+    await tester.ensureVisible(gHeader);
+    await tester.pumpAndSettle();
+    final playerCard = find.ancestor(
+      of: gHeader,
+      matching: find.byType(Container),
+    ).first;
+    final miniPlus = find.descendant(
+      of: playerCard,
+      matching: find.byIcon(Symbols.add),
+    );
+    final miniMinus = find.descendant(
+      of: playerCard,
+      matching: find.byIcon(Symbols.remove),
+    );
+
+    // Increment Atul G twice -> Logged: 2 / 2 goals.
+    await tester.tap(miniPlus.first);
+    await tester.pumpAndSettle();
+    await tester.tap(miniPlus.first);
+    await tester.pumpAndSettle();
+    expect(find.text('Logged: 2 / 2 goals'), findsOneWidget);
+
+    // Decrement Atul G once -> Actual team goals drops to 1 as well.
+    await tester.tap(miniMinus.first);
+    await tester.pumpAndSettle();
+    expect(find.text('Logged: 1 / 1 goals'), findsOneWidget);
 
     await disposeApp(tester, db);
   });

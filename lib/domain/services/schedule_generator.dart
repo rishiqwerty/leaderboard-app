@@ -3,16 +3,16 @@ import '../models/game_definition.dart';
 import '../models/match_record.dart';
 import '../models/validation_result.dart';
 
-/// Strategy chosen when a Knockout tournament has 9 participants.
+/// Strategy chosen when a Knockout tournament has a non-power-of-two number of participants (e.g. 3, 5, 6, 7, 9...).
 enum KnockoutNineStrategy {
-  /// User selects 2 participants to play an extra Play-In match for the #8 QF spot.
+  /// Play-In match(es) narrow participants to a clean power-of-two main bracket.
   playInForEighth('play_in_for_eighth'),
 
-  /// 8 participants play Quarters; the highest-scoring QF winner faces the 9th Extra Player
-  /// in a Wildcard match before Semi-Finals.
+  /// Power-of-two main pool plays Round 1; top-scoring winner faces Extra challenger
+  /// in a Wildcard match before advancing.
   bestWinnerVsExtra('best_winner_vs_extra'),
 
-  /// Standard 16-slot Round of 16 bracket with top-seed byes.
+  /// Standard power-of-two bracket with automatic top-seed Round-1 byes.
   standardByes('standard_byes');
 
   const KnockoutNineStrategy(this.value);
@@ -33,12 +33,14 @@ class KnockoutBracketConfig {
     this.playInParticipant1Id,
     this.playInParticipant2Id,
     this.extraParticipantId,
+    this.directByeParticipantId,
   });
 
   final KnockoutNineStrategy nineStrategy;
   final String? playInParticipant1Id;
   final String? playInParticipant2Id;
   final String? extraParticipantId;
+  final String? directByeParticipantId;
 
   factory KnockoutBracketConfig.fromCompetition(Competition competition) {
     final raw = competition.scoringConfigJson['knockoutConfig'];
@@ -50,6 +52,7 @@ class KnockoutBracketConfig {
       playInParticipant1Id: raw['playInParticipant1Id'] as String?,
       playInParticipant2Id: raw['playInParticipant2Id'] as String?,
       extraParticipantId: raw['extraParticipantId'] as String?,
+      directByeParticipantId: raw['directByeParticipantId'] as String?,
     );
   }
 
@@ -60,6 +63,8 @@ class KnockoutBracketConfig {
         if (playInParticipant2Id != null)
           'playInParticipant2Id': playInParticipant2Id,
         if (extraParticipantId != null) 'extraParticipantId': extraParticipantId,
+        if (directByeParticipantId != null)
+          'directByeParticipantId': directByeParticipantId,
       };
 }
 
@@ -270,7 +275,7 @@ class ScheduleGenerator {
     }
 
     final koConfig = KnockoutBracketConfig.fromCompetition(competition);
-    if (participants.length == 5 || participants.length == 9) {
+    if (isNonPowerOfTwoCount(participants.length)) {
       if (koConfig.nineStrategy == KnockoutNineStrategy.playInForEighth) {
         return _generateOddPlayInBracket(
           competitionId: competition.id,
@@ -299,9 +304,21 @@ class ScheduleGenerator {
     );
   }
 
-  /// Option 2 for 5 or 9 players:
-  /// 2 selected players play a Play-In match for the last bracket spot (#4 or #8);
-  /// remaining 3 or 7 players fill Semis (for 5) or Quarters (for 9) with 0 byes.
+  /// True when [count] >= 3 and is not a clean power of 2 (e.g. 3, 5, 6, 7, 9..15).
+  static bool isNonPowerOfTwoCount(int count) =>
+      count >= 3 && (count & (count - 1)) != 0;
+
+  /// Largest power of 2 strictly less than [count] (for [count] >= 3).
+  static int lowerPowerOfTwo(int count) {
+    var p = 2;
+    while (p * 2 < count) {
+      p *= 2;
+    }
+    return p;
+  }
+
+  /// Option 2 for any non-power-of-two participant count >= 3:
+  /// Runs `extra = n - lowerPow2` Play-In match(es) so the main bracket has zero byes.
   List<GeneratedMatch> _generateOddPlayInBracket({
     required String competitionId,
     required List<CompetitionParticipant> participants,
@@ -309,68 +326,41 @@ class ScheduleGenerator {
     required String Function() idFactory,
     required DateTime now,
   }) {
-    final isFive = participants.length == 5;
+    final n = participants.length;
+    final targetSize = lowerPowerOfTwo(n);
+    final extra = n - targetSize;
+    final directCount = targetSize - extra;
     final byId = {for (final p in participants) p.id: p};
-    final p1 = byId[config.playInParticipant1Id] ??
-        participants[participants.length - 2];
-    final p2 = byId[config.playInParticipant2Id] ?? participants.last;
-    if (p1.id == p2.id) {
-      throw const DomainValidationException(
-        'Select two distinct players for the Play-In match.',
-        code: 'invalid_play_in_pair',
-      );
-    }
 
-    final remaining = participants
-        .where((p) => p.id != p1.id && p.id != p2.id)
-        .toList()
+    final sorted = [...participants]
       ..sort((a, b) => (a.seed ?? 999).compareTo(b.seed ?? 999));
 
-    final playInId = idFactory();
-    final playIn = GeneratedMatch(
-      match: MatchRecord(
-        id: playInId,
-        competitionId: competitionId,
-        stage: MatchStage.playIn,
-        roundNumber: 1,
-        matchLabel: isFive ? 'Play-In · Seed #4' : 'Play-In · Seed #8',
-        bracketSlot: 1,
-        status: MatchStatus.scheduled,
-        version: 1,
-        createdAt: now,
-        updatedAt: now,
-      ),
-      participants: [
-        MatchParticipant(
-          id: idFactory(),
-          matchId: playInId,
-          competitionParticipantId: p1.id,
-          slot: 1,
-        ),
-        MatchParticipant(
-          id: idFactory(),
-          matchId: playInId,
-          competitionParticipantId: p2.id,
-          slot: 2,
-        ),
-      ],
-    );
+    final List<GeneratedMatch> playInMatches;
+    final List<CompetitionParticipant> directEntrants;
 
-    if (isFive) {
-      final sf1Id = idFactory();
-      final sf2Id = idFactory();
-      final finalId = idFactory();
-
-      final sfMatches = [
+    if (extra == 1) {
+      final p1 = byId[config.playInParticipant1Id] ??
+          participants[participants.length - 2];
+      final p2 = byId[config.playInParticipant2Id] ?? participants.last;
+      if (p1.id == p2.id) {
+        throw const DomainValidationException(
+          'Select two distinct participants for the Play-In match.',
+          code: 'invalid_play_in_pair',
+        );
+      }
+      directEntrants = sorted
+          .where((p) => p.id != p1.id && p.id != p2.id)
+          .toList();
+      final playInId = idFactory();
+      playInMatches = [
         GeneratedMatch(
           match: MatchRecord(
-            id: sf1Id,
+            id: playInId,
             competitionId: competitionId,
-            stage: MatchStage.semiFinal,
-            roundNumber: 2,
-            matchLabel: 'SF 1',
+            stage: MatchStage.playIn,
+            roundNumber: 1,
+            matchLabel: 'Play-In · Seed #$targetSize',
             bracketSlot: 1,
-            feederMatch2Id: playInId,
             status: MatchStatus.scheduled,
             version: 1,
             createdAt: now,
@@ -379,203 +369,46 @@ class ScheduleGenerator {
           participants: [
             MatchParticipant(
               id: idFactory(),
-              matchId: sf1Id,
-              competitionParticipantId: remaining[0].id,
-              slot: 1,
-            ),
-          ],
-        ),
-        GeneratedMatch(
-          match: MatchRecord(
-            id: sf2Id,
-            competitionId: competitionId,
-            stage: MatchStage.semiFinal,
-            roundNumber: 2,
-            matchLabel: 'SF 2',
-            bracketSlot: 2,
-            status: MatchStatus.scheduled,
-            version: 1,
-            createdAt: now,
-            updatedAt: now,
-          ),
-          participants: [
-            MatchParticipant(
-              id: idFactory(),
-              matchId: sf2Id,
-              competitionParticipantId: remaining[1].id,
+              matchId: playInId,
+              competitionParticipantId: p1.id,
               slot: 1,
             ),
             MatchParticipant(
               id: idFactory(),
-              matchId: sf2Id,
-              competitionParticipantId: remaining[2].id,
+              matchId: playInId,
+              competitionParticipantId: p2.id,
               slot: 2,
             ),
           ],
         ),
       ];
-
-      final finalMatch = GeneratedMatch(
-        match: MatchRecord(
-          id: finalId,
-          competitionId: competitionId,
-          stage: MatchStage.finalRound,
-          roundNumber: 3,
-          matchLabel: 'Final',
-          bracketSlot: 1,
-          feederMatch1Id: sf1Id,
-          feederMatch2Id: sf2Id,
-          status: MatchStatus.scheduled,
-          version: 1,
-          createdAt: now,
-          updatedAt: now,
-        ),
-        participants: const [],
-      );
-
-      return [playIn, ...sfMatches, finalMatch];
-    }
-
-    // 9 players: 7 direct QF players + Play-In winner in QF 1 slot 2.
-    final qfMatches = <GeneratedMatch>[];
-    final pairs = [
-      (remaining[0], null),
-      (remaining[3], remaining[4]),
-      (remaining[1], remaining[6]),
-      (remaining[2], remaining[5]),
-    ];
-
-    for (var i = 0; i < 4; i++) {
-      final qfId = idFactory();
-      final (home, away) = pairs[i];
-      qfMatches.add(
-        GeneratedMatch(
-          match: MatchRecord(
-            id: qfId,
-            competitionId: competitionId,
-            stage: MatchStage.quarterFinal,
-            roundNumber: 2,
-            matchLabel: 'QF ${i + 1}',
-            bracketSlot: i + 1,
-            feederMatch2Id: i == 0 ? playInId : null,
-            status: MatchStatus.scheduled,
-            version: 1,
-            createdAt: now,
-            updatedAt: now,
-          ),
-          participants: [
-            MatchParticipant(
-              id: idFactory(),
-              matchId: qfId,
-              competitionParticipantId: home.id,
-              slot: 1,
-            ),
-            if (away != null)
-              MatchParticipant(
-                id: idFactory(),
-                matchId: qfId,
-                competitionParticipantId: away.id,
-                slot: 2,
-              ),
-          ],
-        ),
-      );
-    }
-
-    final sf1Id = idFactory();
-    final sf2Id = idFactory();
-    final finalId = idFactory();
-
-    final sfMatches = [
-      GeneratedMatch(
-        match: MatchRecord(
-          id: sf1Id,
-          competitionId: competitionId,
-          stage: MatchStage.semiFinal,
-          roundNumber: 3,
-          matchLabel: 'SF 1',
-          bracketSlot: 1,
-          feederMatch1Id: qfMatches[0].match.id,
-          feederMatch2Id: qfMatches[1].match.id,
-          status: MatchStatus.scheduled,
-          version: 1,
-          createdAt: now,
-          updatedAt: now,
-        ),
-        participants: const [],
-      ),
-      GeneratedMatch(
-        match: MatchRecord(
-          id: sf2Id,
-          competitionId: competitionId,
-          stage: MatchStage.semiFinal,
-          roundNumber: 3,
-          matchLabel: 'SF 2',
-          bracketSlot: 2,
-          feederMatch1Id: qfMatches[2].match.id,
-          feederMatch2Id: qfMatches[3].match.id,
-          status: MatchStatus.scheduled,
-          version: 1,
-          createdAt: now,
-          updatedAt: now,
-        ),
-        participants: const [],
-      ),
-    ];
-
-    final finalMatch = GeneratedMatch(
-      match: MatchRecord(
-        id: finalId,
-        competitionId: competitionId,
-        stage: MatchStage.finalRound,
-        roundNumber: 4,
-        matchLabel: 'Final',
-        bracketSlot: 1,
-        feederMatch1Id: sf1Id,
-        feederMatch2Id: sf2Id,
-        status: MatchStatus.scheduled,
-        version: 1,
-        createdAt: now,
-        updatedAt: now,
-      ),
-      participants: const [],
-    );
-
-    return [playIn, ...qfMatches, ...sfMatches, finalMatch];
-  }
-
-  /// Option 3 for 5 or 9 players:
-  /// 4 (for 5) or 8 (for 9) players play Round 1 normally.
-  /// After Round 1 completes, the winner with most goals faces the Extra Player
-  /// in a Wildcard Play-In match (round 2) before advancing to the next round.
-  List<GeneratedMatch> _generateOddBestWinnerBracket({
-    required String competitionId,
-    required List<CompetitionParticipant> participants,
-    required KnockoutBracketConfig config,
-    required String Function() idFactory,
-    required DateTime now,
-  }) {
-    final isFive = participants.length == 5;
-    final byId = {for (final p in participants) p.id: p};
-    final extra = byId[config.extraParticipantId] ?? participants.last;
-    final pool = participants.where((p) => p.id != extra.id).toList()
-      ..sort((a, b) => (a.seed ?? 999).compareTo(b.seed ?? 999));
-
-    if (isFive) {
-      final sfMatches = <GeneratedMatch>[];
-      for (var i = 0; i < 2; i++) {
-        final sfId = idFactory();
-        final home = pool[i];
-        final away = pool[3 - i];
-        sfMatches.add(
+    } else {
+      final prioritized = [...sorted];
+      if (config.directByeParticipantId != null) {
+        final idx = prioritized.indexWhere(
+          (p) => p.id == config.directByeParticipantId,
+        );
+        if (idx > 0) {
+          final picked = prioritized.removeAt(idx);
+          prioritized.insert(0, picked);
+        }
+      }
+      directEntrants = prioritized.take(directCount).toList();
+      final playInPool = prioritized.skip(directCount).toList();
+      playInMatches = <GeneratedMatch>[];
+      for (var j = 0; j < extra; j++) {
+        final playInId = idFactory();
+        final home = playInPool[j];
+        final away = playInPool[playInPool.length - 1 - j];
+        playInMatches.add(
           GeneratedMatch(
             match: MatchRecord(
-              id: sfId,
+              id: playInId,
               competitionId: competitionId,
-              stage: MatchStage.semiFinal,
+              stage: MatchStage.playIn,
               roundNumber: 1,
-              matchLabel: 'SF ${i + 1}',
-              bracketSlot: i + 1,
+              matchLabel: 'Play-In ${j + 1}',
+              bracketSlot: j + 1,
               status: MatchStatus.scheduled,
               version: 1,
               createdAt: now,
@@ -584,13 +417,13 @@ class ScheduleGenerator {
             participants: [
               MatchParticipant(
                 id: idFactory(),
-                matchId: sfId,
+                matchId: playInId,
                 competitionParticipantId: home.id,
                 slot: 1,
               ),
               MatchParticipant(
                 id: idFactory(),
-                matchId: sfId,
+                matchId: playInId,
                 competitionParticipantId: away.id,
                 slot: 2,
               ),
@@ -598,67 +431,79 @@ class ScheduleGenerator {
           ),
         );
       }
-
-      final wildcardId = idFactory();
-      final wildcard = GeneratedMatch(
-        match: MatchRecord(
-          id: wildcardId,
-          competitionId: competitionId,
-          stage: MatchStage.playIn,
-          roundNumber: 2,
-          matchLabel: 'Wildcard · Top SF Scorer vs Extra',
-          bracketSlot: 1,
-          status: MatchStatus.scheduled,
-          notes: 'Best SF winner faces extra player for Final spot.',
-          version: 1,
-          createdAt: now,
-          updatedAt: now,
-        ),
-        participants: [
-          MatchParticipant(
-            id: idFactory(),
-            matchId: wildcardId,
-            competitionParticipantId: extra.id,
-            slot: 2,
-          ),
-        ],
-      );
-
-      final finalId = idFactory();
-      final finalMatch = GeneratedMatch(
-        match: MatchRecord(
-          id: finalId,
-          competitionId: competitionId,
-          stage: MatchStage.finalRound,
-          roundNumber: 3,
-          matchLabel: 'Final',
-          bracketSlot: 1,
-          feederMatch1Id: sfMatches[0].match.id,
-          feederMatch2Id: sfMatches[1].match.id,
-          status: MatchStatus.scheduled,
-          version: 1,
-          createdAt: now,
-          updatedAt: now,
-        ),
-        participants: const [],
-      );
-
-      return [...sfMatches, wildcard, finalMatch];
     }
 
-    final qfMatches = <GeneratedMatch>[];
-    for (var i = 0; i < 4; i++) {
-      final qfId = idFactory();
-      final home = pool[i];
-      final away = pool[7 - i];
-      qfMatches.add(
+    // Build `targetSize` bracket slot sources: direct top seeds + Play-In winners.
+    final sources = <({CompetitionParticipant? direct, String? feederId})>[
+      for (var i = 0; i < directCount; i++)
+        (direct: directEntrants[i], feederId: null),
+      for (var j = 0; j < extra; j++)
+        (direct: null, feederId: playInMatches[j].match.id),
+    ];
+
+    final mainMatches = _buildMainBracketFromSources(
+      competitionId: competitionId,
+      targetSize: targetSize,
+      sources: sources,
+      startRoundNumber: 2,
+      idFactory: idFactory,
+      now: now,
+    );
+
+    return [...playInMatches, ...mainMatches];
+  }
+
+  /// Option 3 for any non-power-of-two participant count >= 3:
+  /// `lowerPow2` entrants play Round 1 normally; the top-scoring Round-1 winner
+  /// faces the Extra challenger (directly if 1 extra, or after an Extra Qualifier
+  /// mini-playoff if 2+ extras) in a Wildcard match before advancing.
+  List<GeneratedMatch> _generateOddBestWinnerBracket({
+    required String competitionId,
+    required List<CompetitionParticipant> participants,
+    required KnockoutBracketConfig config,
+    required String Function() idFactory,
+    required DateTime now,
+  }) {
+    final n = participants.length;
+    final targetSize = lowerPowerOfTwo(n);
+    if (targetSize < 4) {
+      // With 3 participants, Round 1 (SF) winner faces the 3rd entrant in Final.
+      return _generateOddPlayInBracket(
+        competitionId: competitionId,
+        participants: participants,
+        config: config,
+        idFactory: idFactory,
+        now: now,
+      );
+    }
+
+    final byId = {for (final p in participants) p.id: p};
+    final extraLead = byId[config.extraParticipantId] ?? participants.last;
+    final nonExtraSorted = participants
+        .where((p) => p.id != extraLead.id)
+        .toList()
+      ..sort((a, b) => (a.seed ?? 999).compareTo(b.seed ?? 999));
+
+    final pool = nonExtraSorted.take(targetSize).toList();
+    final extras = [extraLead, ...nonExtraSorted.skip(targetSize)];
+
+    final stages = _stagesForBracketSize(targetSize);
+    final openingStage = stages.first;
+
+    final openingMatches = <GeneratedMatch>[];
+    final openingCount = targetSize ~/ 2;
+    for (var i = 0; i < openingCount; i++) {
+      final homeIdx = i;
+      final awayIdx = targetSize - 1 - i;
+      final mId = idFactory();
+      openingMatches.add(
         GeneratedMatch(
           match: MatchRecord(
-            id: qfId,
+            id: mId,
             competitionId: competitionId,
-            stage: MatchStage.quarterFinal,
+            stage: openingStage,
             roundNumber: 1,
-            matchLabel: 'QF ${i + 1}',
+            matchLabel: _knockoutLabel(openingStage, i + 1),
             bracketSlot: i + 1,
             status: MatchStatus.scheduled,
             version: 1,
@@ -668,14 +513,14 @@ class ScheduleGenerator {
           participants: [
             MatchParticipant(
               id: idFactory(),
-              matchId: qfId,
-              competitionParticipantId: home.id,
+              matchId: mId,
+              competitionParticipantId: pool[homeIdx].id,
               slot: 1,
             ),
             MatchParticipant(
               id: idFactory(),
-              matchId: qfId,
-              competitionParticipantId: away.id,
+              matchId: mId,
+              competitionParticipantId: pool[awayIdx].id,
               slot: 2,
             ),
           ],
@@ -683,91 +528,373 @@ class ScheduleGenerator {
       );
     }
 
+    // Build the Extra challenger path when extraCount >= 2.
+    final extraQualifierMatches = <GeneratedMatch>[];
+    String? wildcardFeeder2Id;
+    CompetitionParticipant? directExtra;
+    var wildcardRound = 2;
+
+    if (extras.length == 1) {
+      directExtra = extras.single;
+    } else {
+      final miniTree = _buildExtraChallengerMatches(
+        competitionId: competitionId,
+        extras: extras,
+        idFactory: idFactory,
+        now: now,
+      );
+      extraQualifierMatches.addAll(miniTree);
+      final finalQualifier = miniTree.last;
+      wildcardFeeder2Id = finalQualifier.match.id;
+      wildcardRound = finalQualifier.match.roundNumber + 1;
+    }
+
+    final openingShort = switch (openingStage) {
+      MatchStage.roundOf16 => 'R16',
+      MatchStage.quarterFinal => 'QF',
+      MatchStage.semiFinal => 'SF',
+      _ => openingStage.label,
+    };
+
     final wildcardId = idFactory();
     final wildcard = GeneratedMatch(
       match: MatchRecord(
         id: wildcardId,
         competitionId: competitionId,
         stage: MatchStage.playIn,
-        roundNumber: 2,
-        matchLabel: 'Wildcard · Top QF Scorer vs Extra',
-        bracketSlot: 1,
+        roundNumber: wildcardRound,
+        matchLabel: 'Wildcard · Top $openingShort Scorer vs Extra',
+        bracketSlot: extraQualifierMatches.length + 1,
+        feederMatch2Id: wildcardFeeder2Id,
         status: MatchStatus.scheduled,
-        notes: 'Best QF winner faces extra player for Semi-Final spot.',
+        notes: 'Wildcard · Best $openingShort winner faces extra challenger.',
         version: 1,
         createdAt: now,
         updatedAt: now,
       ),
       participants: [
-        MatchParticipant(
-          id: idFactory(),
-          matchId: wildcardId,
-          competitionParticipantId: extra.id,
-          slot: 2,
-        ),
+        if (directExtra != null)
+          MatchParticipant(
+            id: idFactory(),
+            matchId: wildcardId,
+            competitionParticipantId: directExtra.id,
+            slot: 2,
+          ),
       ],
     );
 
-    final sf1Id = idFactory();
-    final sf2Id = idFactory();
-    final finalId = idFactory();
+    // Remaining main rounds after openingStage.
+    final laterMatches = <GeneratedMatch>[];
+    var prevRoundMatches = openingMatches;
+    for (var sIdx = 1; sIdx < stages.length; sIdx++) {
+      final stage = stages[sIdx];
+      final roundNum = wildcardRound + sIdx;
+      final matchCount = prevRoundMatches.length ~/ 2;
+      final stageMatches = <GeneratedMatch>[];
+      for (var mIdx = 0; mIdx < matchCount; mIdx++) {
+        final matchId = idFactory();
+        stageMatches.add(
+          GeneratedMatch(
+            match: MatchRecord(
+              id: matchId,
+              competitionId: competitionId,
+              stage: stage,
+              roundNumber: roundNum,
+              matchLabel: _knockoutLabel(stage, mIdx + 1),
+              bracketSlot: mIdx + 1,
+              feederMatch1Id: prevRoundMatches[mIdx * 2].match.id,
+              feederMatch2Id: prevRoundMatches[mIdx * 2 + 1].match.id,
+              status: MatchStatus.scheduled,
+              version: 1,
+              createdAt: now,
+              updatedAt: now,
+            ),
+            participants: const [],
+          ),
+        );
+      }
+      laterMatches.addAll(stageMatches);
+      prevRoundMatches = stageMatches;
+    }
 
-    final sfMatches = [
-      GeneratedMatch(
-        match: MatchRecord(
-          id: sf1Id,
-          competitionId: competitionId,
-          stage: MatchStage.semiFinal,
-          roundNumber: 3,
-          matchLabel: 'SF 1',
-          bracketSlot: 1,
-          feederMatch1Id: qfMatches[0].match.id,
-          feederMatch2Id: qfMatches[1].match.id,
-          status: MatchStatus.scheduled,
-          version: 1,
-          createdAt: now,
-          updatedAt: now,
-        ),
-        participants: const [],
-      ),
-      GeneratedMatch(
-        match: MatchRecord(
-          id: sf2Id,
-          competitionId: competitionId,
-          stage: MatchStage.semiFinal,
-          roundNumber: 3,
-          matchLabel: 'SF 2',
-          bracketSlot: 2,
-          feederMatch1Id: qfMatches[2].match.id,
-          feederMatch2Id: qfMatches[3].match.id,
-          status: MatchStatus.scheduled,
-          version: 1,
-          createdAt: now,
-          updatedAt: now,
-        ),
-        participants: const [],
-      ),
+    return [
+      ...openingMatches,
+      ...extraQualifierMatches,
+      wildcard,
+      ...laterMatches,
     ];
+  }
 
-    final finalMatch = GeneratedMatch(
-      match: MatchRecord(
-        id: finalId,
-        competitionId: competitionId,
-        stage: MatchStage.finalRound,
-        roundNumber: 4,
-        matchLabel: 'Final',
-        bracketSlot: 1,
-        feederMatch1Id: sf1Id,
-        feederMatch2Id: sf2Id,
-        status: MatchStatus.scheduled,
-        version: 1,
-        createdAt: now,
-        updatedAt: now,
-      ),
-      participants: const [],
-    );
+  /// Generates a clean single-elimination sub-bracket (zero byes when possible)
+  /// for 2+ extra challengers so their winner enters slot 2 of the Wildcard match.
+  List<GeneratedMatch> _buildExtraChallengerMatches({
+    required String competitionId,
+    required List<CompetitionParticipant> extras,
+    required String Function() idFactory,
+    required DateTime now,
+  }) {
+    if (extras.length == 2) {
+      final qId = idFactory();
+      return [
+        GeneratedMatch(
+          match: MatchRecord(
+            id: qId,
+            competitionId: competitionId,
+            stage: MatchStage.playIn,
+            roundNumber: 1,
+            matchLabel: 'Extra Qualifier',
+            bracketSlot: 1,
+            status: MatchStatus.scheduled,
+            version: 1,
+            createdAt: now,
+            updatedAt: now,
+          ),
+          participants: [
+            MatchParticipant(
+              id: idFactory(),
+              matchId: qId,
+              competitionParticipantId: extras[0].id,
+              slot: 1,
+            ),
+            MatchParticipant(
+              id: idFactory(),
+              matchId: qId,
+              competitionParticipantId: extras[1].id,
+              slot: 2,
+            ),
+          ],
+        ),
+      ];
+    }
 
-    return [...qfMatches, wildcard, ...sfMatches, finalMatch];
+    if (extras.length == 3) {
+      final p1Id = idFactory();
+      final qId = idFactory();
+      return [
+        GeneratedMatch(
+          match: MatchRecord(
+            id: p1Id,
+            competitionId: competitionId,
+            stage: MatchStage.playIn,
+            roundNumber: 1,
+            matchLabel: 'Extra Play-In 1',
+            bracketSlot: 1,
+            status: MatchStatus.scheduled,
+            version: 1,
+            createdAt: now,
+            updatedAt: now,
+          ),
+          participants: [
+            MatchParticipant(
+              id: idFactory(),
+              matchId: p1Id,
+              competitionParticipantId: extras[1].id,
+              slot: 1,
+            ),
+            MatchParticipant(
+              id: idFactory(),
+              matchId: p1Id,
+              competitionParticipantId: extras[2].id,
+              slot: 2,
+            ),
+          ],
+        ),
+        GeneratedMatch(
+          match: MatchRecord(
+            id: qId,
+            competitionId: competitionId,
+            stage: MatchStage.playIn,
+            roundNumber: 2,
+            matchLabel: 'Extra Qualifier',
+            bracketSlot: 1,
+            feederMatch2Id: p1Id,
+            status: MatchStatus.scheduled,
+            version: 1,
+            createdAt: now,
+            updatedAt: now,
+          ),
+          participants: [
+            MatchParticipant(
+              id: idFactory(),
+              matchId: qId,
+              competitionParticipantId: extras[0].id,
+              slot: 1,
+            ),
+          ],
+        ),
+      ];
+    }
+
+    // 4+ extra challengers: reduce to 1 challenger cleanly using sequential knockout pairs.
+    var activeNodes = <({CompetitionParticipant? direct, String? feederId})>[
+      for (final e in extras) (direct: e, feederId: null),
+    ];
+    final created = <GeneratedMatch>[];
+    var roundNum = 1;
+    var globalSlot = 1;
+    while (activeNodes.length > 1) {
+      final nextNodes = <({CompetitionParticipant? direct, String? feederId})>[];
+      final pairCount = activeNodes.length ~/ 2;
+      final hasOddBye = activeNodes.length.isOdd;
+      if (hasOddBye) {
+        nextNodes.add(activeNodes.first);
+      }
+      final offset = hasOddBye ? 1 : 0;
+      for (var i = 0; i < pairCount; i++) {
+        final left = activeNodes[offset + i];
+        final right = activeNodes[activeNodes.length - 1 - i];
+        final mId = idFactory();
+        final isLastMatch = pairCount == 1 && nextNodes.isEmpty;
+        final parts = <MatchParticipant>[
+          if (left.direct != null)
+            MatchParticipant(
+              id: idFactory(),
+              matchId: mId,
+              competitionParticipantId: left.direct!.id,
+              slot: 1,
+            ),
+          if (right.direct != null)
+            MatchParticipant(
+              id: idFactory(),
+              matchId: mId,
+              competitionParticipantId: right.direct!.id,
+              slot: 2,
+            ),
+        ];
+        final match = GeneratedMatch(
+          match: MatchRecord(
+            id: mId,
+            competitionId: competitionId,
+            stage: MatchStage.playIn,
+            roundNumber: roundNum,
+            matchLabel: isLastMatch
+                ? 'Extra Qualifier'
+                : 'Extra Play-In $globalSlot',
+            bracketSlot: i + 1,
+            feederMatch1Id: left.feederId,
+            feederMatch2Id: right.feederId,
+            status: MatchStatus.scheduled,
+            version: 1,
+            createdAt: now,
+            updatedAt: now,
+          ),
+          participants: parts,
+        );
+        created.add(match);
+        nextNodes.add((direct: null, feederId: mId));
+        globalSlot++;
+      }
+      activeNodes = nextNodes;
+      roundNum++;
+    }
+    return created;
+  }
+
+  List<GeneratedMatch> _buildMainBracketFromSources({
+    required String competitionId,
+    required int targetSize,
+    required List<({CompetitionParticipant? direct, String? feederId})> sources,
+    required int startRoundNumber,
+    required String Function() idFactory,
+    required DateTime now,
+  }) {
+    final stages = _stagesForBracketSize(targetSize);
+    final pairIndices = _standardSeedPairs(targetSize);
+    final matchesByStage = <MatchStage, List<GeneratedMatch>>{};
+
+    for (var sIdx = 0; sIdx < stages.length; sIdx++) {
+      final stage = stages[sIdx];
+      final matchCount = targetSize >> (sIdx + 1);
+      final stageMatches = <GeneratedMatch>[];
+
+      for (var mIdx = 0; mIdx < matchCount; mIdx++) {
+        final matchId = idFactory();
+        String? feeder1;
+        String? feeder2;
+        final parts = <MatchParticipant>[];
+
+        if (sIdx == 0) {
+          final (idx1, idx2) = pairIndices[mIdx];
+          final s1 = sources[idx1];
+          final s2 = sources[idx2];
+          feeder1 = s1.feederId;
+          feeder2 = s2.feederId;
+          if (s1.direct != null) {
+            parts.add(
+              MatchParticipant(
+                id: idFactory(),
+                matchId: matchId,
+                competitionParticipantId: s1.direct!.id,
+                slot: 1,
+              ),
+            );
+          }
+          if (s2.direct != null) {
+            parts.add(
+              MatchParticipant(
+                id: idFactory(),
+                matchId: matchId,
+                competitionParticipantId: s2.direct!.id,
+                slot: 2,
+              ),
+            );
+          }
+        } else {
+          final prevMatches = matchesByStage[stages[sIdx - 1]]!;
+          feeder1 = prevMatches[mIdx * 2].match.id;
+          feeder2 = prevMatches[mIdx * 2 + 1].match.id;
+        }
+
+        stageMatches.add(
+          GeneratedMatch(
+            match: MatchRecord(
+              id: matchId,
+              competitionId: competitionId,
+              stage: stage,
+              roundNumber: startRoundNumber + sIdx,
+              matchLabel: _knockoutLabel(stage, mIdx + 1),
+              bracketSlot: mIdx + 1,
+              feederMatch1Id: feeder1,
+              feederMatch2Id: feeder2,
+              status: MatchStatus.scheduled,
+              version: 1,
+              createdAt: now,
+              updatedAt: now,
+            ),
+            participants: parts,
+          ),
+        );
+      }
+
+      matchesByStage[stage] = stageMatches;
+    }
+
+    return [
+      for (final stage in stages) ...matchesByStage[stage]!,
+    ];
+  }
+
+  List<(int, int)> _standardSeedPairs(int targetSize) {
+    if (targetSize == 2) return const [(0, 1)];
+    if (targetSize == 4) return const [(0, 3), (1, 2)];
+    if (targetSize == 8) {
+      return const [(0, 7), (3, 4), (1, 6), (2, 5)];
+    }
+    if (targetSize == 16) {
+      return const [
+        (0, 15),
+        (7, 8),
+        (3, 12),
+        (4, 11),
+        (1, 14),
+        (6, 9),
+        (2, 13),
+        (5, 10),
+      ];
+    }
+    return [
+      for (var i = 0; i < targetSize ~/ 2; i++) (i, targetSize - 1 - i),
+    ];
   }
 
   List<GeneratedMatch> _generateStandardPowerOfTwoBracket({

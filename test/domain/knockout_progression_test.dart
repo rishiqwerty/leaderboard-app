@@ -412,4 +412,171 @@ void main() {
     expect(finalParts.single.slot, 2);
     expect(finalParts.single.competitionParticipantId, 'cp5-2');
   });
+
+  test('7-fighter Tekken Best-Winner mode runs Extra Qualifier then Wildcard into Final', () async {
+    const tekken = TekkenModule();
+    final tekkenRegistry = LocalGameDetailsRegistry(const [
+      FootballLocalDetailsAdapter(gameId: TekkenModule.gameSlug),
+    ]);
+    final db = AppDatabase.inMemory();
+    addTearDown(db.close);
+    final compRepo = DriftCompetitionRepository(db, tekkenRegistry);
+    final matchRepo = DriftMatchRepository(db, tekkenRegistry);
+    const generator = ScheduleGenerator();
+    final now = DateTime.utc(2026, 12, 15, 10);
+
+    final players = [
+      for (var i = 1; i <= 7; i++)
+        Player(
+          id: 'tf-$i',
+          displayName: 'Fighter $i',
+          shortCode: 'F$i',
+          badgeColorKey: BadgeColorKey.primary,
+          isArchived: false,
+          createdAt: now,
+          updatedAt: now,
+        ),
+    ];
+    final cps = [
+      for (var i = 0; i < 7; i++)
+        CompetitionParticipant(
+          id: 'tcp-${i + 1}',
+          competitionId: 'c7-tk',
+          playerId: players[i].id,
+          seed: i + 1,
+          status: ParticipantStatus.active,
+          joinedAt: now,
+        ),
+    ];
+
+    final scoring = tekken.defaultScoringConfigJson()
+      ..['knockoutConfig'] = const KnockoutBracketConfig(
+        nineStrategy: KnockoutNineStrategy.bestWinnerVsExtra,
+        extraParticipantId: 'tcp-7',
+      ).toJson();
+
+    final comp = Competition(
+      id: 'c7-tk',
+      gameId: TekkenModule.gameSlug,
+      name: 'Tekken 7 Cup',
+      format: CompetitionFormat.knockout,
+      status: CompetitionStatus.active,
+      scoringConfigJson: scoring,
+      createdAt: now,
+      updatedAt: now,
+    );
+
+    var idSeq = 0;
+    final generated = generator.generate(
+      competition: comp,
+      participants: cps,
+      idFactory: () => 'mt-${++idSeq}',
+      now: now,
+    );
+
+    await compRepo.createCompetitionWithParticipants(
+      competition: comp,
+      newPlayersToCreate: players,
+      participants: cps,
+      generatedMatches: generated,
+      gameModule: tekken,
+    );
+
+    final matches = await matchRepo.listCompetitionMatches(comp.id);
+    final extraPlayIn =
+        matches.firstWhere((m) => m.matchLabel == 'Extra Play-In 1');
+    final extraQualifier =
+        matches.firstWhere((m) => m.matchLabel == 'Extra Qualifier');
+    final wildcard =
+        matches.firstWhere((m) => m.matchLabel?.startsWith('Wildcard') == true);
+    final sfs = matches.where((m) => m.stage == MatchStage.semiFinal).toList()
+      ..sort((a, b) => a.bracketSlot!.compareTo(b.bracketSlot!));
+
+    // Complete Extra Play-In 1 (slot 2 cp-6 wins 3-1) -> enters Extra Qualifier vs tcp-7.
+    await matchRepo.saveMatchWithDetails(
+      match: MatchRecord(
+        id: extraPlayIn.id,
+        competitionId: comp.id,
+        stage: extraPlayIn.stage,
+        roundNumber: extraPlayIn.roundNumber,
+        matchLabel: extraPlayIn.matchLabel,
+        bracketSlot: extraPlayIn.bracketSlot,
+        status: MatchStatus.completed,
+        playedAt: now,
+        version: extraPlayIn.version,
+        createdAt: extraPlayIn.createdAt,
+        updatedAt: now,
+      ),
+      participants: await matchRepo.listMatchParticipants(extraPlayIn.id),
+      details: FootballMatchDetails(
+        matchId: extraPlayIn.id,
+        side1Goals: 1,
+        side2Goals: 3,
+        updatedAt: now,
+      ),
+      gameModule: tekken,
+    );
+
+    final eqParts = await matchRepo.listMatchParticipants(extraQualifier.id);
+    expect(eqParts.length, 2);
+    final latestEq = (await matchRepo.findMatchById(extraQualifier.id))!;
+
+    // Complete Extra Qualifier: tcp-7 beats winner of Extra Play-In 1 (3-0).
+    await matchRepo.saveMatchWithDetails(
+      match: MatchRecord(
+        id: latestEq.id,
+        competitionId: comp.id,
+        stage: latestEq.stage,
+        roundNumber: latestEq.roundNumber,
+        matchLabel: latestEq.matchLabel,
+        bracketSlot: latestEq.bracketSlot,
+        feederMatch2Id: latestEq.feederMatch2Id,
+        status: MatchStatus.completed,
+        playedAt: now,
+        version: latestEq.version,
+        createdAt: latestEq.createdAt,
+        updatedAt: now,
+      ),
+      participants: eqParts,
+      details: FootballMatchDetails(
+        matchId: latestEq.id,
+        side1Goals: 3,
+        side2Goals: 0,
+        updatedAt: now,
+      ),
+      gameModule: tekken,
+    );
+
+    // Complete SF 1 (tcp-1 wins 3-2) and SF 2 (tcp-2 wins 5-1 -> best scorer).
+    for (final (sf, s1, s2) in [(sfs[0], 3, 2), (sfs[1], 5, 1)]) {
+      await matchRepo.saveMatchWithDetails(
+        match: MatchRecord(
+          id: sf.id,
+          competitionId: comp.id,
+          stage: sf.stage,
+          roundNumber: sf.roundNumber,
+          matchLabel: sf.matchLabel,
+          bracketSlot: sf.bracketSlot,
+          status: MatchStatus.completed,
+          playedAt: now,
+          version: sf.version,
+          createdAt: sf.createdAt,
+          updatedAt: now,
+        ),
+        participants: await matchRepo.listMatchParticipants(sf.id),
+        details: FootballMatchDetails(
+          matchId: sf.id,
+          side1Goals: s1,
+          side2Goals: s2,
+          updatedAt: now,
+        ),
+        gameModule: tekken,
+      );
+    }
+
+    final wcParts = await matchRepo.listMatchParticipants(wildcard.id);
+    expect(wcParts.length, 2);
+    expect(wcParts.firstWhere((p) => p.slot == 1).competitionParticipantId, 'tcp-2');
+    expect(wcParts.firstWhere((p) => p.slot == 2).competitionParticipantId, 'tcp-7');
+  });
 }

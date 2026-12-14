@@ -139,6 +139,81 @@ void main() {
     expect(preAdvancedToSf.length, 3);
   });
 
+  test('generates 7-player Play-In and Best-Winner brackets without byes', () {
+    final playInScoring = FootballModule().defaultScoringConfigJson()
+      ..['knockoutConfig'] = const KnockoutBracketConfig(
+        nineStrategy: KnockoutNineStrategy.playInForEighth,
+        directByeParticipantId: 'cp-0',
+      ).toJson();
+    final playInComp = Competition(
+      id: 'comp-7p',
+      gameId: FootballModule.gameSlug,
+      name: 'Seven Play-In',
+      format: CompetitionFormat.knockout,
+      status: CompetitionStatus.active,
+      scoringConfigJson: playInScoring,
+      createdAt: now,
+      updatedAt: now,
+    );
+    final sevenPlayIn = generator.generate(
+      competition: playInComp,
+      participants: makeParticipants(7),
+      idFactory: seqIdFactory(),
+      now: now,
+    );
+
+    final playIns =
+        sevenPlayIn.where((f) => f.match.stage == MatchStage.playIn).toList();
+    final sfs =
+        sevenPlayIn.where((f) => f.match.stage == MatchStage.semiFinal).toList();
+    final finals =
+        sevenPlayIn.where((f) => f.match.stage == MatchStage.finalRound).toList();
+
+    expect(playIns.length, 3);
+    expect(sfs.length, 2);
+    expect(finals.length, 1);
+    expect(
+      sevenPlayIn.where((f) => f.match.status == MatchStatus.cancelled),
+      isEmpty,
+    );
+    // Direct seed cp-0 waits in SF 1 slot 1.
+    expect(sfs.first.participants.single.competitionParticipantId, 'cp-0');
+
+    final bwScoring = FootballModule().defaultScoringConfigJson()
+      ..['knockoutConfig'] = const KnockoutBracketConfig(
+        nineStrategy: KnockoutNineStrategy.bestWinnerVsExtra,
+        extraParticipantId: 'cp-6',
+      ).toJson();
+    final bwComp = Competition(
+      id: 'comp-7bw',
+      gameId: TekkenModule.gameSlug,
+      name: 'Seven Wildcard Fighting',
+      format: CompetitionFormat.knockout,
+      status: CompetitionStatus.active,
+      scoringConfigJson: bwScoring,
+      createdAt: now,
+      updatedAt: now,
+    );
+    final sevenBw = generator.generate(
+      competition: bwComp,
+      participants: makeParticipants(7),
+      idFactory: seqIdFactory(),
+      now: now,
+    );
+
+    final bwPlayIns =
+        sevenBw.where((f) => f.match.stage == MatchStage.playIn).toList();
+    expect(bwPlayIns.length, 3); // Extra Play-In 1 + Extra Qualifier + Wildcard
+    expect(
+      bwPlayIns.any((f) => f.match.matchLabel?.startsWith('Wildcard') == true),
+      isTrue,
+    );
+    expect(
+      sevenBw.where((f) => f.match.stage == MatchStage.semiFinal).length,
+      2,
+    );
+  });
+
   test('rejects insufficient participants', () {
     expect(
       () => generator.generate(

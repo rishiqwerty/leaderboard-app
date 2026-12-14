@@ -5,6 +5,13 @@ All notable project changes should be recorded here in reverse chronological ord
 ## Unreleased
 
 ### Fixed
+- **Generalized Non-Power-of-Two Knockout Options (`ScheduleGenerator`, `KnockoutProgressionPlanner`, `CreateCompetitionScreen`)**:
+  - Extended Knockout strategy selection (`League Mode`, `Play-In match(es)`, `Top-Scoring Winner vs Extra`, `Round-1 Byes`) from only 5 and 9 entrants to **all non-power-of-two participant counts `>= 3`** (including `3, 6, 7, 10–15`).
+  - Added multi-Play-In bracket generation (with optional Direct Seed #1 chooser for `7` / `15`) and Extra Qualifier wildcard progression across opening round-of-16 / quarter-final / semi-final brackets, plus game-aware labels (`teams`, `fighters`, `wrestlers`, `players`, `goals`, `rounds`, `points`, and custom score units) across all active games (`Football`, `Football (Digital)`, `Fighting 1v1`, `Wrestling 1v1`, `Custom 1v1 Game`).
+- **Required Input Warnings (`CreateCompetitionScreen`)**:
+  - Added inline `errorText` validation on required tournament inputs (`Tournament Name`, `Win pts`, `Draw pts`, `Loss pts`, `Qualification Cutoff`, `New player name`, `Team Name`, `Add squad player`, and `Edit team & squad` modal inputs) alongside inline minimum-participants feedback, auto-scroll to top fields on error, and SnackBar warnings.
+- **Scorekeeper Player Goals Decrement Sync (`ScorekeeperTab`)**:
+  - Reducing a squad player's goals via the `G -` stepper now symmetrically decrements the team's actual match score (`_homeGoals` / `_awayGoals`), keeping logged player goals and team score aligned.
 - **Knockout Chart Pan & Zoom Inside Swipeable Workspace Tabs**:
   - Updated `CompetitionWorkspaceScreen` and `KnockoutBracketTab` (`onChartModeChanged`) so the outer workspace `PageView` switches to `NeverScrollableScrollPhysics` while `KnockoutBracketTab` is in interactive `Chart` mode, preventing horizontal tab-swiping from intercepting `InteractiveViewer` chart panning while preserving tab swiping across `Overview`, `Table`, `Matches`, and `Bracket -> Rounds`.
 
