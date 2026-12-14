@@ -36,9 +36,14 @@ class KnockoutProgressionPlanner {
     final matchById = {for (final m in matches) m.id: m};
     final updates = <String, KnockoutSlotUpdate>{};
 
-    // Helper to resolve winner of a completed match.
+    // Helper to resolve winner of a completed match or automatic Round-1 Bye.
     String? winnerOf(MatchRecord? m) {
-      if (m == null || m.status != MatchStatus.completed) return null;
+      if (m == null) return null;
+      if (m.status == MatchStatus.cancelled && m.notes == 'Bye') {
+        final parts = participantsByMatch[m.id] ?? const [];
+        return parts.length == 1 ? parts.single.competitionParticipantId : null;
+      }
+      if (m.status != MatchStatus.completed) return null;
       final parts = participantsByMatch[m.id] ?? const [];
       final details = detailsByMatch[m.id];
       if (parts.length != 2 || details == null) return null;

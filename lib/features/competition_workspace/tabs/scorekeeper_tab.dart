@@ -334,7 +334,7 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
                       ),
                     ),
                     child: Text(
-                      '$byeCount top seed${byeCount == 1 ? '' : 's'} received a Round-1 bye (view in Bracket).',
+                      '$byeCount top seed${byeCount == 1 ? '' : 's'} received a Round-1 bye (auto-advanced — no match to score).',
                       style: textTheme.bodySmall?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),

@@ -4,7 +4,12 @@ All notable project changes should be recorded here in reverse chronological ord
 
 ## Unreleased
 
+## 1.1.0+2 — Play Store Release
+
 ### Fixed
+- **Round-1 Bye Knockout Progression (`KnockoutProgressionPlanner`, `KnockoutBracketTab`, `CompetitionWorkspaceScreen`)**:
+  - Updated `KnockoutProgressionPlanner` so automatic Round-1 Bye slots (`status == cancelled && notes == 'Bye'`) resolve their advancing seed instead of returning `null` and clearing downstream Semi-Final/Quarter-Final participants on the first match save.
+  - Added automatic one-shot Bye reconciliation when opening an affected knockout workspace, and excluded Bye placeholders from the playable `decided` denominator in `KnockoutBracketTab`.
 - **Generalized Non-Power-of-Two Knockout Options (`ScheduleGenerator`, `KnockoutProgressionPlanner`, `CreateCompetitionScreen`)**:
   - Extended Knockout strategy selection (`League Mode`, `Play-In match(es)`, `Top-Scoring Winner vs Extra`, `Round-1 Byes`) from only 5 and 9 entrants to **all non-power-of-two participant counts `>= 3`** (including `3, 6, 7, 10–15`).
   - Added multi-Play-In bracket generation (with optional Direct Seed #1 chooser for `7` / `15`) and Extra Qualifier wildcard progression across opening round-of-16 / quarter-final / semi-final brackets, plus game-aware labels (`teams`, `fighters`, `wrestlers`, `players`, `goals`, `rounds`, `points`, and custom score units) across all active games (`Football`, `Football (Digital)`, `Fighting 1v1`, `Wrestling 1v1`, `Custom 1v1 Game`).

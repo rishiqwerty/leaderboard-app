@@ -239,11 +239,31 @@ class _KnockoutBracketTabState extends State<KnockoutBracketTab> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(activeStage.label, style: textTheme.titleMedium),
-            Text(
-              '${stageMatches.where((m) => m.match.status == MatchStatus.completed).length}/${stageMatches.length} decided',
-              style: textTheme.bodySmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
+            Builder(
+              builder: (context) {
+                final byeCount = stageMatches
+                    .where((m) =>
+                        m.match.status == MatchStatus.cancelled &&
+                        m.match.notes == 'Bye')
+                    .length;
+                final playable = stageMatches
+                    .where((m) =>
+                        !(m.match.status == MatchStatus.cancelled &&
+                            m.match.notes == 'Bye'))
+                    .toList();
+                final decidedCount = playable
+                    .where((m) => m.match.status == MatchStatus.completed)
+                    .length;
+                final suffix = byeCount > 0
+                    ? ' · $byeCount bye${byeCount == 1 ? '' : 's'}'
+                    : '';
+                return Text(
+                  '$decidedCount/${playable.length} decided$suffix',
+                  style: textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                );
+              },
             ),
           ],
         ),

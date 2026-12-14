@@ -8,6 +8,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../app/providers.dart';
 import '../../domain/games/game_module.dart';
 import '../../domain/models/competition.dart';
+import '../../domain/models/match_record.dart';
 import '../../domain/models/standings.dart';
 import '../../ui/theme/varsity_cobalt_theme.dart';
 import '../../ui/theme/varsity_cobalt_tokens.dart';
@@ -44,6 +45,7 @@ class _CompetitionWorkspaceScreenState
   String? _selectedMatchId;
   String? _confettiTriggerKey;
   bool _isBracketChartMode = false;
+  bool _reconciledByesForComp = false;
 
   @override
   void initState() {
@@ -289,6 +291,47 @@ class _CompetitionWorkspaceScreenState
         final module = ref
             .read(gameRegistryProvider)
             .requireById(competition.gameId);
+
+        if (!_reconciledByesForComp &&
+            competition.format.hasKnockoutBracket &&
+            matches.isNotEmpty) {
+          final byeFeederIds = {
+            for (final m in matches)
+              if (m.match.status == MatchStatus.cancelled &&
+                  m.match.notes == 'Bye' &&
+                  m.participants.length == 1)
+                m.match.id: m.participants.single.competitionParticipantId,
+          };
+          if (byeFeederIds.isNotEmpty) {
+            final needsByeRepair = matches.any((m) {
+              final f1 = m.match.feederMatch1Id;
+              final f2 = m.match.feederMatch2Id;
+              final exp1 = f1 != null ? byeFeederIds[f1] : null;
+              final exp2 = f2 != null ? byeFeederIds[f2] : null;
+              final cur1 = m.participants
+                  .where((p) => p.slot == 1)
+                  .firstOrNull
+                  ?.competitionParticipantId;
+              final cur2 = m.participants
+                  .where((p) => p.slot == 2)
+                  .firstOrNull
+                  ?.competitionParticipantId;
+              return (exp1 != null && cur1 != exp1) ||
+                  (exp2 != null && cur2 != exp2);
+            });
+            if (needsByeRepair) {
+              _reconciledByesForComp = true;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) {
+                  ref.read(matchRepositoryProvider).rebuildCompetitionStandings(
+                        competitionId: competition.id,
+                        gameModule: module,
+                      );
+                }
+              });
+            }
+          }
+        }
         final winner = ref
             .read(tournamentWinnerServiceProvider)
             .resolveWinner(

@@ -579,4 +579,158 @@ void main() {
     expect(wcParts.firstWhere((p) => p.slot == 1).competitionParticipantId, 'tcp-2');
     expect(wcParts.firstWhere((p) => p.slot == 2).competitionParticipantId, 'tcp-7');
   });
+
+  test('7-player Standard Round-1 Byes mode preserves Bye seed through SFs and completes Final', () async {
+    final db = AppDatabase.inMemory();
+    addTearDown(db.close);
+    final compRepo = DriftCompetitionRepository(db, detailsRegistry);
+    final matchRepo = DriftMatchRepository(db, detailsRegistry);
+
+    final players = [
+      for (var i = 1; i <= 7; i++)
+        Player(
+          id: 'bp-$i',
+          displayName: 'ByeSeed $i',
+          shortCode: 'B$i',
+          badgeColorKey: BadgeColorKey.primary,
+          isArchived: false,
+          createdAt: now,
+          updatedAt: now,
+        ),
+    ];
+    final cps = [
+      for (var i = 0; i < 7; i++)
+        CompetitionParticipant(
+          id: 'bcp-${i + 1}',
+          competitionId: 'c7-bye',
+          playerId: players[i].id,
+          seed: i + 1,
+          status: ParticipantStatus.active,
+          joinedAt: now,
+        ),
+    ];
+
+    final comp = Competition(
+      id: 'c7-bye',
+      gameId: FootballModule.gameSlug,
+      name: 'Seven Bye Cup',
+      format: CompetitionFormat.knockout,
+      status: CompetitionStatus.active,
+      scoringConfigJson: football.defaultScoringConfigJson()
+        ..['knockoutConfig'] = const KnockoutBracketConfig(
+          nineStrategy: KnockoutNineStrategy.standardByes,
+        ).toJson(),
+      createdAt: now,
+      updatedAt: now,
+    );
+
+    var idSeq = 0;
+    final generated = generator.generate(
+      competition: comp,
+      participants: cps,
+      idFactory: () => 'mb-${++idSeq}',
+      now: now,
+    );
+
+    await compRepo.createCompetitionWithParticipants(
+      competition: comp,
+      newPlayersToCreate: players,
+      participants: cps,
+      generatedMatches: generated,
+      gameModule: football,
+    );
+
+    final initialMatches = await matchRepo.listCompetitionMatches(comp.id);
+    final playableQfs = initialMatches
+        .where(
+          (m) =>
+              m.stage == MatchStage.quarterFinal &&
+              m.status != MatchStatus.cancelled,
+        )
+        .toList()
+      ..sort((a, b) => a.bracketSlot!.compareTo(b.bracketSlot!));
+    expect(playableQfs.length, 3); // QF 1 is Bye for Seed #1 (bcp-1)
+
+    // Complete QF 2, QF 3, QF 4 (slot 1 always wins 2-0).
+    for (final qf in playableQfs) {
+      final parts = await matchRepo.listMatchParticipants(qf.id);
+      await matchRepo.saveMatchWithDetails(
+        match: MatchRecord(
+          id: qf.id,
+          competitionId: comp.id,
+          stage: qf.stage,
+          roundNumber: qf.roundNumber,
+          matchLabel: qf.matchLabel,
+          bracketSlot: qf.bracketSlot,
+          status: MatchStatus.completed,
+          playedAt: now,
+          version: qf.version,
+          createdAt: qf.createdAt,
+          updatedAt: now,
+        ),
+        participants: parts,
+        details: FootballMatchDetails(
+          matchId: qf.id,
+          side1Goals: 2,
+          side2Goals: 0,
+          updatedAt: now,
+        ),
+        gameModule: football,
+      );
+    }
+
+    // Both SF 1 (including Bye winner bcp-1!) and SF 2 must now have 2 participants.
+    final afterQfs = await matchRepo.listCompetitionMatches(comp.id);
+    final sf1 = afterQfs.firstWhere((m) => m.matchLabel == 'SF 1');
+    final sf2 = afterQfs.firstWhere((m) => m.matchLabel == 'SF 2');
+    final sf1Parts = await matchRepo.listMatchParticipants(sf1.id);
+    final sf2Parts = await matchRepo.listMatchParticipants(sf2.id);
+
+    expect(sf1Parts.length, 2);
+    expect(
+      sf1Parts.firstWhere((p) => p.slot == 1).competitionParticipantId,
+      'bcp-1',
+    );
+    expect(sf2Parts.length, 2);
+
+    // Complete SF 1 and SF 2 -> Final must receive both winners.
+    for (final sf in [sf1, sf2]) {
+      final latestSf = (await matchRepo.findMatchById(sf.id))!;
+      final parts = await matchRepo.listMatchParticipants(sf.id);
+      await matchRepo.saveMatchWithDetails(
+        match: MatchRecord(
+          id: latestSf.id,
+          competitionId: comp.id,
+          stage: latestSf.stage,
+          roundNumber: latestSf.roundNumber,
+          matchLabel: latestSf.matchLabel,
+          bracketSlot: latestSf.bracketSlot,
+          feederMatch1Id: latestSf.feederMatch1Id,
+          feederMatch2Id: latestSf.feederMatch2Id,
+          status: MatchStatus.completed,
+          playedAt: now,
+          version: latestSf.version,
+          createdAt: latestSf.createdAt,
+          updatedAt: now,
+        ),
+        participants: parts,
+        details: FootballMatchDetails(
+          matchId: latestSf.id,
+          side1Goals: 3,
+          side2Goals: 1,
+          updatedAt: now,
+        ),
+        gameModule: football,
+      );
+    }
+
+    final finalMatch =
+        afterQfs.firstWhere((m) => m.stage == MatchStage.finalRound);
+    final finalParts = await matchRepo.listMatchParticipants(finalMatch.id);
+    expect(finalParts.length, 2);
+    expect(
+      finalParts.firstWhere((p) => p.slot == 1).competitionParticipantId,
+      'bcp-1',
+    );
+  });
 }
