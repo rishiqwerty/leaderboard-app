@@ -46,6 +46,7 @@ final gameRegistryProvider = Provider<GameRegistry>((ref) {
     FootballModule(),
     TekkenModule(),
     WweModule(),
+    CardGameModule(),
     Custom1v1Module(),
   ]);
 });
@@ -56,6 +57,7 @@ final gameDetailsRegistryProvider = Provider<LocalGameDetailsRegistry>((ref) {
     FootballLocalDetailsAdapter(gameId: FootballModule.gameSlug),
     FootballLocalDetailsAdapter(gameId: TekkenModule.gameSlug),
     FootballLocalDetailsAdapter(gameId: WweModule.gameSlug),
+    FootballLocalDetailsAdapter(gameId: CardGameModule.gameSlug),
     FootballLocalDetailsAdapter(gameId: Custom1v1Module.gameSlug),
   ]);
 });
@@ -155,4 +157,11 @@ final competitionPlayerGoalStatsProvider =
   return ref
       .watch(matchRepositoryProvider)
       .watchCompetitionPlayerGoalStats(competitionId);
+});
+
+final competitionPointAdjustmentsProvider =
+    StreamProvider.family<List<PointAdjustment>, String>((ref, competitionId) {
+  return ref
+      .watch(competitionRepositoryProvider)
+      .watchPointAdjustments(competitionId);
 });

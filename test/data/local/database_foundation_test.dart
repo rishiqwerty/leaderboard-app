@@ -81,13 +81,14 @@ void main() {
       'football_fc27',
       'tekken',
       'wwe',
+      'card_games',
       'custom_1v1',
       'basketball',
       'badminton',
       'cricket',
     ]);
-    expect(games.take(5).every((g) => g.isActive), isTrue);
-    expect(games.skip(5).every((g) => !g.isActive), isTrue);
+    expect(games.take(6).every((g) => g.isActive), isTrue);
+    expect(games.skip(6).every((g) => !g.isActive), isTrue);
   });
 
   test('player CRUD, archive behavior, and history protection', () async {
@@ -1018,6 +1019,28 @@ void main() {
     expect(custom1v1.scoreUnitFor(customComp), 'Rounds');
     expect(tekken.defaultScoreUnit, 'Rounds');
     expect(wwe.defaultTiebreakerLabel, 'Overtime');
+
+    const cardModule = CardGameModule();
+    final cardComp = Competition(
+      id: 'c-card',
+      gameId: CardGameModule.gameSlug,
+      name: 'Friday Poker Night',
+      format: CompetitionFormat.league,
+      status: CompetitionStatus.active,
+      scoringConfigJson: const FootballScoringConfig(
+        customGameName: 'Poker',
+        scoreUnit: 'Hands',
+      ).toJson()
+        ..['scoreMode'] = 'points_table'
+        ..['lowestWins'] = true,
+      createdAt: now,
+      updatedAt: now,
+    );
+    expect(cardModule.displayTitleFor(cardComp), 'Poker');
+    expect(cardModule.scoreUnitFor(cardComp), 'Hands');
+    expect(cardComp.isPointsTableOnly, isTrue);
+    expect(cardComp.isLowestScoreWins, isTrue);
+    expect(cardModule.definition.supportedFormats, [CompetitionFormat.league]);
   });
 
   test('migrates v4 SQLite database to v5 adding nullable player avatar_key and preserves avatarKey across backup', () async {

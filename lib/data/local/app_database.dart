@@ -141,12 +141,20 @@ class AppDatabase extends _$AppDatabase {
         sortOrder: Value(4),
       ),
       GamesCompanion(
+        id: Value('card_games'),
+        name: Value('Card Games'),
+        subtitle: Value('Poker, Rummy, UNO & TCG · Points Table'),
+        iconKey: Value('playing_cards'),
+        status: Value('active'),
+        sortOrder: Value(5),
+      ),
+      GamesCompanion(
         id: Value('custom_1v1'),
         name: Value('Custom 1v1 Game'),
         subtitle: Value('Any Console, Arcade or Tabletop 1v1'),
         iconKey: Value('videogame_asset'),
         status: Value('active'),
-        sortOrder: Value(5),
+        sortOrder: Value(6),
       ),
       GamesCompanion(
         id: Value('basketball'),
@@ -154,7 +162,7 @@ class AppDatabase extends _$AppDatabase {
         subtitle: Value('3v3 & 5v5 tables'),
         iconKey: Value('sports_basketball'),
         status: Value('coming_soon'),
-        sortOrder: Value(6),
+        sortOrder: Value(7),
       ),
       GamesCompanion(
         id: Value('badminton'),
@@ -162,7 +170,7 @@ class AppDatabase extends _$AppDatabase {
         subtitle: Value('Singles & doubles'),
         iconKey: Value('sports_tennis'),
         status: Value('coming_soon'),
-        sortOrder: Value(7),
+        sortOrder: Value(8),
       ),
       GamesCompanion(
         id: Value('cricket'),
@@ -170,7 +178,7 @@ class AppDatabase extends _$AppDatabase {
         subtitle: Value('Net run rate & box cricket cups'),
         iconKey: Value('sports_cricket'),
         status: Value('coming_soon'),
-        sortOrder: Value(8),
+        sortOrder: Value(9),
       ),
     ];
 

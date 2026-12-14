@@ -214,6 +214,28 @@ void main() {
     );
   });
 
+  test('card_games points-table-only generates zero 1v1 fixtures', () {
+    final cardScoring = FootballModule().defaultScoringConfigJson()
+      ..['scoreMode'] = 'points_table';
+    final cardComp = Competition(
+      id: 'comp-card',
+      gameId: CardGameModule.gameSlug,
+      name: 'Rummy Table',
+      format: CompetitionFormat.league,
+      status: CompetitionStatus.active,
+      scoringConfigJson: cardScoring,
+      createdAt: now,
+      updatedAt: now,
+    );
+    final fixtures = generator.generate(
+      competition: cardComp,
+      participants: makeParticipants(5),
+      idFactory: seqIdFactory(),
+      now: now,
+    );
+    expect(fixtures, isEmpty);
+  });
+
   test('rejects insufficient participants', () {
     expect(
       () => generator.generate(

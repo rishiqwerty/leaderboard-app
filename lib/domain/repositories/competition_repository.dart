@@ -64,5 +64,11 @@ abstract interface class CompetitionRepository {
 
   Future<void> addPointAdjustment(PointAdjustment adjustment);
 
+  Future<void> addPointAdjustmentsBatch(List<PointAdjustment> adjustments);
+
+  Future<void> deletePointAdjustmentsByIds(List<String> adjustmentIds);
+
+  Stream<List<PointAdjustment>> watchPointAdjustments(String competitionId);
+
   Future<List<PointAdjustment>> listPointAdjustments(String competitionId);
 }

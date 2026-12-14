@@ -371,6 +371,134 @@ class WweModule extends HeadToHeadScoreModule {
   static const String gameSlug = 'wwe';
 }
 
+/// Card Games Points-Table preset reusing [HeadToHeadScoreModule] contract.
+class CardGameModule extends HeadToHeadScoreModule {
+  const CardGameModule()
+      : super(
+          definition: const GameDefinition(
+            id: gameSlug,
+            name: 'Card Games',
+            subtitle: 'Poker, Rummy, UNO & TCG · Points Table',
+            iconKey: 'playing_cards',
+            status: GameAvailability.active,
+            sortOrder: 5,
+            supportedFormats: [CompetitionFormat.league],
+          ),
+          isTeamGame: false,
+          defaultScoreUnit: 'Points',
+          defaultTiebreakerLabel: 'Tiebreaker',
+        );
+
+  static const String gameSlug = 'card_games';
+
+  @override
+  List<StandingRow> computeStandings({
+    required Competition competition,
+    required List<ParticipantProfile> participants,
+    required List<MatchWithDetails<FootballMatchDetails>> completedMatches,
+    required List<PointAdjustment> adjustments,
+    required DateTime now,
+  }) {
+    if (!competition.isPointsTableOnly && completedMatches.isNotEmpty) {
+      return super.computeStandings(
+        competition: competition,
+        participants: participants,
+        completedMatches: completedMatches,
+        adjustments: adjustments,
+        now: now,
+      );
+    }
+
+    final lowestWins = competition.isLowestScoreWins;
+    final accumulators = <String, _FootballAccumulator>{
+      for (final profile in participants)
+        profile.participant.id: _FootballAccumulator(profile),
+    };
+    final lastDeltaById = <String, double>{};
+    final roundGroups = <String, List<PointAdjustment>>{};
+
+    final orderedAdj = [...adjustments]
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+
+    for (final adj in orderedAdj) {
+      final acc = accumulators[adj.competitionParticipantId];
+      if (acc == null) continue;
+      acc.points += adj.pointsDelta;
+      lastDeltaById[adj.competitionParticipantId] = adj.pointsDelta;
+      final groupKey = adj.reason.startsWith('Round ')
+          ? adj.reason.split(' · ').first
+          : adj.id;
+      roundGroups.putIfAbsent(groupKey, () => []).add(adj);
+    }
+
+    for (final entry in roundGroups.entries) {
+      final entries = entry.value;
+      if (entries.isEmpty) continue;
+      final isRound = entry.key.startsWith('Round ');
+      if (!isRound) continue;
+
+      var bestDelta = entries.first.pointsDelta;
+      for (final adj in entries.skip(1)) {
+        if (lowestWins
+            ? adj.pointsDelta < bestDelta
+            : adj.pointsDelta > bestDelta) {
+          bestDelta = adj.pointsDelta;
+        }
+      }
+
+      for (final adj in entries) {
+        final acc = accumulators[adj.competitionParticipantId];
+        if (acc == null) continue;
+        acc.played++;
+        if (adj.pointsDelta == bestDelta) {
+          acc.wins++;
+          acc.recentForm.add(MatchOutcome.win);
+        } else {
+          acc.recentForm.add(MatchOutcome.loss);
+        }
+      }
+    }
+
+    final sorted = accumulators.values.toList()
+      ..sort((a, b) {
+        final ptsCmp = lowestWins
+            ? a.points.compareTo(b.points)
+            : b.points.compareTo(a.points);
+        if (ptsCmp != 0) return ptsCmp;
+        final winsCmp = b.wins.compareTo(a.wins);
+        if (winsCmp != 0) return winsCmp;
+        final nameA =
+            a.profile.primaryDisplayName(isTeamGame: isTeamGame).toLowerCase();
+        final nameB =
+            b.profile.primaryDisplayName(isTeamGame: isTeamGame).toLowerCase();
+        final nameCmp = nameA.compareTo(nameB);
+        if (nameCmp != 0) return nameCmp;
+        return a.profile.participant.id.compareTo(b.profile.participant.id);
+      });
+
+    return [
+      for (var i = 0; i < sorted.length; i++)
+        StandingRow(
+          competitionId: competition.id,
+          competitionParticipantId: sorted[i].profile.participant.id,
+          rank: i + 1,
+          played: sorted[i].played,
+          wins: sorted[i].wins,
+          draws: 0,
+          losses: sorted[i].played - sorted[i].wins,
+          points: sorted[i].points,
+          recentForm: List.unmodifiable(sorted[i].recentForm),
+          gameStats: {
+            'rounds': sorted[i].played,
+            'bestRounds': sorted[i].wins,
+            'lastDelta': lastDeltaById[sorted[i].profile.participant.id] ?? 0,
+          },
+          rebuiltAt: now,
+        ),
+    ];
+  }
+}
+
 /// Custom 1v1 game preset allowing user-specified game title & score unit.
 class Custom1v1Module extends HeadToHeadScoreModule {
   const Custom1v1Module()
@@ -381,7 +509,7 @@ class Custom1v1Module extends HeadToHeadScoreModule {
             subtitle: 'Any Console, Arcade or Tabletop 1v1',
             iconKey: 'videogame_asset',
             status: GameAvailability.active,
-            sortOrder: 5,
+            sortOrder: 6,
           ),
           isTeamGame: false,
           defaultScoreUnit: 'Points',

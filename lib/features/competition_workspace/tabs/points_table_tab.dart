@@ -13,6 +13,7 @@ import '../../../games/football/football_models.dart';
 import '../../../ui/theme/varsity_cobalt_tokens.dart';
 import '../../../ui/widgets/glass_app_bar.dart';
 import '../../../ui/widgets/participant_avatar.dart';
+import '../widgets/card_round_sheet.dart';
 
 class PointsTableTab extends ConsumerStatefulWidget {
   const PointsTableTab({
@@ -72,6 +73,10 @@ class _PointsTableTabState extends ConsumerState<PointsTableTab> {
         .toList()
       ..sort();
 
+    final isTableOnly = widget.competition.isPointsTableOnly;
+    final lowestWins = widget.competition.isLowestScoreWins;
+    final isLocked =
+        widget.competition.isScoreLockedAt(DateTime.now().toUtc());
     final filtered = widget.standings.where((row) {
       if (_activeGroup == 'all') return true;
       return profileById[row.competitionParticipantId]?.participant.groupLabel ==
@@ -79,13 +84,14 @@ class _PointsTableTabState extends ConsumerState<PointsTableTab> {
     }).toList();
 
     filtered.sort((a, b) {
-      if (_sortBy == 'gd') {
+      if (!isTableOnly && _sortBy == 'gd') {
         final gdA = (a.gameStats['gd'] ?? 0).toInt();
         final gdB = (b.gameStats['gd'] ?? 0).toInt();
         final cmp = gdB.compareTo(gdA);
         if (cmp != 0) return cmp;
       }
-      final ptsCmp = b.points.compareTo(a.points);
+      final ptsCmp =
+          lowestWins ? a.points.compareTo(b.points) : b.points.compareTo(a.points);
       if (ptsCmp != 0) return ptsCmp;
       return a.rank.compareTo(b.rank);
     });
@@ -115,10 +121,21 @@ class _PointsTableTabState extends ConsumerState<PointsTableTab> {
     };
 
     // Top scorers derived from Goals For (GF) in 1v1 FC 27 competitions.
-    final topScorers = [...widget.standings]
-      ..sort((a, b) => (b.gameStats['gf'] ?? 0)
-          .toInt()
-          .compareTo((a.gameStats['gf'] ?? 0).toInt()));
+    final topScorers = (!isTeamGame && !isTableOnly)
+        ? ([...widget.standings]
+            ..sort((a, b) => (b.gameStats['gf'] ?? 0)
+                .toInt()
+                .compareTo((a.gameStats['gf'] ?? 0).toInt())))
+        : const <StandingRow>[];
+    final adjustments = isTableOnly
+        ? (ref
+                .watch(
+                  competitionPointAdjustmentsProvider(widget.competition.id),
+                )
+                .asData
+                ?.value ??
+            const <PointAdjustment>[])
+        : const <PointAdjustment>[];
 
     return ListView(
       padding: EdgeInsets.fromLTRB(
@@ -128,70 +145,115 @@ class _PointsTableTabState extends ConsumerState<PointsTableTab> {
         VarsityCobaltSpacing.gutterXl + 88,
       ),
       children: [
-        // Filter & Sort Controls
-        Row(
-          children: [
-            Expanded(
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    _FilterChipPill(
-                      label: 'All (${widget.standings.length})',
-                      selected: _activeGroup == 'all',
-                      onTap: () => setState(() => _activeGroup = 'all'),
+        if (isTableOnly) ...[
+          Row(
+            children: [
+              if (!isLocked)
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: () => showLogCardRoundSheet(
+                      context: context,
+                      ref: ref,
+                      competition: widget.competition,
+                      profiles: widget.profiles,
+                      standings: widget.standings,
                     ),
-                    ...groups.map(
-                      (g) => Padding(
-                        padding: const EdgeInsets.only(
-                          left: VarsityCobaltSpacing.gutterXs,
-                        ),
-                        child: _FilterChipPill(
-                          label: 'Group $g',
-                          selected: _activeGroup == g,
-                          onTap: () => setState(() => _activeGroup = g),
+                    icon: const Icon(Symbols.add_task, size: 18),
+                    label: const Text('Log Round Scores'),
+                  ),
+                ),
+              if (!isLocked) const SizedBox(width: VarsityCobaltSpacing.gutterSm),
+              if (!isLocked ||
+                  widget.competition.status != CompetitionStatus.completed)
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => toggleFinishPointsTable(
+                      context: context,
+                      ref: ref,
+                      competition: widget.competition,
+                    ),
+                    icon: Icon(
+                      widget.competition.status == CompetitionStatus.completed
+                          ? Symbols.lock_open
+                          : Symbols.emoji_events,
+                      size: 18,
+                    ),
+                    label: Text(
+                      widget.competition.status == CompetitionStatus.completed
+                          ? 'Reopen Table'
+                          : 'Crown Winner',
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: VarsityCobaltSpacing.gutterMd),
+        ] else ...[
+          // Filter & Sort Controls
+          Row(
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      _FilterChipPill(
+                        label: 'All (${widget.standings.length})',
+                        selected: _activeGroup == 'all',
+                        onTap: () => setState(() => _activeGroup = 'all'),
+                      ),
+                      ...groups.map(
+                        (g) => Padding(
+                          padding: const EdgeInsets.only(
+                            left: VarsityCobaltSpacing.gutterXs,
+                          ),
+                          child: _FilterChipPill(
+                            label: 'Group $g',
+                            selected: _activeGroup == g,
+                            onTap: () => setState(() => _activeGroup = g),
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: VarsityCobaltSpacing.gutterSm),
-            InkWell(
-              onTap: () {
-                setState(() => _sortBy = _sortBy == 'pts' ? 'gd' : 'pts');
-              },
-              borderRadius: BorderRadius.circular(VarsityCobaltRadii.standard),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: VarsityCobaltSpacing.gutterSm,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerLowest,
-                  borderRadius:
-                      BorderRadius.circular(VarsityCobaltRadii.standard),
-                  border: Border.all(color: scheme.outlineVariant),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Symbols.swap_vert, size: 16),
-                    const SizedBox(width: 4),
-                    Text(
-                      _sortBy.toUpperCase(),
-                      style: VarsityCobaltTypography.labelSm.copyWith(
-                        color: scheme.onSurface,
+              const SizedBox(width: VarsityCobaltSpacing.gutterSm),
+              InkWell(
+                onTap: () {
+                  setState(() => _sortBy = _sortBy == 'pts' ? 'gd' : 'pts');
+                },
+                borderRadius: BorderRadius.circular(VarsityCobaltRadii.standard),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: VarsityCobaltSpacing.gutterSm,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerLowest,
+                    borderRadius:
+                        BorderRadius.circular(VarsityCobaltRadii.standard),
+                    border: Border.all(color: scheme.outlineVariant),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Symbols.swap_vert, size: 16),
+                      const SizedBox(width: 4),
+                      Text(
+                        _sortBy.toUpperCase(),
+                        style: VarsityCobaltTypography.labelSm.copyWith(
+                          color: scheme.onSurface,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: VarsityCobaltSpacing.gutterMd),
+            ],
+          ),
+          const SizedBox(height: VarsityCobaltSpacing.gutterMd),
+        ],
 
         // Full Standings Table
         Container(
@@ -228,11 +290,13 @@ class _PointsTableTabState extends ConsumerState<PointsTableTab> {
                         ),
                       ),
                     ),
-                    _TableHeaderCell('MP', scheme.onSurfaceVariant),
-                    _TableHeaderCell('W', scheme.onSurfaceVariant),
-                    _TableHeaderCell('D', scheme.onSurfaceVariant),
-                    _TableHeaderCell('GD', scheme.onSurfaceVariant),
-                    _TableHeaderCell('PTS', scheme.primary),
+                    _TableHeaderCell(isTableOnly ? 'RNDS' : 'MP', scheme.onSurfaceVariant, width: isTableOnly ? 38 : 28),
+                    _TableHeaderCell(isTableOnly ? 'BEST' : 'W', scheme.onSurfaceVariant, width: isTableOnly ? 38 : 28),
+                    if (!isTableOnly) ...[
+                      _TableHeaderCell('D', scheme.onSurfaceVariant),
+                      _TableHeaderCell('GD', scheme.onSurfaceVariant),
+                    ],
+                    _TableHeaderCell('PTS', scheme.primary, width: isTableOnly ? 44 : 28),
                   ],
                 ),
               ),
@@ -337,16 +401,19 @@ class _PointsTableTabState extends ConsumerState<PointsTableTab> {
                               ],
                             ),
                           ),
-                          _TableNumCell('${row.played}', scheme.onSurfaceVariant),
-                          _TableNumCell('${row.wins}', scheme.onSurfaceVariant),
-                          _TableNumCell('${row.draws}', scheme.onSurfaceVariant),
-                          _TableNumCell(gdText, gdColor),
+                          _TableNumCell('${row.played}', scheme.onSurfaceVariant, width: isTableOnly ? 38 : 28),
+                          _TableNumCell('${row.wins}', scheme.onSurfaceVariant, width: isTableOnly ? 38 : 28),
+                          if (!isTableOnly) ...[
+                            _TableNumCell('${row.draws}', scheme.onSurfaceVariant),
+                            _TableNumCell(gdText, gdColor),
+                          ],
                           _TableNumCell(
                             row.points == row.points.roundToDouble()
                                 ? '${row.points.toInt()}'
                                 : row.points.toStringAsFixed(1),
                             scheme.onSurface,
                             bold: true,
+                            width: isTableOnly ? 44 : 28,
                           ),
                         ],
                       ),
@@ -385,13 +452,30 @@ class _PointsTableTabState extends ConsumerState<PointsTableTab> {
             else
               const SizedBox.shrink(),
             Text(
-              'W=${config.winPoints.toInt()} · D=${config.drawPoints.toInt()}',
+              isTableOnly
+                  ? (lowestWins ? 'Lowest score wins · $scoreUnit' : 'Highest score wins · $scoreUnit')
+                  : 'W=${config.winPoints.toInt()} · D=${config.drawPoints.toInt()}',
               style: VarsityCobaltTypography.monoSm.copyWith(
                 color: scheme.onSurfaceVariant,
               ),
             ),
           ],
         ),
+
+        if (isTableOnly && adjustments.isNotEmpty) ...[
+          const SizedBox(height: VarsityCobaltSpacing.section),
+          Text('Round log', style: textTheme.titleMedium),
+          const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+          ..._buildRoundHistoryCards(
+            context,
+            scheme,
+            textTheme,
+            adjustments,
+            profileById,
+            module,
+            isLocked: isLocked,
+          ),
+        ],
 
         // Top Scorers Card (individual player goals/assists in Team Football; 1v1 GF otherwise)
         if (isTeamGame && playerGoalStats.isNotEmpty) ...[
@@ -626,6 +710,10 @@ class _PointsTableTabState extends ConsumerState<PointsTableTab> {
     final ga = (row.gameStats['ga'] ?? 0).toInt();
     final gd = (row.gameStats['gd'] ?? 0).toInt();
     final winPct = (row.gameStats['winPct'] ?? 0).toDouble();
+    final isTableOnly = widget.competition.isPointsTableOnly;
+    final ptsLabel = row.points == row.points.roundToDouble()
+        ? '${row.points.toInt()}'
+        : row.points.toStringAsFixed(1);
 
     await showModalBottomSheet<void>(
       context: context,
@@ -669,7 +757,7 @@ class _PointsTableTabState extends ConsumerState<PointsTableTab> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Rank #${row.rank} · ${row.points.toInt()} pts',
+                          'Rank #${row.rank} · $ptsLabel pts',
                           style: Theme.of(sheetCtx).textTheme.bodySmall,
                         ),
                       ],
@@ -681,16 +769,22 @@ class _PointsTableTabState extends ConsumerState<PointsTableTab> {
               Wrap(
                 spacing: VarsityCobaltSpacing.gutterMd,
                 runSpacing: VarsityCobaltSpacing.gutterSm,
-                children: [
-                  _MiniStatChip('MP', '${row.played}'),
-                  _MiniStatChip('W', '${row.wins}'),
-                  _MiniStatChip('D', '${row.draws}'),
-                  _MiniStatChip('L', '${row.losses}'),
-                  _MiniStatChip('GF', '$gf'),
-                  _MiniStatChip('GA', '$ga'),
-                  _MiniStatChip('GD', gd > 0 ? '+$gd' : '$gd'),
-                  _MiniStatChip('WIN %', '${winPct.toStringAsFixed(0)}%'),
-                ],
+                children: isTableOnly
+                    ? [
+                        _MiniStatChip('ROUNDS', '${row.played}'),
+                        _MiniStatChip('BEST ROUND', '${row.wins}'),
+                        _MiniStatChip('TOTAL PTS', ptsLabel),
+                      ]
+                    : [
+                        _MiniStatChip('MP', '${row.played}'),
+                        _MiniStatChip('W', '${row.wins}'),
+                        _MiniStatChip('D', '${row.draws}'),
+                        _MiniStatChip('L', '${row.losses}'),
+                        _MiniStatChip('GF', '$gf'),
+                        _MiniStatChip('GA', '$ga'),
+                        _MiniStatChip('GD', gd > 0 ? '+$gd' : '$gd'),
+                        _MiniStatChip('WIN %', '${winPct.toStringAsFixed(0)}%'),
+                      ],
               ),
               if (profile.squadMembers.isNotEmpty) ...[
                 const SizedBox(height: VarsityCobaltSpacing.gutterMd),
@@ -797,6 +891,108 @@ class _PointsTableTabState extends ConsumerState<PointsTableTab> {
           gameModule: module,
         );
   }
+
+  List<Widget> _buildRoundHistoryCards(
+    BuildContext context,
+    ColorScheme scheme,
+    TextTheme textTheme,
+    List<PointAdjustment> adjustments,
+    Map<String, ParticipantProfile> profileById,
+    GameModule<dynamic> module, {
+    required bool isLocked,
+  }) {
+    final grouped = <String, List<PointAdjustment>>{};
+    for (final adj in adjustments) {
+      grouped.putIfAbsent('${adj.reason}__${adj.createdAt.millisecondsSinceEpoch}', () => []).add(adj);
+    }
+
+    return grouped.entries.map((entry) {
+      final items = entry.value;
+      final label = items.first.reason;
+      final idsToDelete = items.map((a) => a.id).toList();
+      return Padding(
+        padding: const EdgeInsets.only(bottom: VarsityCobaltSpacing.gutterSm),
+        child: Container(
+          padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterMd),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerLowest,
+            borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
+            border: Border.all(color: scheme.outlineVariant),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: textTheme.titleSmall,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  if (!isLocked)
+                    IconButton(
+                      icon: const Icon(Symbols.delete_outline, size: 18),
+                      tooltip: 'Remove round',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () async {
+                        await ref
+                            .read(competitionRepositoryProvider)
+                            .deletePointAdjustmentsByIds(idsToDelete);
+                        await ref
+                            .read(matchRepositoryProvider)
+                            .rebuildCompetitionStandings(
+                              competitionId: widget.competition.id,
+                              gameModule: module,
+                            );
+                      },
+                    ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: VarsityCobaltSpacing.gutterSm,
+                runSpacing: 6,
+                children: items.map((adj) {
+                  final name =
+                      profileById[adj.competitionParticipantId]?.primaryLabel ??
+                      'Player';
+                  final val = adj.pointsDelta == adj.pointsDelta.roundToDouble()
+                      ? '${adj.pointsDelta.toInt()}'
+                      : adj.pointsDelta.toStringAsFixed(1);
+                  final signedVal = adj.pointsDelta > 0 ? '+$val' : val;
+                  return Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainerLow,
+                      borderRadius: BorderRadius.circular(
+                        VarsityCobaltRadii.standard,
+                      ),
+                    ),
+                    child: Text(
+                      '$name: $signedVal',
+                      style: VarsityCobaltTypography.monoSm.copyWith(
+                        color: adj.pointsDelta < 0
+                            ? scheme.error
+                            : (adj.pointsDelta > 0
+                                  ? scheme.secondary
+                                  : scheme.onSurfaceVariant),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ],
+          ),
+        ),
+      );
+    }).toList();
+  }
 }
 
 class _FilterChipPill extends StatelessWidget {
@@ -868,15 +1064,16 @@ class _FormDots extends StatelessWidget {
 }
 
 class _TableHeaderCell extends StatelessWidget {
-  const _TableHeaderCell(this.text, this.color);
+  const _TableHeaderCell(this.text, this.color, {this.width = 28});
 
   final String text;
   final Color color;
+  final double width;
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 28,
+      width: width,
       child: Text(
         text,
         textAlign: TextAlign.right,
@@ -887,16 +1084,22 @@ class _TableHeaderCell extends StatelessWidget {
 }
 
 class _TableNumCell extends StatelessWidget {
-  const _TableNumCell(this.text, this.color, {this.bold = false});
+  const _TableNumCell(
+    this.text,
+    this.color, {
+    this.bold = false,
+    this.width = 28,
+  });
 
   final String text;
   final Color color;
   final bool bold;
+  final double width;
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 28,
+      width: width,
       child: Text(
         text,
         textAlign: TextAlign.right,

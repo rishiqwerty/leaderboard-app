@@ -457,6 +457,65 @@ class DriftCompetitionRepository implements CompetitionRepository {
   }
 
   @override
+  Future<void> addPointAdjustmentsBatch(
+    List<PointAdjustment> adjustments,
+  ) async {
+    if (adjustments.isEmpty) return;
+    await _db.transaction(() async {
+      for (final adjustment in adjustments) {
+        if (adjustment.reason.trim().isEmpty) {
+          throw const DomainValidationException(
+            'Point adjustment requires a reason.',
+          );
+        }
+        await _db.into(_db.pointAdjustments).insert(
+              PointAdjustmentsCompanion(
+                id: Value(adjustment.id),
+                competitionId: Value(adjustment.competitionId),
+                competitionParticipantId:
+                    Value(adjustment.competitionParticipantId),
+                pointsDelta: Value(adjustment.pointsDelta),
+                reason: Value(adjustment.reason.trim()),
+                createdAt: Value(adjustment.createdAt.millisecondsSinceEpoch),
+              ),
+            );
+      }
+    });
+  }
+
+  @override
+  Future<void> deletePointAdjustmentsByIds(List<String> adjustmentIds) async {
+    if (adjustmentIds.isEmpty) return;
+    await (_db.delete(_db.pointAdjustments)
+          ..where((t) => t.id.isIn(adjustmentIds)))
+        .go();
+  }
+
+  @override
+  Stream<List<PointAdjustment>> watchPointAdjustments(String competitionId) {
+    final query = _db.select(_db.pointAdjustments)
+      ..where((t) => t.competitionId.equals(competitionId))
+      ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]);
+    return query.watch().map(
+          (rows) => rows
+              .map(
+                (r) => PointAdjustment(
+                  id: r.id,
+                  competitionId: r.competitionId,
+                  competitionParticipantId: r.competitionParticipantId,
+                  pointsDelta: r.pointsDelta,
+                  reason: r.reason,
+                  createdAt: DateTime.fromMillisecondsSinceEpoch(
+                    r.createdAt,
+                    isUtc: true,
+                  ),
+                ),
+              )
+              .toList(),
+        );
+  }
+
+  @override
   Future<List<PointAdjustment>> listPointAdjustments(String competitionId) async {
     final rows = await (_db.select(_db.pointAdjustments)
           ..where((t) => t.competitionId.equals(competitionId))

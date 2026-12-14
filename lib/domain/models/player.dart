@@ -33,42 +33,42 @@ class PredefinedPlayerAvatar {
     PredefinedPlayerAvatar(
       key: 'striker',
       label: 'Striker',
-      assetPath: 'assets/avatars/striker.png',
+      assetPath: 'assets/avatars/striker.webp',
     ),
     PredefinedPlayerAvatar(
       key: 'gamer',
       label: 'Pro Gamer',
-      assetPath: 'assets/avatars/gamer.png',
+      assetPath: 'assets/avatars/gamer.webp',
     ),
     PredefinedPlayerAvatar(
       key: 'champion',
       label: 'Champion',
-      assetPath: 'assets/avatars/champion.png',
+      assetPath: 'assets/avatars/champion.webp',
     ),
     PredefinedPlayerAvatar(
       key: 'lion',
       label: 'Lion',
-      assetPath: 'assets/avatars/lion.png',
+      assetPath: 'assets/avatars/lion.webp',
     ),
     PredefinedPlayerAvatar(
       key: 'ninja',
       label: 'Ninja',
-      assetPath: 'assets/avatars/ninja.png',
+      assetPath: 'assets/avatars/ninja.webp',
     ),
     PredefinedPlayerAvatar(
       key: 'knight',
       label: 'Knight',
-      assetPath: 'assets/avatars/knight.png',
+      assetPath: 'assets/avatars/knight.webp',
     ),
     PredefinedPlayerAvatar(
       key: 'falcon',
       label: 'Falcon',
-      assetPath: 'assets/avatars/falcon.png',
+      assetPath: 'assets/avatars/falcon.webp',
     ),
     PredefinedPlayerAvatar(
       key: 'wolf',
       label: 'Wolf',
-      assetPath: 'assets/avatars/wolf.png',
+      assetPath: 'assets/avatars/wolf.webp',
     ),
   ];
 

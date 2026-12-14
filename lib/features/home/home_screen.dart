@@ -279,7 +279,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    '${item.competition.format.label} · ${item.participantCount} players',
+                                    item.competition.isPointsTableOnly
+                                        ? 'Points Table · ${item.participantCount} players'
+                                        : '${item.competition.format.label} · ${item.participantCount} players',
                                     style: textTheme.bodySmall?.copyWith(
                                       color: scheme.onSurfaceVariant,
                                     ),
@@ -288,8 +290,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               ),
                             ),
                             StatusPill(
-                              label:
-                                  '${item.completedMatches}/${item.totalMatches}',
+                              label: item.competition.isPointsTableOnly
+                                  ? 'TABLE'
+                                  : '${item.completedMatches}/${item.totalMatches}',
                               tone: StatusPillTone.primary,
                             ),
                           ],
@@ -498,7 +501,9 @@ class _StarterOrActiveTournamentCard extends StatelessWidget {
               Text(
                 latest == null
                     ? 'Create a Football, Digital Football, Fighting, Wrestling, or custom 1v1 tournament offline.'
-                    : '${latest.competition.format.label} · ${latest.participantCount} players · ${latest.completedMatches}/${latest.totalMatches} matches played',
+                    : (latest.competition.isPointsTableOnly
+                          ? 'Points Table · ${latest.participantCount} players'
+                          : '${latest.competition.format.label} · ${latest.participantCount} players · ${latest.completedMatches}/${latest.totalMatches} matches played'),
                 style: textTheme.bodySmall?.copyWith(color: subInk),
               ),
               const SizedBox(height: VarsityCobaltSpacing.gutterMd),

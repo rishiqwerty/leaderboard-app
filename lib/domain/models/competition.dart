@@ -55,27 +55,27 @@ class PredefinedTournamentLogo {
     PredefinedTournamentLogo(
       key: 'trophy',
       label: 'Golden Cup',
-      assetPath: 'assets/tournament_logos/trophy.png',
+      assetPath: 'assets/tournament_logos/trophy.webp',
     ),
     PredefinedTournamentLogo(
       key: 'shield',
       label: 'Varsity Shield',
-      assetPath: 'assets/tournament_logos/shield.png',
+      assetPath: 'assets/tournament_logos/shield.webp',
     ),
     PredefinedTournamentLogo(
       key: 'star',
       label: 'All-Star',
-      assetPath: 'assets/tournament_logos/star.png',
+      assetPath: 'assets/tournament_logos/star.webp',
     ),
     PredefinedTournamentLogo(
       key: 'flame',
       label: 'Derby Flame',
-      assetPath: 'assets/tournament_logos/flame.png',
+      assetPath: 'assets/tournament_logos/flame.webp',
     ),
     PredefinedTournamentLogo(
       key: 'bolt',
       label: 'Blitz Cup',
-      assetPath: 'assets/tournament_logos/bolt.png',
+      assetPath: 'assets/tournament_logos/bolt.webp',
     ),
   ];
 
@@ -130,6 +130,14 @@ class Competition {
   bool get hasLogo =>
       customLogoPath != null ||
       PredefinedTournamentLogo.findByKey(logoKey) != null;
+
+  /// True for Points-Table-only tables (e.g. Card Games without 1v1 fixtures or knockout).
+  bool get isPointsTableOnly =>
+      scoringConfigJson['scoreMode'] == 'points_table' ||
+      gameId == 'card_games';
+
+  /// True when lower cumulative points wins (e.g. Rummy, Points UNO).
+  bool get isLowestScoreWins => scoringConfigJson['lowestWins'] == true;
 
   /// Hours after completion before score edits lock. Defaults to 12; null means never lock.
   int? get scoreLockHours {

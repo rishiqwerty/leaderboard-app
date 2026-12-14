@@ -101,6 +101,10 @@ class ScheduleGenerator {
       );
     }
 
+    if (competition.isPointsTableOnly) {
+      return const [];
+    }
+
     return switch (competition.format) {
       CompetitionFormat.league => _generateRoundRobin(
           competitionId: competition.id,

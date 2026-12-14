@@ -250,7 +250,9 @@ class _CompetitionsListScreenState
                             ),
                             const SizedBox(width: VarsityCobaltSpacing.gutterSm),
                             StatusPill(
-                              label: comp.format.label,
+                              label: comp.isPointsTableOnly
+                                  ? 'Points Table'
+                                  : comp.format.label,
                               tone: isArchived
                                   ? StatusPillTone.neutral
                                   : StatusPillTone.success,
@@ -260,7 +262,9 @@ class _CompetitionsListScreenState
                         subtitle: Padding(
                           padding: const EdgeInsets.only(top: 6),
                           child: Text(
-                            '${item.participantCount} players · ${item.completedMatches}/${item.totalMatches} matches',
+                            comp.isPointsTableOnly
+                                ? '${item.participantCount} players · Round-by-round table'
+                                : '${item.participantCount} players · ${item.completedMatches}/${item.totalMatches} matches',
                             style: VarsityCobaltTypography.monoSm.copyWith(
                               color: scheme.onSurfaceVariant,
                             ),

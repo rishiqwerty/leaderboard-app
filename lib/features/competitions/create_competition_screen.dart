@@ -79,6 +79,7 @@ class _CreateCompetitionScreenState
   bool _hasConfirmedOddChoice = false;
   int? _scoreLockHours = 12;
   int _groupsKoCutoff = 4;
+  bool _lowestScoreWins = false;
   String? _selectedLogoKey;
   String? _customLogoPath;
   BadgeColorKey _inlineColor = BadgeColorKey.primary;
@@ -98,6 +99,8 @@ class _CreateCompetitionScreenState
 
   bool get _isTeamSport => _selectedGameId == FootballTeamModule.gameSlug;
 
+  bool get _isPointsTableOnly => _selectedGameId == CardGameModule.gameSlug;
+
   String get _entrantNounSingular => switch (_selectedGameId) {
         FootballTeamModule.gameSlug => 'team',
         TekkenModule.gameSlug => 'fighter',
@@ -110,8 +113,13 @@ class _CreateCompetitionScreenState
   String get _entrantNounCap =>
       '${_entrantNounSingular[0].toUpperCase()}${_entrantNounSingular.substring(1)}';
 
+  bool get _supportsCustomTitleAndUnit =>
+      _selectedGameId == Custom1v1Module.gameSlug ||
+      _selectedGameId == CardGameModule.gameSlug;
+
   String get _scoreUnitLower => switch (_selectedGameId) {
-        Custom1v1Module.gameSlug => _customScoreUnit.toLowerCase(),
+        Custom1v1Module.gameSlug ||
+        CardGameModule.gameSlug => _customScoreUnit.toLowerCase(),
         TekkenModule.gameSlug => 'rounds',
         WweModule.gameSlug => 'points',
         _ => 'goals',
@@ -120,6 +128,7 @@ class _CreateCompetitionScreenState
   String get _aliasFieldLabel => switch (_selectedGameId) {
         TekkenModule.gameSlug => 'Fighter / Character label (optional)',
         WweModule.gameSlug => 'Superstar / Faction label (optional)',
+        CardGameModule.gameSlug => 'Deck / Table label (optional)',
         Custom1v1Module.gameSlug => 'Team / Character label (optional)',
         _ => 'Club / Team label (optional)',
       };
@@ -127,6 +136,7 @@ class _CreateCompetitionScreenState
   String get _aliasFieldHint => switch (_selectedGameId) {
         TekkenModule.gameSlug => 'e.g. Fighter A / Style',
         WweModule.gameSlug => 'e.g. Wrestler A / Team',
+        CardGameModule.gameSlug => 'e.g. Seat 1 / Control Deck',
         Custom1v1Module.gameSlug => 'e.g. Team Red / Character',
         _ => 'e.g. Northside Club',
       };
@@ -236,6 +246,10 @@ class _CreateCompetitionScreenState
                     final willBeTeam = value == FootballTeamModule.gameSlug;
                     setState(() {
                       _selectedGameId = value;
+                      if (value == CardGameModule.gameSlug) {
+                        _format = CompetitionFormat.league;
+                        _hasConfirmedOddChoice = false;
+                      }
                       if (wasTeam != willBeTeam) {
                         _participants.clear();
                         _draftSquad.clear();
@@ -255,15 +269,19 @@ class _CreateCompetitionScreenState
               );
             },
           ),
-          if (_selectedGameId == Custom1v1Module.gameSlug) ...[
+          if (_supportsCustomTitleAndUnit) ...[
             const SizedBox(height: VarsityCobaltSpacing.gutterMd),
             TextField(
               controller: _customGameCtrl,
               textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(
-                labelText: 'Game Title (optional)',
-                hintText: 'e.g. Table Tennis, Boxing, Console Football',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: _selectedGameId == CardGameModule.gameSlug
+                    ? 'Card Game Title (optional)'
+                    : 'Game Title (optional)',
+                hintText: _selectedGameId == CardGameModule.gameSlug
+                    ? 'e.g. Poker, Rummy, UNO, Callbreak, TCG'
+                    : 'e.g. Table Tennis, Boxing, Console Football',
+                border: const OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: VarsityCobaltSpacing.gutterSm),
@@ -276,13 +294,20 @@ class _CreateCompetitionScreenState
             const SizedBox(height: VarsityCobaltSpacing.gutterXs),
             Wrap(
               spacing: VarsityCobaltSpacing.gutterSm,
-              children: ['Points', 'Goals', 'Rounds', 'Sets'].map((unit) {
-                return ChoiceChip(
-                  label: Text(unit),
-                  selected: _customScoreUnit == unit,
-                  onSelected: (_) => setState(() => _customScoreUnit = unit),
-                );
-              }).toList(),
+              runSpacing: VarsityCobaltSpacing.gutterXs,
+              children:
+                  (_selectedGameId == CardGameModule.gameSlug
+                          ? const ['Points', 'Hands', 'Rounds', 'Wins', 'Sets']
+                          : const ['Points', 'Goals', 'Rounds', 'Hands', 'Sets'])
+                      .map((unit) {
+                        return ChoiceChip(
+                          label: Text(unit),
+                          selected: _customScoreUnit == unit,
+                          onSelected: (_) =>
+                              setState(() => _customScoreUnit = unit),
+                        );
+                      })
+                      .toList(),
             ),
           ],
           const SizedBox(height: VarsityCobaltSpacing.gutterMd),
@@ -368,43 +393,92 @@ class _CreateCompetitionScreenState
           ),
           const SizedBox(height: VarsityCobaltSpacing.gutterLg),
 
-          // Format Selector (League vs Groups+Knockout vs Knockout)
-          Text(
-            'Competition format',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: VarsityCobaltSpacing.gutterSm),
-          SegmentedButton<CompetitionFormat>(
-            segments: CompetitionFormat.values
-                .map(
-                  (f) => ButtonSegment(
-                    value: f,
-                    label: Text(switch (f) {
-                      CompetitionFormat.league => 'League',
-                      CompetitionFormat.groupsKnockout => 'Groups + KO',
-                      CompetitionFormat.knockout => 'Knockout',
-                    }),
+          // Format Selector (League vs Groups+Knockout vs Knockout), or Points Table Only for Card Games
+          if (_isPointsTableOnly) ...[
+            Container(
+              padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterMd),
+              decoration: BoxDecoration(
+                color: scheme.primaryContainer.withValues(alpha: 0.2),
+                borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
+                border: Border.all(color: scheme.primary.withValues(alpha: 0.35)),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Symbols.leaderboard, size: 20, color: scheme.primary),
+                  const SizedBox(width: VarsityCobaltSpacing.gutterSm),
+                  Expanded(
+                    child: Text(
+                      'Points Table Mode · Log points round by round for everyone at the table (no 1v1 fixtures or knockout).',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurface,
+                          ),
+                    ),
                   ),
-                )
-                .toList(),
-            selected: {_format},
-            onSelectionChanged: (sel) {
-              setState(() {
-                _format = sel.first;
-                _hasConfirmedOddChoice = false;
-              });
-            },
-          ),
-          const SizedBox(height: VarsityCobaltSpacing.gutterLg),
-
-          if (_format == CompetitionFormat.knockout &&
-              _isNonPowerOfTwo(_participants.length)) ...[
-            _buildOddKnockoutCard(context),
+                ],
+              ),
+            ),
+            const SizedBox(height: VarsityCobaltSpacing.gutterMd),
+            Text(
+              'Win rule',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: VarsityCobaltSpacing.gutterXs),
+            Wrap(
+              spacing: VarsityCobaltSpacing.gutterSm,
+              runSpacing: VarsityCobaltSpacing.gutterXs,
+              children: [
+                ChoiceChip(
+                  label: const Text('Highest score wins'),
+                  selected: !_lowestScoreWins,
+                  onSelected: (_) => setState(() => _lowestScoreWins = false),
+                ),
+                ChoiceChip(
+                  label: const Text('Lowest score wins (e.g. Rummy)'),
+                  selected: _lowestScoreWins,
+                  onSelected: (_) => setState(() => _lowestScoreWins = true),
+                ),
+              ],
+            ),
             const SizedBox(height: VarsityCobaltSpacing.gutterLg),
+          ] else ...[
+            Text(
+              'Competition format',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+            SegmentedButton<CompetitionFormat>(
+              segments: CompetitionFormat.values
+                  .map(
+                    (f) => ButtonSegment(
+                      value: f,
+                      label: Text(switch (f) {
+                        CompetitionFormat.league => 'League',
+                        CompetitionFormat.groupsKnockout => 'Groups + KO',
+                        CompetitionFormat.knockout => 'Knockout',
+                      }),
+                    ),
+                  )
+                  .toList(),
+              selected: {_format},
+              onSelectionChanged: (sel) {
+                setState(() {
+                  _format = sel.first;
+                  _hasConfirmedOddChoice = false;
+                });
+              },
+            ),
+            const SizedBox(height: VarsityCobaltSpacing.gutterLg),
+
+            if (_format == CompetitionFormat.knockout &&
+                _isNonPowerOfTwo(_participants.length)) ...[
+              _buildOddKnockoutCard(context),
+              const SizedBox(height: VarsityCobaltSpacing.gutterLg),
+            ],
           ],
 
-          // Scoring Config (when standings table applies)
-          if (_format.hasStandingsTable) ...[
+          // Scoring Config (when 1v1/team standings table applies)
+          if (!_isPointsTableOnly && _format.hasStandingsTable) ...[
             Text(
               'Points & table rules',
               style: Theme.of(context).textTheme.titleMedium,
@@ -830,7 +904,9 @@ class _CreateCompetitionScreenState
               child: Text(
                 _isSaving
                     ? 'Creating...'
-                    : 'Create Tournament & Generate Fixtures',
+                    : (_isPointsTableOnly
+                          ? 'Create Card Game Table'
+                          : 'Create Tournament & Generate Fixtures'),
               ),
             ),
           ),
@@ -1440,18 +1516,20 @@ class _CreateCompetitionScreenState
 
   Future<void> _submitCompetition() async {
     final name = _nameCtrl.text.trim();
-    final winPts = _format.hasStandingsTable
+    final checkOutcomePts = !_isPointsTableOnly && _format.hasStandingsTable;
+    final winPts = checkOutcomePts
         ? double.tryParse(_winPtsCtrl.text.trim())
         : 3.0;
-    final drawPts = _format.hasStandingsTable
+    final drawPts = checkOutcomePts
         ? double.tryParse(_drawPtsCtrl.text.trim())
         : 1.0;
-    final lossPts = _format.hasStandingsTable
+    final lossPts = checkOutcomePts
         ? double.tryParse(_lossPtsCtrl.text.trim())
         : 0.0;
     final rawCutoff = _cutoffCtrl.text.trim();
     final parsedCutoff = rawCutoff.isEmpty ? null : int.tryParse(rawCutoff);
     final invalidCutoff =
+        !_isPointsTableOnly &&
         _format == CompetitionFormat.league &&
         rawCutoff.isNotEmpty &&
         (parsedCutoff == null || parsedCutoff < 1);
@@ -1459,7 +1537,7 @@ class _CreateCompetitionScreenState
     String? firstError;
     if (name.isEmpty) {
       firstError = 'Tournament name is required.';
-    } else if (_format.hasStandingsTable &&
+    } else if (checkOutcomePts &&
         (winPts == null || winPts < 0 || drawPts == null || drawPts < 0 || lossPts == null || lossPts < 0)) {
       firstError = 'Enter valid non-negative Win, Draw & Loss points.';
     } else if (invalidCutoff) {
@@ -1473,15 +1551,13 @@ class _CreateCompetitionScreenState
     if (firstError != null) {
       setState(() {
         _nameError = name.isEmpty ? 'Required' : null;
-        _winPtsError = _format.hasStandingsTable && (winPts == null || winPts < 0)
+        _winPtsError = checkOutcomePts && (winPts == null || winPts < 0)
             ? 'Required'
             : null;
-        _drawPtsError =
-            _format.hasStandingsTable && (drawPts == null || drawPts < 0)
+        _drawPtsError = checkOutcomePts && (drawPts == null || drawPts < 0)
             ? 'Required'
             : null;
-        _lossPtsError =
-            _format.hasStandingsTable && (lossPts == null || lossPts < 0)
+        _lossPtsError = checkOutcomePts && (lossPts == null || lossPts < 0)
             ? 'Required'
             : null;
         _cutoffError = invalidCutoff ? 'Enter 1 or higher' : null;
@@ -1493,7 +1569,7 @@ class _CreateCompetitionScreenState
         _errorMessage = firstError;
       });
       if ((name.isEmpty ||
-              (_format.hasStandingsTable &&
+              (checkOutcomePts &&
                   (winPts == null || drawPts == null || lossPts == null)) ||
               invalidCutoff) &&
           _scrollCtrl.hasClients) {
@@ -1507,18 +1583,21 @@ class _CreateCompetitionScreenState
       return;
     }
 
-    if (_format == CompetitionFormat.knockout &&
+    if (!_isPointsTableOnly &&
+        _format == CompetitionFormat.knockout &&
         _isNonPowerOfTwo(_participants.length) &&
         !_hasConfirmedOddChoice) {
       final proceed = await _promptOddKnockoutDecision(context);
       if (!proceed || !mounted) return;
     }
 
-    final cutoff = _format == CompetitionFormat.groupsKnockout
-        ? (_groupsKoCutoff == 8 && _participants.length < 8
-              ? 4
-              : _groupsKoCutoff)
-        : parsedCutoff;
+    final cutoff = _isPointsTableOnly
+        ? null
+        : (_format == CompetitionFormat.groupsKnockout
+              ? (_groupsKoCutoff == 8 && _participants.length < 8
+                    ? 4
+                    : _groupsKoCutoff)
+              : parsedCutoff);
 
     setState(() {
       _isSaving = true;
@@ -1533,7 +1612,7 @@ class _CreateCompetitionScreenState
           .read(gameRegistryProvider)
           .requireById(_selectedGameId);
 
-      final customGameName = _selectedGameId == Custom1v1Module.gameSlug
+      final customGameName = _supportsCustomTitleAndUnit
           ? _customGameCtrl.text.trim()
           : '';
       final scoringConfig = FootballScoringConfig(
@@ -1541,12 +1620,12 @@ class _CreateCompetitionScreenState
         drawPoints: drawPts ?? 1,
         lossPoints: lossPts ?? 0,
         customGameName: customGameName.isEmpty ? null : customGameName,
-        scoreUnit: _selectedGameId == Custom1v1Module.gameSlug
-            ? _customScoreUnit
-            : null,
+        scoreUnit: _supportsCustomTitleAndUnit ? _customScoreUnit : null,
       ).toJson()
         ..['scoreLockHours'] = _scoreLockHours
         ..addAll({
+          if (_isPointsTableOnly) 'scoreMode': 'points_table',
+          if (_isPointsTableOnly && _lowestScoreWins) 'lowestWins': true,
           if (_selectedLogoKey != null) 'logoKey': _selectedLogoKey,
           if (_customLogoPath != null) 'customLogoPath': _customLogoPath,
         });
@@ -1667,7 +1746,11 @@ class _CreateCompetitionScreenState
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Created "$name" with ${generated.length} fixtures.'),
+            content: Text(
+              _isPointsTableOnly
+                  ? 'Created "$name" points table for ${_participants.length} players.'
+                  : 'Created "$name" with ${generated.length} fixtures.',
+            ),
           ),
         );
         context.pop();

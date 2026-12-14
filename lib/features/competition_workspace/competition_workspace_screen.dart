@@ -20,6 +20,7 @@ import 'tabs/knockout_bracket_tab.dart';
 import 'tabs/overview_tab.dart';
 import 'tabs/points_table_tab.dart';
 import 'tabs/scorekeeper_tab.dart';
+import 'widgets/card_round_sheet.dart';
 
 class CompetitionWorkspaceScreen extends ConsumerStatefulWidget {
   const CompetitionWorkspaceScreen({
@@ -357,7 +358,9 @@ class _CompetitionWorkspaceScreenState
 
         final sportName = module.displayTitleFor(competition);
         final sportIcon = iconForGameKey(module.definition.iconKey);
-        final subtitle = switch (_currentTab) {
+        final isTableOnly = competition.isPointsTableOnly;
+        final safeTabIndex = isTableOnly ? _currentTab.clamp(0, 1) : _currentTab;
+        final subtitle = switch (safeTabIndex) {
           0 => '$sportName · Overview',
           1 => '$sportName · Points Table',
           2 => '$sportName · Matches',
@@ -405,9 +408,21 @@ class _CompetitionWorkspaceScreenState
                   const SizedBox(width: VarsityCobaltSpacing.gutterXs),
                   GlassCircleButton(
                     icon: Symbols.add,
-                    tooltip: 'Log match score',
+                    tooltip: isTableOnly ? 'Log round scores' : 'Log match score',
                     filled: true,
-                    onPressed: () => _openScorekeeperForMatch(_selectedMatchId),
+                    onPressed: () {
+                      if (isTableOnly) {
+                        showLogCardRoundSheet(
+                          context: context,
+                          ref: ref,
+                          competition: competition,
+                          profiles: profiles,
+                          standings: standings,
+                        );
+                      } else {
+                        _openScorekeeperForMatch(_selectedMatchId);
+                      }
+                    },
                   ),
                 ],
               ),
@@ -445,6 +460,22 @@ class _CompetitionWorkspaceScreenState
                     onViewFullTable: () => _switchTab(1),
                     onViewBracket: () => _switchTab(3),
                     onOpenMatch: _openScorekeeperForMatch,
+                    onLogRoundScores: isTableOnly
+                        ? () => showLogCardRoundSheet(
+                              context: context,
+                              ref: ref,
+                              competition: competition,
+                              profiles: profiles,
+                              standings: standings,
+                            )
+                        : null,
+                    onToggleFinishTable: isTableOnly
+                        ? () => toggleFinishPointsTable(
+                              context: context,
+                              ref: ref,
+                              competition: competition,
+                            )
+                        : null,
                   ),
                   PointsTableTab(
                     key: const ValueKey('table'),
@@ -452,32 +483,35 @@ class _CompetitionWorkspaceScreenState
                     profiles: profiles,
                     standings: standings,
                   ),
-                  ScorekeeperTab(
-                    key: const ValueKey('matches'),
-                    competition: competition,
-                    profiles: profiles,
-                    matches: matches,
-                    selectedMatchId: _selectedMatchId,
-                    onSelectMatch: (id) =>
-                        setState(() => _selectedMatchId = id),
-                  ),
-                  KnockoutBracketTab(
-                    key: const ValueKey('bracket'),
-                    competition: competition,
-                    profiles: profiles,
-                    matches: matches,
-                    onOpenMatch: _openScorekeeperForMatch,
-                    onChartModeChanged: (isChart) {
-                      if (_isBracketChartMode != isChart) {
-                        setState(() => _isBracketChartMode = isChart);
-                      }
-                    },
-                  ),
+                  if (!isTableOnly) ...[
+                    ScorekeeperTab(
+                      key: const ValueKey('matches'),
+                      competition: competition,
+                      profiles: profiles,
+                      matches: matches,
+                      selectedMatchId: _selectedMatchId,
+                      onSelectMatch: (id) =>
+                          setState(() => _selectedMatchId = id),
+                    ),
+                    KnockoutBracketTab(
+                      key: const ValueKey('bracket'),
+                      competition: competition,
+                      profiles: profiles,
+                      matches: matches,
+                      onOpenMatch: _openScorekeeperForMatch,
+                      onChartModeChanged: (isChart) {
+                        if (_isBracketChartMode != isChart) {
+                          setState(() => _isBracketChartMode = isChart);
+                        }
+                      },
+                    ),
+                  ],
                 ],
                 ),
               ),
               bottomNavigationBar: _CompetitionBottomNav(
-                currentIndex: _currentTab,
+                currentIndex: safeTabIndex,
+                pointsTableOnly: isTableOnly,
                 onSelect: _switchTab,
                 scheme: scheme,
               ),
@@ -498,22 +532,29 @@ class _CompetitionWorkspaceScreenState
 class _CompetitionBottomNav extends StatelessWidget {
   const _CompetitionBottomNav({
     required this.currentIndex,
+    this.pointsTableOnly = false,
     required this.onSelect,
     required this.scheme,
   });
 
   final int currentIndex;
+  final bool pointsTableOnly;
   final ValueChanged<int> onSelect;
   final ColorScheme scheme;
 
   @override
   Widget build(BuildContext context) {
-    const items = [
-      (icon: Symbols.home, label: 'Overview'),
-      (icon: Symbols.leaderboard, label: 'Table'),
-      (icon: Symbols.scoreboard, label: 'Matches'),
-      (icon: Symbols.account_tree, label: 'Bracket'),
-    ];
+    final items = pointsTableOnly
+        ? const [
+            (icon: Symbols.home, label: 'Overview'),
+            (icon: Symbols.leaderboard, label: 'Points Table'),
+          ]
+        : const [
+            (icon: Symbols.home, label: 'Overview'),
+            (icon: Symbols.leaderboard, label: 'Table'),
+            (icon: Symbols.scoreboard, label: 'Matches'),
+            (icon: Symbols.account_tree, label: 'Bracket'),
+          ];
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final appearance = AppAppearanceExtension.of(context);
     final sigma = appearance.blurSigma;

@@ -11,6 +11,7 @@ IconData iconForGameKey(String iconKey) => switch (iconKey) {
       'sports_esports' => Symbols.sports_esports,
       'sports_mma' => Symbols.sports_mma,
       'sports_kabaddi' => Symbols.sports_kabaddi,
+      'playing_cards' => Symbols.playing_cards,
       'videogame_asset' => Symbols.videogame_asset,
       'sports_basketball' => Symbols.sports_basketball,
       'sports_tennis' => Symbols.sports_tennis,

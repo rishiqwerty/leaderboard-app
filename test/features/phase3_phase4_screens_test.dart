@@ -1270,4 +1270,109 @@ void main() {
 
     await disposeApp(tester, db);
   });
+
+  testWidgets('Card Games uses Points Table only with no Knockout, logs rounds, and crowns winner', (
+    tester,
+  ) async {
+    final db = AppDatabase.inMemory();
+    await pumpMobileApp(tester, db);
+
+    expect(find.text('Card Games'), findsOneWidget);
+    await tester.tap(find.text('New'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Card Games').last);
+    await tester.pumpAndSettle();
+
+    // Format selector & Knockout are completely removed for Card Games.
+    expect(find.text('Knockout'), findsNothing);
+    expect(find.text('Groups + KO'), findsNothing);
+    expect(find.text('Win pts'), findsNothing);
+    expect(find.text('Lowest score wins (e.g. Rummy)'), findsOneWidget);
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Card Game Title (optional)'),
+      'Rummy',
+    );
+    await tester.tap(find.text('Lowest score wins (e.g. Rummy)'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Tournament Name'),
+      'Friday Card Night',
+    );
+
+    final addIcon = find.byIcon(Symbols.person_add);
+    final nameField = find.widgetWithText(TextField, 'New player name');
+    for (final name in ['Rishav', 'Aman', 'Karan']) {
+      await tester.dragUntilVisible(
+        nameField,
+        find.byType(ListView),
+        const Offset(0, -160),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(nameField, name);
+      await tester.ensureVisible(addIcon);
+      await tester.pumpAndSettle();
+      await tester.tap(addIcon);
+      await tester.pumpAndSettle();
+    }
+
+    final createBtn = find.widgetWithText(
+      FilledButton,
+      'Create Card Game Table',
+    );
+    await tester.dragUntilVisible(
+      createBtn,
+      find.byType(ListView),
+      const Offset(0, -240),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(createBtn);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Open Tournament'));
+    await tester.pumpAndSettle();
+    expect(find.text('Rummy · Overview'), findsOneWidget);
+    // No Matches or Bracket tabs exist on Card Games workspace.
+    expect(find.text('Bracket'), findsNothing);
+    expect(find.text('Matches'), findsNothing);
+    expect(find.text('Points Table'), findsOneWidget);
+
+    // Log Round 1 Scores directly from Points Table tab.
+    await tester.tap(find.text('Points Table'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Log Round Scores'));
+    await tester.pumpAndSettle();
+    expect(find.text('Log Round 1 Scores'), findsOneWidget);
+
+    final scoreFields = find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.byType(TextField),
+    );
+    // Rishav=0 (blank -> 0), Aman=25, Karan=40
+    await tester.enterText(scoreFields.at(1), '25');
+    await tester.enterText(scoreFields.at(2), '40');
+    await tester.ensureVisible(find.text('Save Round 1'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save Round 1'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Round log'), findsOneWidget);
+    expect(find.text('Round 1'), findsOneWidget);
+
+    // Finish & Crown Winner -> Rishav (0 lowest score) wins!
+    await tester.tap(find.text('Crown Winner'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Crown Winner'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Overview'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Table Champion'), findsOneWidget);
+
+    await disposeApp(tester, db);
+  });
 }

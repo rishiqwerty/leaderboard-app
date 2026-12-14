@@ -6,6 +6,13 @@ All notable project changes should be recorded here in reverse chronological ord
 
 ## 1.1.0+2 — Play Store Release
 
+### Added
+- **Points-Table-Only Card Games Mode (`CardGameModule`, `CreateCompetitionScreen`, `PointsTableTab`, `OverviewTab`)**:
+  - Replaced tournament/knockout/1v1 fixture setup for **Card Games** (`card_games`) with a pure **Points Table** mode (`scoreMode: 'points_table'`, `supportedFormats: [CompetitionFormat.league]`), hiding Knockout, Groups + KO, and Win/Draw/Loss rules while adding a **Highest / Lowest Score Wins** toggle (e.g., Rummy vs Callbreak/Poker).
+  - Updated `ScheduleGenerator`, `TournamentWinnerService`, `CompetitionWorkspaceScreen`, `PointsTableTab`, and `card_round_sheet.dart` so Card Games use a 2-tab workspace (`Overview` + `Points Table`), batch round-by-round point entry (`Log Round Scores`), round history undo (`deletePointAdjustmentsByIds`), and `End Game & Crown Winner`.
+- **Asset Size Optimization (`assets/avatars/*.webp`, `assets/tournament_logos/*.webp`)**:
+  - Converted the 13 bundled 256x256 PNG avatar and tournament logo images (`~1.03 MB` total) to quality-90 WebP (`~117 KB` total) with no loss in visual sharpness.
+
 ### Fixed
 - **Round-1 Bye Knockout Progression (`KnockoutProgressionPlanner`, `KnockoutBracketTab`, `CompetitionWorkspaceScreen`)**:
   - Updated `KnockoutProgressionPlanner` so automatic Round-1 Bye slots (`status == cancelled && notes == 'Bye'`) resolve their advancing seed instead of returning `null` and clearing downstream Semi-Final/Quarter-Final participants on the first match save.

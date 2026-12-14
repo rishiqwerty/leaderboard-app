@@ -23,6 +23,10 @@ class TournamentWinnerService {
     required Competition competition,
     required List<MatchWithDetails<dynamic>> matches,
   }) {
+    if (competition.isPointsTableOnly) {
+      return competition.status == CompetitionStatus.completed;
+    }
+
     final playable = matches
         .where((m) =>
             m.match.status != MatchStatus.cancelled &&
@@ -54,7 +58,8 @@ class TournamentWinnerService {
 
     final profileById = {for (final p in profiles) p.participant.id: p};
 
-    if (competition.format == CompetitionFormat.league) {
+    if (competition.isPointsTableOnly ||
+        competition.format == CompetitionFormat.league) {
       if (standings.isEmpty) return null;
       final top = standings.first;
       final profile = profileById[top.competitionParticipantId];
@@ -62,9 +67,12 @@ class TournamentWinnerService {
       final ptsStr = top.points == top.points.roundToDouble()
           ? '${top.points.toInt()}'
           : top.points.toStringAsFixed(1);
+      final label = competition.isPointsTableOnly
+          ? 'Table Champion · $ptsStr ${gameModule.scoreUnitFor(competition).toLowerCase()}'
+          : 'League Champion · $ptsStr pts';
       return TournamentWinner(
         profile: profile,
-        summaryLabel: 'League Champion · $ptsStr pts',
+        summaryLabel: label,
       );
     }
 
