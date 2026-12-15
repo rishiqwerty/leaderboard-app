@@ -40,7 +40,7 @@ class StaggeredEntrance extends StatelessWidget {
   }
 }
 
-/// Mechanical scoreboard digit animation matching `state-change` feedback.
+/// Mechanical scoreboard digit animation honoring reduced-motion accessibility settings.
 class AnimatedScoreDigit extends StatelessWidget {
   const AnimatedScoreDigit({
     super.key,
@@ -53,6 +53,10 @@ class AnimatedScoreDigit extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return Text('$score', style: style);
+    }
+
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 140),
       switchInCurve: Curves.easeOutBack,
@@ -75,7 +79,7 @@ class AnimatedScoreDigit extends StatelessWidget {
   }
 }
 
-/// Tactile press-scale wrapper (`100ms ease-out`) for buttons and cards.
+/// Tactile press-scale wrapper (`100ms ease-out`) honoring reduced-motion accessibility settings.
 class TactileScale extends StatefulWidget {
   const TactileScale({
     super.key,
@@ -95,14 +99,21 @@ class _TactileScaleState extends State<TactileScale> {
 
   @override
   Widget build(BuildContext context) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
-      onTapDown: widget.onTap == null ? null : (_) => setState(() => _pressed = true),
-      onTapUp: widget.onTap == null ? null : (_) => setState(() => _pressed = false),
-      onTapCancel: widget.onTap == null ? null : () => setState(() => _pressed = false),
+      onTapDown: widget.onTap == null || reduceMotion
+          ? null
+          : (_) => setState(() => _pressed = true),
+      onTapUp: widget.onTap == null || reduceMotion
+          ? null
+          : (_) => setState(() => _pressed = false),
+      onTapCancel: widget.onTap == null || reduceMotion
+          ? null
+          : () => setState(() => _pressed = false),
       child: AnimatedScale(
-        scale: _pressed ? 0.96 : 1.0,
-        duration: VarsityCobaltMotion.stateChange,
+        scale: (_pressed && !reduceMotion) ? 0.97 : 1.0,
+        duration: reduceMotion ? Duration.zero : VarsityCobaltMotion.stateChange,
         curve: Curves.easeOut,
         child: widget.child,
       ),

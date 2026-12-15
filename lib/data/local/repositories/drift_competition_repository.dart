@@ -35,11 +35,22 @@ class DriftCompetitionRepository implements CompetitionRepository {
     String? gameId,
     bool includeArchived = false,
   }) {
-    final compStream = watchCompetitions(
-      gameId: gameId,
-      includeArchived: includeArchived,
-    );
-    return compStream.asyncMap((comps) async {
+    final triggerStream = _db
+        .customSelect(
+          'SELECT 1',
+          readsFrom: {
+            _db.competitions,
+            _db.competitionParticipants,
+            _db.matches,
+          },
+        )
+        .watch();
+    return triggerStream.asyncMap((_) async {
+      final compRows = await _buildCompetitionsQuery(
+        gameId: gameId,
+        includeArchived: includeArchived,
+      ).get();
+      final comps = compRows.map(_mapCompetition).toList();
       final results = <CompetitionOverviewStats>[];
       for (final comp in comps) {
         final cpRows = await (_db.select(_db.competitionParticipants)

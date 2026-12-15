@@ -11,6 +11,7 @@ import '../../ui/theme/varsity_cobalt_tokens.dart';
 import '../../ui/widgets/game_icon.dart';
 import '../../ui/widgets/glass_app_bar.dart';
 import '../../ui/widgets/status_pill.dart';
+import '../../ui/widgets/surface_card.dart';
 import '../../ui/widgets/tournament_logo.dart';
 
 class CompetitionsListScreen extends ConsumerStatefulWidget {
@@ -131,7 +132,16 @@ class _CompetitionsListScreenState
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting &&
                     !snapshot.hasData) {
-                  return const Center(child: CircularProgressIndicator());
+                  return const Padding(
+                    padding: EdgeInsets.all(VarsityCobaltSpacing.pageMargin),
+                    child: Column(
+                      children: [
+                        AppLoadingCard(),
+                        SizedBox(height: VarsityCobaltSpacing.gutterSm),
+                        AppLoadingCard(),
+                      ],
+                    ),
+                  );
                 }
                 if (snapshot.hasError) {
                   return Center(
@@ -143,39 +153,21 @@ class _CompetitionsListScreenState
                 if (items.isEmpty) {
                   return Center(
                     child: Padding(
-                      padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterXl),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Symbols.emoji_events,
-                            size: 40,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                          const SizedBox(height: VarsityCobaltSpacing.gutterMd),
-                          Text(
-                            'No competitions yet',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          const SizedBox(height: VarsityCobaltSpacing.gutterXs),
-                          Text(
+                      padding: const EdgeInsets.all(VarsityCobaltSpacing.pageMargin),
+                      child: AppEmptyStateCard(
+                        icon: Symbols.emoji_events,
+                        title: 'No competitions yet',
+                        subtitle:
                             'Create a league, groups + knockout cup, or bracket tournament.',
-                            textAlign: TextAlign.center,
-                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                ),
+                        action: FilledButton.icon(
+                          onPressed: () => context.push(
+                            widget.gameId == null
+                                ? AppRoutes.createCompetition
+                                : '${AppRoutes.createCompetition}?gameId=${widget.gameId}',
                           ),
-                          const SizedBox(height: VarsityCobaltSpacing.gutterLg),
-                          FilledButton.icon(
-                            onPressed: () => context.push(
-                              widget.gameId == null
-                                  ? AppRoutes.createCompetition
-                                  : '${AppRoutes.createCompetition}?gameId=${widget.gameId}',
-                            ),
-                            icon: const Icon(Symbols.add, size: 18),
-                            label: const Text('Create Tournament'),
-                          ),
-                        ],
+                          icon: const Icon(Symbols.add, size: 18),
+                          label: const Text('Create Tournament'),
+                        ),
                       ),
                     ),
                   );
@@ -202,16 +194,11 @@ class _CompetitionsListScreenState
                         ? iconForGameKey(matchingGame.iconKey)
                         : Symbols.emoji_events;
 
-                    return Container(
-                      decoration: BoxDecoration(
-                        color: scheme.surfaceContainerLowest,
-                        borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
-                        border: Border.all(
-                          color: isArchived
-                              ? scheme.outlineVariant
-                              : scheme.primary.withValues(alpha: 0.35),
-                        ),
-                      ),
+                    return SurfaceCard(
+                      padding: EdgeInsets.zero,
+                      borderColor: isArchived
+                          ? scheme.outlineVariant
+                          : scheme.primary.withValues(alpha: 0.35),
                       child: ListTile(
                         onTap: () => context.push(
                           AppRoutes.competitionDetail(comp.id),
@@ -261,13 +248,29 @@ class _CompetitionsListScreenState
                         ),
                         subtitle: Padding(
                           padding: const EdgeInsets.only(top: 6),
-                          child: Text(
-                            comp.isPointsTableOnly
-                                ? '${item.participantCount} players · Round-by-round table'
-                                : '${item.participantCount} players · ${item.completedMatches}/${item.totalMatches} matches',
-                            style: VarsityCobaltTypography.monoSm.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                comp.isPointsTableOnly
+                                    ? '${item.participantCount} players · Round-by-round table'
+                                    : '${item.participantCount} players · ${item.completedMatches}/${item.totalMatches} matches',
+                                style: VarsityCobaltTypography.monoSm.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                              if (!comp.isPointsTableOnly &&
+                                  item.totalMatches > 0) ...[
+                                const SizedBox(height: 6),
+                                TournamentProgressBar(
+                                  progress:
+                                      item.completedMatches / item.totalMatches,
+                                  completed:
+                                      comp.status == CompetitionStatus.completed,
+                                  height: 4,
+                                ),
+                              ],
+                            ],
                           ),
                         ),
                         trailing: PopupMenuButton<String>(

@@ -7,6 +7,9 @@ All notable project changes should be recorded here in reverse chronological ord
 ## 1.1.0+2 — Play Store Release
 
 ### Added
+- **Homepage Redesign & Component Design System (`HomeScreen`, `CompetitionsListScreen`, `surface_card.dart`, `status_pill.dart`, `animated_entrance.dart`)**:
+  - Added reusable design-system components in `lib/ui/widgets/surface_card.dart` (`SectionHeader`, `SurfaceCard`, `TournamentProgressBar`, `AppEmptyStateCard`, `AppLoadingCard`), enhanced `StatusPill` (`showDot`, optional icon), and ensured `AnimatedScoreDigit` and `TactileScale` honor `MediaQuery.disableAnimationsOf(context)`.
+  - Refined `HomeScreen` header alignment (`36px` optical rhythm across logo, `GlassCircleButton` actions, and prominent `New` CTA), redesigned the featured match hero card (`FULL TIME` / `LIVE` / `UPCOMING` status, animated central score digits, clear result summary, primary/secondary actions), upgraded `Your tournaments` cards with animated progress bars, format labels, status pills, and live/next/winner DB context, balanced `Choose a sport` cards into aligned 2-column rows (`LIVE` vs dimmed `SOON`), and organized older matches under `Recent match history`.
 - **Points-Table-Only Card Games Mode (`CardGameModule`, `CreateCompetitionScreen`, `PointsTableTab`, `OverviewTab`)**:
   - Replaced tournament/knockout/1v1 fixture setup for **Card Games** (`card_games`) with a pure **Points Table** mode (`scoreMode: 'points_table'`, `supportedFormats: [CompetitionFormat.league]`), hiding Knockout, Groups + KO, and Win/Draw/Loss rules while adding a **Highest / Lowest Score Wins** toggle (e.g., Rummy vs Callbreak/Poker).
   - Updated `ScheduleGenerator`, `TournamentWinnerService`, `CompetitionWorkspaceScreen`, `PointsTableTab`, and `card_round_sheet.dart` so Card Games use a 2-tab workspace (`Overview` + `Points Table`), batch round-by-round point entry (`Log Round Scores`), round history undo (`deletePointAdjustmentsByIds`), and `End Game & Crown Winner`.
@@ -14,6 +17,8 @@ All notable project changes should be recorded here in reverse chronological ord
   - Converted the 13 bundled 256x256 PNG avatar and tournament logo images (`~1.03 MB` total) to quality-90 WebP (`~117 KB` total) with no loss in visual sharpness.
 
 ### Fixed
+- **Live Competition Stats Reactivity (`DriftCompetitionRepository.watchCompetitionStats`)**:
+  - Updated `watchCompetitionStats` in `lib/data/local/repositories/drift_competition_repository.dart` to react to updates across `competitions`, `competition_participants`, and `matches` so Home and tournament list progress bars (`completed/total`) refresh immediately when match scores are saved.
 - **Round-1 Bye Knockout Progression (`KnockoutProgressionPlanner`, `KnockoutBracketTab`, `CompetitionWorkspaceScreen`)**:
   - Updated `KnockoutProgressionPlanner` so automatic Round-1 Bye slots (`status == cancelled && notes == 'Bye'`) resolve their advancing seed instead of returning `null` and clearing downstream Semi-Final/Quarter-Final participants on the first match save.
   - Added automatic one-shot Bye reconciliation when opening an affected knockout workspace, and excluded Bye placeholders from the playable `decided` denominator in `KnockoutBracketTab`.
