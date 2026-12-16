@@ -16,6 +16,7 @@ import '../../../ui/widgets/animated_entrance.dart';
 import '../../../ui/widgets/glass_app_bar.dart';
 import '../../../ui/widgets/participant_avatar.dart';
 import '../../../ui/widgets/score_lock_countdown.dart';
+import '../../../ui/widgets/sport_action_burst.dart';
 import '../../../ui/widgets/status_pill.dart';
 import '../widgets/cricket_scorekeeper_view.dart';
 
@@ -54,6 +55,37 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
   bool _isSaving = false;
   String? _toastMessage;
   String? _errorMessage;
+  int _burstCounter = 0;
+  SportActionEvent? _sportBurstEvent;
+
+  void _triggerSportAction(
+    SportActionKind kind,
+    String label, [
+    String? subtitle,
+  ]) {
+    setState(() {
+      _burstCounter++;
+      _sportBurstEvent = SportActionEvent(
+        id: _burstCounter,
+        kind: kind,
+        label: label,
+        subtitle: subtitle,
+      );
+    });
+  }
+
+  void _triggerPointIncrement(String? actorName) {
+    final gameId = widget.competition.gameId;
+    final (kind, label) = switch (gameId) {
+      'football_team' || 'football_fc27' => (
+        SportActionKind.footballGoal,
+        'GOAL!',
+      ),
+      'tekken' || 'wwe' => (SportActionKind.combatStrike, 'STRIKE!'),
+      _ => (SportActionKind.customPoint, 'POINT!'),
+    };
+    _triggerSportAction(kind, label, actorName);
+  }
 
   @override
   void dispose() {
@@ -176,7 +208,9 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
     final isScoreLocked =
         widget.competition.isScoreLockedAt(DateTime.now().toUtc());
 
-    return ListView(
+    return Stack(
+      children: [
+        ListView(
       padding: EdgeInsets.fromLTRB(
         VarsityCobaltSpacing.pageMargin,
         GlassAppBar.nestedTabTopPadding(context),
@@ -278,6 +312,7 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
               nextMatch: _findNextMatch(active),
               onJumpToMatch: _jumpToMatch,
               onSaved: (id) => widget.onSelectMatch(id),
+              onSportEvent: _triggerSportAction,
             )
           else
             _buildScorekeeperCard(
@@ -483,6 +518,11 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
         ),
         ],
       ],
+        ),
+        Positioned.fill(
+          child: SportActionBurstOverlay(event: _sportBurstEvent),
+        ),
+      ],
     );
   }
 
@@ -573,7 +613,10 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
                     }
                   },
                   onPlus: () {
-                    if (showEditControls) setState(() => _homeGoals++);
+                    if (showEditControls) {
+                      setState(() => _homeGoals++);
+                      _triggerPointIncrement(p1?.primaryLabel);
+                    }
                   },
                 ),
               ),
@@ -591,7 +634,10 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
                     }
                   },
                   onPlus: () {
-                    if (showEditControls) setState(() => _awayGoals++);
+                    if (showEditControls) {
+                      setState(() => _awayGoals++);
+                      _triggerPointIncrement(p2?.primaryLabel);
+                    }
                   },
                 ),
               ),
@@ -1053,6 +1099,7 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
                           _awayGoals = newTotal;
                         }
                       });
+                      _triggerPointIncrement(player.displayName);
                     },
                   ),
                   const SizedBox(width: 6),

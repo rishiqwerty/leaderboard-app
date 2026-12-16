@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -13,8 +11,10 @@ import '../../domain/models/standings.dart';
 import '../../ui/theme/varsity_cobalt_theme.dart';
 import '../../ui/theme/varsity_cobalt_tokens.dart';
 import '../../ui/widgets/confetti_burst.dart';
+import '../../ui/widgets/floating_glass_bottom_nav.dart';
 import '../../ui/widgets/game_icon.dart';
 import '../../ui/widgets/glass_app_bar.dart';
+import '../../ui/widgets/sport_action_burst.dart';
 import '../../ui/widgets/tournament_logo.dart';
 import 'tabs/knockout_bracket_tab.dart';
 import 'tabs/overview_tab.dart';
@@ -45,8 +45,34 @@ class _CompetitionWorkspaceScreenState
   late final PageController _pageController;
   String? _selectedMatchId;
   String? _confettiTriggerKey;
+  int _sportActionSeq = 0;
+  SportActionEvent? _sportActionEvent;
   bool _isBracketChartMode = false;
   bool _reconciledByesForComp = false;
+
+  Future<void> _handleLogCardRound({
+    required Competition competition,
+    required List<ParticipantProfile> profiles,
+    required List<StandingRow> standings,
+  }) async {
+    final saved = await showLogCardRoundSheet(
+      context: context,
+      ref: ref,
+      competition: competition,
+      profiles: profiles,
+      standings: standings,
+    );
+    if (saved && mounted) {
+      setState(() {
+        _sportActionEvent = SportActionEvent(
+          id: ++_sportActionSeq,
+          kind: SportActionKind.cardDeal,
+          label: 'ROUND LOGGED',
+          subtitle: 'Points table updated',
+        );
+      });
+    }
+  }
 
   @override
   void initState() {
@@ -240,7 +266,6 @@ class _CompetitionWorkspaceScreenState
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final compAsync = ref.watch(competitionByIdProvider(widget.competitionId));
     final participantsAsync = ref.watch(
       competitionParticipantsProvider(widget.competitionId),
@@ -416,9 +441,7 @@ class _CompetitionWorkspaceScreenState
                     filled: true,
                     onPressed: () {
                       if (isTableOnly) {
-                        showLogCardRoundSheet(
-                          context: context,
-                          ref: ref,
+                        _handleLogCardRound(
                           competition: competition,
                           profiles: profiles,
                           standings: standings,
@@ -471,9 +494,7 @@ class _CompetitionWorkspaceScreenState
                       tabIndex: isQuickMatch ? 1 : 2,
                     ),
                     onLogRoundScores: isTableOnly
-                        ? () => showLogCardRoundSheet(
-                              context: context,
-                              ref: ref,
+                        ? () => _handleLogCardRound(
                               competition: competition,
                               profiles: profiles,
                               standings: standings,
@@ -531,12 +552,49 @@ class _CompetitionWorkspaceScreenState
                 ],
                 ),
               ),
-              bottomNavigationBar: _CompetitionBottomNav(
+              bottomNavigationBar: FloatingGlassBottomNav(
                 currentIndex: safeTabIndex,
-                pointsTableOnly: isTableOnly,
-                quickMatchMode: isQuickMatch,
                 onSelect: _switchTab,
-                scheme: scheme,
+                items: isQuickMatch
+                    ? const [
+                        FloatingGlassBottomNavItem(
+                          icon: Symbols.home,
+                          label: 'Overview',
+                        ),
+                        FloatingGlassBottomNavItem(
+                          icon: Symbols.sports_cricket,
+                          label: 'Scorecard',
+                        ),
+                      ]
+                    : (isTableOnly
+                          ? const [
+                              FloatingGlassBottomNavItem(
+                                icon: Symbols.home,
+                                label: 'Overview',
+                              ),
+                              FloatingGlassBottomNavItem(
+                                icon: Symbols.leaderboard,
+                                label: 'Points Table',
+                              ),
+                            ]
+                          : const [
+                              FloatingGlassBottomNavItem(
+                                icon: Symbols.home,
+                                label: 'Overview',
+                              ),
+                              FloatingGlassBottomNavItem(
+                                icon: Symbols.leaderboard,
+                                label: 'Table',
+                              ),
+                              FloatingGlassBottomNavItem(
+                                icon: Symbols.scoreboard,
+                                label: 'Matches',
+                              ),
+                              FloatingGlassBottomNavItem(
+                                icon: Symbols.account_tree,
+                                label: 'Bracket',
+                              ),
+                            ]),
               ),
             ),
             Positioned.fill(
@@ -545,192 +603,12 @@ class _CompetitionWorkspaceScreenState
                 style: AppAppearanceExtension.of(context).confettiStyle,
               ),
             ),
+            Positioned.fill(
+              child: SportActionBurstOverlay(event: _sportActionEvent),
+            ),
           ],
         );
       },
-    );
-  }
-}
-
-class _CompetitionBottomNav extends StatelessWidget {
-  const _CompetitionBottomNav({
-    required this.currentIndex,
-    this.pointsTableOnly = false,
-    this.quickMatchMode = false,
-    required this.onSelect,
-    required this.scheme,
-  });
-
-  final int currentIndex;
-  final bool pointsTableOnly;
-  final bool quickMatchMode;
-  final ValueChanged<int> onSelect;
-  final ColorScheme scheme;
-
-  @override
-  Widget build(BuildContext context) {
-    final items = quickMatchMode
-        ? const [
-            (icon: Symbols.home, label: 'Overview'),
-            (icon: Symbols.sports_cricket, label: 'Scorecard'),
-          ]
-        : (pointsTableOnly
-              ? const [
-                  (icon: Symbols.home, label: 'Overview'),
-                  (icon: Symbols.leaderboard, label: 'Points Table'),
-                ]
-              : const [
-                  (icon: Symbols.home, label: 'Overview'),
-                  (icon: Symbols.leaderboard, label: 'Table'),
-                  (icon: Symbols.scoreboard, label: 'Matches'),
-                  (icon: Symbols.account_tree, label: 'Bracket'),
-                ]);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final appearance = AppAppearanceExtension.of(context);
-    final sigma = appearance.blurSigma;
-    final glassAlpha = appearance.floatingGlassOpacity(isDark: isDark);
-    final softEdge = appearance.useSoftBlurEdge;
-    final glassBase =
-        isDark ? scheme.surfaceContainerHigh : scheme.surfaceContainerLowest;
-    final borderColor = isDark
-        ? Colors.white.withValues(alpha: 0.18)
-        : scheme.outlineVariant.withValues(alpha: 0.82);
-
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          VarsityCobaltSpacing.pageMargin,
-          0,
-          VarsityCobaltSpacing.pageMargin,
-          VarsityCobaltSpacing.gutterMd,
-        ),
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(28),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(
-                  alpha: softEdge
-                      ? (isDark ? 0.45 : 0.14)
-                      : (isDark ? 0.30 : 0.08),
-                ),
-                blurRadius: softEdge ? 26 : 16,
-                spreadRadius: softEdge ? 1 : 0,
-                offset: const Offset(0, 8),
-              ),
-              if (softEdge)
-                BoxShadow(
-                  color: scheme.primary.withValues(alpha: isDark ? 0.14 : 0.08),
-                  blurRadius: 20,
-                ),
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(28),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: VarsityCobaltSpacing.gutterSm,
-                  vertical: VarsityCobaltSpacing.gutterXs,
-                ),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      (Color.lerp(
-                                glassBase,
-                                Colors.white,
-                                isDark ? 0.14 : 0.45,
-                              ) ??
-                              glassBase)
-                          .withValues(alpha: (glassAlpha + 0.08).clamp(0.22, 0.98)),
-                      glassBase.withValues(
-                        alpha: (glassAlpha * 0.88).clamp(0.18, 0.96),
-                      ),
-                    ],
-                  ),
-                  borderRadius: BorderRadius.circular(28),
-                  border: softEdge
-                      ? null
-                      : Border.all(color: borderColor, width: 1.0),
-                ),
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: Row(
-                    children: List.generate(items.length, (idx) {
-                      final item = items[idx];
-                      final selected = idx == currentIndex;
-                      final color = selected
-                          ? scheme.primary
-                          : scheme.onSurfaceVariant;
-                      final pillColor = selected
-                          ? scheme.primary.withValues(
-                              alpha: isDark ? 0.24 : 0.12,
-                            )
-                          : Colors.transparent;
-                      return Expanded(
-                        child: InkWell(
-                          onTap: () => onSelect(idx),
-                          borderRadius: BorderRadius.circular(22),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              vertical: VarsityCobaltSpacing.gutterXs,
-                            ),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                AnimatedContainer(
-                                  duration: VarsityCobaltMotion.surfaceEnter,
-                                  curve: Curves.easeOutCubic,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: VarsityCobaltSpacing.gutterMd,
-                                    vertical: VarsityCobaltSpacing.gutterXs,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: pillColor,
-                                    borderRadius: BorderRadius.circular(
-                                      VarsityCobaltRadii.full,
-                                    ),
-                                  ),
-                                  child: Icon(
-                                    item.icon,
-                                    size: 20,
-                                    fill: selected ? 1 : 0,
-                                    color: color,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                AnimatedDefaultTextStyle(
-                                  duration: VarsityCobaltMotion.surfaceEnter,
-                                  style: VarsityCobaltTypography.labelSm
-                                      .copyWith(
-                                        color: color,
-                                        fontWeight: selected
-                                            ? FontWeight.w700
-                                            : FontWeight.w500,
-                                      ),
-                                  child: Text(
-                                    item.label,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      );
-                    }),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

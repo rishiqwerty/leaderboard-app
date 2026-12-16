@@ -11,6 +11,7 @@ import '../../domain/models/validation_result.dart';
 import '../../games/cricket/cricket_module.dart';
 import '../../games/football/football_module.dart';
 import '../../ui/theme/varsity_cobalt_tokens.dart';
+import '../../ui/widgets/floating_glass_bottom_nav.dart';
 import '../../ui/widgets/game_icon.dart';
 import '../../ui/widgets/glass_app_bar.dart';
 import '../../ui/widgets/participant_avatar.dart';
@@ -28,9 +29,31 @@ class PlayersScreen extends ConsumerStatefulWidget {
 
 class _PlayersScreenState extends ConsumerState<PlayersScreen> {
   _PlayersTab _activeTab = _PlayersTab.directory;
+  late final PageController _pageController = PageController(initialPage: 0);
   bool _showArchived = false;
   String _searchQuery = '';
   String _selectedGameFilter = 'all';
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  void _switchTab(int index) {
+    final target = index.clamp(0, _PlayersTab.values.length - 1);
+    final nextTab = _PlayersTab.values[target];
+    if (_activeTab != nextTab) {
+      setState(() => _activeTab = nextTab);
+    }
+    if (_pageController.hasClients && _pageController.page?.round() != target) {
+      _pageController.animateToPage(
+        target,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -44,6 +67,7 @@ class _PlayersScreenState extends ConsumerState<PlayersScreen> {
     };
 
     return Scaffold(
+      extendBody: true,
       extendBodyBehindAppBar: true,
       appBar: GlassAppBar(
         title: 'Players directory',
@@ -67,202 +91,190 @@ class _PlayersScreenState extends ConsumerState<PlayersScreen> {
       body: SoftHeaderScrollBlend(
         topBarBottomPx:
             MediaQuery.paddingOf(context).top + GlassAppBar.barHeight,
-        child: Column(
+        child: PageView(
+          controller: _pageController,
+          physics: const BouncingScrollPhysics(),
+          onPageChanged: (idx) {
+            final next = _PlayersTab.values[idx];
+            if (_activeTab != next) {
+              setState(() => _activeTab = next);
+            }
+          },
           children: [
-            // SportsEye Underline Section Tabs (Directory | Stats)
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                VarsityCobaltSpacing.pageMargin,
-                GlassAppBar.screenTopPadding(context),
-                VarsityCobaltSpacing.pageMargin,
-                VarsityCobaltSpacing.gutterSm,
-              ),
-              child: _PlayersSectionTabs(
-                selected: _activeTab,
-                onChanged: (next) => setState(() => _activeTab = next),
-              ),
-            ),
-
-            if (_activeTab == _PlayersTab.stats)
-              Expanded(
-                child: _PlayerStatsDirectoryTab(
-                  careerStatsAsync: careerStatsAsync,
-                  gamesAsync: gamesAsync,
-                  selectedGameId: _selectedGameFilter,
-                  onSelectGame: (id) => setState(() => _selectedGameFilter = id),
-                ),
-              )
-            else ...[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  VarsityCobaltSpacing.pageMargin,
-                  VarsityCobaltSpacing.gutterXs,
-                  VarsityCobaltSpacing.pageMargin,
-                  VarsityCobaltSpacing.gutterSm,
-                ),
-                child: Column(
-                  children: [
-                    TextField(
-                      decoration: InputDecoration(
-                        hintText: 'Search players...',
-                        prefixIcon: const Icon(Symbols.search, size: 20),
-                        filled: true,
-                        fillColor: scheme.surfaceContainerLowest,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: VarsityCobaltSpacing.gutterMd,
-                          vertical: VarsityCobaltSpacing.gutterSm,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(
-                            VarsityCobaltRadii.standard,
-                          ),
-                          borderSide: BorderSide(color: scheme.outlineVariant),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(
-                            VarsityCobaltRadii.standard,
-                          ),
-                          borderSide: BorderSide(color: scheme.outlineVariant),
-                        ),
-                      ),
-                      onChanged: (value) =>
-                          setState(() => _searchQuery = value.trim().toLowerCase()),
-                    ),
-                    const SizedBox(height: VarsityCobaltSpacing.gutterSm),
-                    Row(
-                      children: [
-                        FilterChip(
-                          label: const Text('Active'),
-                          selected: !_showArchived,
-                          onSelected: (_) =>
-                              setState(() => _showArchived = false),
-                        ),
-                        const SizedBox(width: VarsityCobaltSpacing.gutterSm),
-                        FilterChip(
-                          label: const Text('Show archived'),
-                          selected: _showArchived,
-                          onSelected: (_) =>
-                              setState(() => _showArchived = true),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: playersAsync.when(
-                  loading: () =>
-                      const Center(child: CircularProgressIndicator()),
-                  error: (err, _) => Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(
-                        VarsityCobaltSpacing.gutterLg,
-                      ),
-                      child: Text('Could not load players: $err'),
-                    ),
+            Column(
+              children: [
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    VarsityCobaltSpacing.pageMargin,
+                    GlassAppBar.screenTopPadding(context),
+                    VarsityCobaltSpacing.pageMargin,
+                    VarsityCobaltSpacing.gutterSm,
                   ),
-                  data: (players) {
-                    final filtered = players.where((p) {
-                      if (!_showArchived && p.isArchived) return false;
-                      if (_searchQuery.isEmpty) return true;
-                      return p.displayName.toLowerCase().contains(_searchQuery) ||
-                          p.shortCode.toLowerCase().contains(_searchQuery);
-                    }).toList();
-
-                    if (filtered.isEmpty) {
-                      return Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(
-                            VarsityCobaltSpacing.gutterXl,
+                  child: Column(
+                    children: [
+                      TextField(
+                        decoration: InputDecoration(
+                          hintText: 'Search players...',
+                          prefixIcon: const Icon(Symbols.search, size: 20),
+                          filled: true,
+                          fillColor: scheme.surfaceContainerLowest,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: VarsityCobaltSpacing.gutterMd,
+                            vertical: VarsityCobaltSpacing.gutterSm,
                           ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Symbols.group,
-                                size: 40,
-                                color: scheme.onSurfaceVariant,
-                              ),
-                              const SizedBox(
-                                height: VarsityCobaltSpacing.gutterMd,
-                              ),
-                              Text(
-                                _searchQuery.isNotEmpty
-                                    ? 'No matching players'
-                                    : 'No players added yet',
-                                style: Theme.of(context).textTheme.titleMedium,
-                              ),
-                              const SizedBox(
-                                height: VarsityCobaltSpacing.gutterXs,
-                              ),
-                              Text(
-                                'Add local players here or directly while creating a tournament.',
-                                textAlign: TextAlign.center,
-                                style: Theme.of(context).textTheme.bodySmall
-                                    ?.copyWith(color: scheme.onSurfaceVariant),
-                              ),
-                              const SizedBox(
-                                height: VarsityCobaltSpacing.gutterLg,
-                              ),
-                              FilledButton.icon(
-                                onPressed: () => _openPlayerEditor(context),
-                                icon: const Icon(Symbols.add, size: 18),
-                                label: const Text('Add Player'),
-                              ),
-                            ],
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(
+                              VarsityCobaltRadii.standard,
+                            ),
+                            borderSide: BorderSide(color: scheme.outlineVariant),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(
+                              VarsityCobaltRadii.standard,
+                            ),
+                            borderSide: BorderSide(color: scheme.outlineVariant),
                           ),
                         ),
-                      );
-                    }
-
-                    // Top Winners strip (only when real wins/titles exist).
-                    final topWinners = (careerStatsAsync.asData?.value ??
-                            const <PlayerCareerSummary>[])
-                        .where(
-                          (s) =>
-                              !s.player.isArchived &&
-                              (s.overall.wins > 0 || s.overall.titlesWon > 0),
-                        )
-                        .toList()
-                      ..sort(_compareOverallWinners);
-                    final topWinnerPlayerId =
-                        topWinners.isNotEmpty ? topWinners.first.player.id : null;
-
-                    return ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(
-                        VarsityCobaltSpacing.pageMargin,
-                        VarsityCobaltSpacing.gutterXs,
-                        VarsityCobaltSpacing.pageMargin,
-                        VarsityCobaltSpacing.gutterXl,
+                        onChanged: (value) =>
+                            setState(() => _searchQuery = value.trim().toLowerCase()),
                       ),
-                      itemCount:
-                          filtered.length + (topWinners.isNotEmpty ? 1 : 0),
-                      itemBuilder: (context, rawIndex) {
-                        if (topWinners.isNotEmpty && rawIndex == 0) {
-                          return Padding(
-                            padding: const EdgeInsets.only(
-                              bottom: VarsityCobaltSpacing.gutterMd,
+                      const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+                      Row(
+                        children: [
+                          FilterChip(
+                            label: const Text('Active'),
+                            selected: !_showArchived,
+                            onSelected: (_) =>
+                                setState(() => _showArchived = false),
+                          ),
+                          const SizedBox(width: VarsityCobaltSpacing.gutterSm),
+                          FilterChip(
+                            label: const Text('Show archived'),
+                            selected: _showArchived,
+                            onSelected: (_) =>
+                                setState(() => _showArchived = true),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: playersAsync.when(
+                    loading: () =>
+                        const Center(child: CircularProgressIndicator()),
+                    error: (err, _) => Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(
+                          VarsityCobaltSpacing.gutterLg,
+                        ),
+                        child: Text('Could not load players: $err'),
+                      ),
+                    ),
+                    data: (players) {
+                      final filtered = players.where((p) {
+                        if (!_showArchived && p.isArchived) return false;
+                        if (_searchQuery.isEmpty) return true;
+                        return p.displayName.toLowerCase().contains(_searchQuery) ||
+                            p.shortCode.toLowerCase().contains(_searchQuery);
+                      }).toList();
+
+                      if (filtered.isEmpty) {
+                        return Center(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(
+                              VarsityCobaltSpacing.gutterXl,
+                              VarsityCobaltSpacing.gutterSm,
+                              VarsityCobaltSpacing.gutterXl,
+                              VarsityCobaltSpacing.gutterXl + 88,
                             ),
-                            child: _DirectoryTopWinnersBanner(
-                              winners: topWinners.take(3).toList(),
-                              onOpenStats: () => setState(
-                                () => _activeTab = _PlayersTab.stats,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Symbols.group,
+                                  size: 40,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                                const SizedBox(
+                                  height: VarsityCobaltSpacing.gutterMd,
+                                ),
+                                Text(
+                                  _searchQuery.isNotEmpty
+                                      ? 'No matching players'
+                                      : 'No players added yet',
+                                  style: Theme.of(context).textTheme.titleMedium,
+                                ),
+                                const SizedBox(
+                                  height: VarsityCobaltSpacing.gutterXs,
+                                ),
+                                Text(
+                                  'Add local players here or directly while creating a tournament.',
+                                  textAlign: TextAlign.center,
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(color: scheme.onSurfaceVariant),
+                                ),
+                                const SizedBox(
+                                  height: VarsityCobaltSpacing.gutterLg,
+                                ),
+                                FilledButton.icon(
+                                  onPressed: () => _openPlayerEditor(context),
+                                  icon: const Icon(Symbols.add, size: 18),
+                                  label: const Text('Add Player'),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }
+
+                      // Top Winners strip (only when real wins/titles exist).
+                      final topWinners = (careerStatsAsync.asData?.value ??
+                              const <PlayerCareerSummary>[])
+                          .where(
+                            (s) =>
+                                !s.player.isArchived &&
+                                (s.overall.wins > 0 || s.overall.titlesWon > 0),
+                          )
+                          .toList()
+                        ..sort(_compareOverallWinners);
+                      final topWinnerPlayerId =
+                          topWinners.isNotEmpty ? topWinners.first.player.id : null;
+
+                      return ListView.builder(
+                        padding: const EdgeInsets.fromLTRB(
+                          VarsityCobaltSpacing.pageMargin,
+                          VarsityCobaltSpacing.gutterXs,
+                          VarsityCobaltSpacing.pageMargin,
+                          VarsityCobaltSpacing.gutterXl + 88,
+                        ),
+                        itemCount:
+                            filtered.length + (topWinners.isNotEmpty ? 1 : 0),
+                        itemBuilder: (context, rawIndex) {
+                          if (topWinners.isNotEmpty && rawIndex == 0) {
+                            return Padding(
+                              padding: const EdgeInsets.only(
+                                bottom: VarsityCobaltSpacing.gutterMd,
                               ),
-                            ),
-                          );
-                        }
-                        final index =
-                            topWinners.isNotEmpty ? rawIndex - 1 : rawIndex;
-                        final player = filtered[index];
-                        final career = careerById[player.id]?.overall;
-                        final isTopWinner =
-                            topWinnerPlayerId != null &&
-                            player.id == topWinnerPlayerId;
-                        final hasStats =
-                            career != null &&
-                            (career.matchesPlayed > 0 ||
-                                career.titlesWon > 0);
-                        final subtitleParts = <String>[
+                              child: _DirectoryTopWinnersBanner(
+                                winners: topWinners.take(3).toList(),
+                                onOpenStats: () =>
+                                    _switchTab(_PlayersTab.stats.index),
+                              ),
+                            );
+                          }
+                          final index =
+                              topWinners.isNotEmpty ? rawIndex - 1 : rawIndex;
+                          final player = filtered[index];
+                          final career = careerById[player.id]?.overall;
+                          final isTopWinner =
+                              topWinnerPlayerId != null &&
+                              player.id == topWinnerPlayerId;
+                          final hasStats =
+                              career != null &&
+                              (career.matchesPlayed > 0 ||
+                                  career.titlesWon > 0);
+                          final subtitleParts = <String>[
                           'Code: ${player.shortCode}',
                           if (hasStats) '${career.wins}W-${career.losses}L',
                           if (career != null && career.titlesWon > 0)
@@ -394,9 +406,30 @@ class _PlayersScreenState extends ConsumerState<PlayersScreen> {
                   },
                 ),
               ),
-            ],
+              ],
+            ),
+            _PlayerStatsDirectoryTab(
+              careerStatsAsync: careerStatsAsync,
+              gamesAsync: gamesAsync,
+              selectedGameId: _selectedGameFilter,
+              onSelectGame: (id) => setState(() => _selectedGameFilter = id),
+            ),
           ],
         ),
+      ),
+      bottomNavigationBar: FloatingGlassBottomNav(
+        currentIndex: _activeTab.index,
+        onSelect: _switchTab,
+        items: const [
+          FloatingGlassBottomNavItem(
+            icon: Symbols.group,
+            label: 'Directory',
+          ),
+          FloatingGlassBottomNavItem(
+            icon: Symbols.leaderboard,
+            label: 'Stats',
+          ),
+        ],
       ),
     );
   }
@@ -902,75 +935,6 @@ int _compareGameStats(
   return nameA.toLowerCase().compareTo(nameB.toLowerCase());
 }
 
-class _PlayersSectionTabs extends StatelessWidget {
-  const _PlayersSectionTabs({
-    required this.selected,
-    required this.onChanged,
-  });
-
-  final _PlayersTab selected;
-  final ValueChanged<_PlayersTab> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    const tabs = [
-      (_PlayersTab.directory, 'Directory'),
-      (_PlayersTab.stats, 'Stats'),
-    ];
-    return Container(
-      decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(
-            color: scheme.outlineVariant.withValues(alpha: 0.4),
-          ),
-        ),
-      ),
-      child: Row(
-        children: tabs.map((tab) {
-          final isSelected = selected == tab.$1;
-          return Expanded(
-            child: InkWell(
-              onTap: () => onChanged(tab.$1),
-              child: Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      tab.$2,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            fontWeight: isSelected
-                                ? FontWeight.w700
-                                : FontWeight.w500,
-                            color: isSelected
-                                ? scheme.secondary
-                                : scheme.onSurfaceVariant,
-                          ),
-                    ),
-                    const SizedBox(height: 8),
-                    AnimatedContainer(
-                      duration: VarsityCobaltMotion.stateChange,
-                      height: 2.5,
-                      width: isSelected ? 48 : 0,
-                      decoration: BoxDecoration(
-                        color: scheme.secondary,
-                        borderRadius: BorderRadius.circular(
-                          VarsityCobaltRadii.full,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        }).toList(),
-      ),
-    );
-  }
-}
-
 class _DirectoryTopWinnersBanner extends StatelessWidget {
   const _DirectoryTopWinnersBanner({
     required this.winners,
@@ -1169,11 +1133,11 @@ class _PlayerStatsDirectoryTab extends StatelessWidget {
         final isCardGames = selectedGameId == CardGameModule.gameSlug;
 
         return ListView(
-          padding: const EdgeInsets.fromLTRB(
+          padding: EdgeInsets.fromLTRB(
             VarsityCobaltSpacing.pageMargin,
-            VarsityCobaltSpacing.gutterXs,
+            GlassAppBar.screenTopPadding(context),
             VarsityCobaltSpacing.pageMargin,
-            VarsityCobaltSpacing.gutterXl,
+            VarsityCobaltSpacing.gutterXl + 88,
           ),
           children: [
             // Game Category Filter Strip

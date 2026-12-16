@@ -11,6 +11,7 @@ import '../../../games/cricket/cricket_models.dart';
 import '../../../games/cricket/cricket_module.dart';
 import '../../../ui/theme/varsity_cobalt_tokens.dart';
 import '../../../ui/widgets/participant_avatar.dart';
+import '../../../ui/widgets/sport_action_burst.dart';
 import 'cricket_coin_toss_dialog.dart';
 
 /// Flexible Cricket scorekeeper supporting Simple/Advanced, All-Overs/Per-Over/Ball-by-Ball,
@@ -25,6 +26,7 @@ class CricketScorekeeperCard extends ConsumerStatefulWidget {
     this.nextMatch,
     this.onJumpToMatch,
     this.onSaved,
+    this.onSportEvent,
   });
 
   final Competition competition;
@@ -34,6 +36,8 @@ class CricketScorekeeperCard extends ConsumerStatefulWidget {
   final MatchWithDetails<dynamic>? nextMatch;
   final ValueChanged<MatchWithDetails<dynamic>>? onJumpToMatch;
   final ValueChanged<String>? onSaved;
+  final void Function(SportActionKind kind, String label, String? subtitle)?
+      onSportEvent;
 
   @override
   ConsumerState<CricketScorekeeperCard> createState() =>
@@ -895,15 +899,47 @@ class _CricketScorekeeperCardState
     final maxBalls =
         _draft.oversLimit != null ? _draft.oversLimit! * 6 : 9999;
 
-    void setRuns(int r) => _updateCurrentInnings(inn.copyWith(runs: r.clamp(0, 9999)));
+    void setRuns(int r) {
+      final clamped = r.clamp(0, 9999);
+      final delta = clamped - inn.runs;
+      _updateCurrentInnings(inn.copyWith(runs: clamped));
+      if (delta == 6) {
+        widget.onSportEvent?.call(
+          SportActionKind.cricketSix,
+          'SIX!',
+          '+6 runs',
+        );
+      } else if (delta == 4) {
+        widget.onSportEvent?.call(
+          SportActionKind.cricketFour,
+          'FOUR!',
+          '+4 runs',
+        );
+      } else if (delta > 0) {
+        widget.onSportEvent?.call(
+          SportActionKind.cricketRun,
+          '+$delta',
+          delta == 1 ? 'run' : 'runs',
+        );
+      }
+    }
+
     void setWkts(int w) {
       final clamped = w.clamp(0, _draft.wicketsLimit);
+      final gainedWicket = clamped > inn.wickets;
       _updateCurrentInnings(
         inn.copyWith(
           wickets: clamped,
           allOut: clamped >= _draft.wicketsLimit ? true : inn.allOut,
         ),
       );
+      if (gainedWicket) {
+        widget.onSportEvent?.call(
+          SportActionKind.cricketWicket,
+          'WICKET!',
+          _teamNameForSlot(inn.battingSlot),
+        );
+      }
     }
 
     void setBalls(int b) =>
@@ -1037,6 +1073,9 @@ class _CricketScorekeeperCardState
     final slotCount = limit ?? (highestEntered == 0 ? 1 : highestEntered);
 
     void upsertOver(CricketOverRecord updatedOver) {
+      final prev = oversByNum[updatedOver.overNumber];
+      final deltaRuns = updatedOver.runs - (prev?.runs ?? 0);
+      final deltaWkts = updatedOver.wickets - (prev?.wickets ?? 0);
       final map = {...oversByNum, updatedOver.overNumber: updatedOver};
       final list = map.values.toList()
         ..sort((a, b) => a.overNumber.compareTo(b.overNumber));
@@ -1053,6 +1092,27 @@ class _CricketScorekeeperCardState
           legalBalls: sumBalls,
         ),
       );
+      if (deltaWkts > 0) {
+        widget.onSportEvent?.call(
+          SportActionKind.cricketWicket,
+          'WICKET!',
+          'Over ${updatedOver.overNumber}',
+        );
+      } else if (deltaRuns == 6) {
+        widget.onSportEvent?.call(SportActionKind.cricketSix, 'SIX!', '+6 runs');
+      } else if (deltaRuns == 4) {
+        widget.onSportEvent?.call(
+          SportActionKind.cricketFour,
+          'FOUR!',
+          '+4 runs',
+        );
+      } else if (deltaRuns > 0) {
+        widget.onSportEvent?.call(
+          SportActionKind.cricketRun,
+          '+$deltaRuns',
+          'Over ${updatedOver.overNumber}',
+        );
+      }
     }
 
     return Container(
@@ -1222,6 +1282,34 @@ class _CricketScorekeeperCardState
           extras: nextExtras,
         ),
       );
+
+      if (ball.isWicket) {
+        widget.onSportEvent?.call(
+          SportActionKind.cricketWicket,
+          'WICKET!',
+          _activeBowlerName ?? _teamNameForSlot(inn.battingSlot),
+        );
+      } else if (ball.runsOffBat == 6) {
+        widget.onSportEvent?.call(
+          SportActionKind.cricketSix,
+          'SIX!',
+          _activeBatterName ?? '+6 runs',
+        );
+      } else if (ball.runsOffBat == 4) {
+        widget.onSportEvent?.call(
+          SportActionKind.cricketFour,
+          'FOUR!',
+          _activeBatterName ?? '+4 runs',
+        );
+      } else if (ball.totalRuns > 0) {
+        widget.onSportEvent?.call(
+          SportActionKind.cricketRun,
+          '+${ball.totalRuns}',
+          ball.extraType != null
+              ? ball.badgeLabel
+              : (ball.totalRuns == 1 ? 'run' : 'runs'),
+        );
+      }
 
       if (overLegal >= 6 &&
           (_draft.oversLimit == null ||

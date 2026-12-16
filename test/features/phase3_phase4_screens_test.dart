@@ -9,7 +9,9 @@ import 'package:points_table/data/local/app_database.dart';
 import 'package:points_table/domain/models/app_settings.dart';
 import 'package:points_table/ui/theme/varsity_cobalt_theme.dart';
 import 'package:points_table/ui/theme/varsity_cobalt_tokens.dart';
+import 'package:points_table/ui/widgets/floating_glass_bottom_nav.dart';
 import 'package:points_table/ui/widgets/glass_app_bar.dart';
+import 'package:points_table/ui/widgets/sport_action_burst.dart';
 import 'package:points_table/ui/widgets/surface_card.dart';
 
 void main() {
@@ -1585,7 +1587,9 @@ void main() {
     await tester.tap(find.byTooltip('Back to all sports'));
     await tester.pumpAndSettle();
 
-    // Returns to Cricket list showing Single Match status, then back to Home.
+    // Returns to Cricket list showing Single Match status under Completed, then back to Home.
+    await tester.tap(find.text('Completed (1)'));
+    await tester.pumpAndSettle();
     expect(find.text('Sunday Turf T10'), findsWidgets);
     expect(find.text('Single Match'), findsOneWidget);
 
@@ -1823,6 +1827,8 @@ void main() {
     await tester.tap(find.byTooltip('Players directory'));
     await tester.pumpAndSettle();
 
+    expect(find.byType(FloatingGlassBottomNav), findsOneWidget);
+    expect(find.byType(PageView), findsOneWidget);
     expect(find.text('TOP WINNERS'), findsOneWidget);
     expect(find.text('Most Wins'), findsOneWidget);
 
@@ -1845,6 +1851,191 @@ void main() {
     expect(find.text('Football (Digital)'), findsNWidgets(2));
     expect(find.text('1W-0D-0L · 1 cup · 1🏆 · 1G'), findsOneWidget);
 
+    // Swiping horizontally returns to Directory tab smoothly.
+    await tester.fling(
+      find.byType(PageView),
+      const Offset(300, 0),
+      800,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('TOP WINNERS'), findsOneWidget);
+
     await disposeApp(tester, db);
+  });
+
+  testWidgets('Manage all separates Active and Completed competitions with sliding tabs and triggers Football goal burst', (
+    tester,
+  ) async {
+    final db = AppDatabase.inMemory();
+    await pumpMobileApp(tester, db);
+
+    Future<void> createTwoPlayerTournament(
+      String title,
+      List<String> players,
+    ) async {
+      await tester.tap(find.text('New'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Tournament Name'),
+        title,
+      );
+      final addIcon = find.byIcon(Symbols.person_add);
+      final nameField = find.widgetWithText(TextField, 'New player name');
+      for (final name in players) {
+        await tester.enterText(nameField, name);
+        await tester.ensureVisible(addIcon);
+        await tester.pumpAndSettle();
+        await tester.tap(addIcon);
+        await tester.pumpAndSettle();
+      }
+      final createBtn = find.widgetWithText(
+        FilledButton,
+        'Create Tournament & Generate Fixtures',
+      );
+      await tester.dragUntilVisible(
+        createBtn,
+        find.byType(ListView).first,
+        const Offset(0, -240),
+      );
+      await tester.ensureVisible(createBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(createBtn);
+      await tester.pumpAndSettle();
+    }
+
+    // Create & finish one competition so it lands under Completed.
+    await createTwoPlayerTournament('Finished Cup', ['Rohan', 'Meera']);
+    await tester.tap(find.text('Open Tournament'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Matches'));
+    await tester.pumpAndSettle();
+
+    final inc = find.byTooltip('Increase goals').first;
+    await tester.ensureVisible(inc);
+    await tester.pumpAndSettle();
+    await tester.tap(inc);
+    await tester.pump(const Duration(milliseconds: 140));
+    expect(find.byType(SportActionBurstOverlay), findsWidgets);
+    expect(find.text('GOAL!'), findsOneWidget);
+    await tester.pumpAndSettle();
+
+    final saveBtn = find.text('Save Result');
+    await tester.ensureVisible(saveBtn);
+    await tester.pumpAndSettle();
+    await tester.tap(saveBtn);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Back to all sports'));
+    await tester.pumpAndSettle();
+
+    // Create a second competition left in-progress.
+    await createTwoPlayerTournament('Active League', ['Aarav', 'Vivaan']);
+
+    // Open Manage all (scroll below GlassAppBar).
+    final manageAll = find.text('Manage all');
+    await tester.dragUntilVisible(
+      manageAll,
+      find.byType(ListView),
+      const Offset(0, -180),
+    );
+    await Scrollable.ensureVisible(
+      tester.element(manageAll),
+      alignment: 0.45,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(manageAll);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PageView), findsOneWidget);
+    expect(find.text('Active (1)'), findsOneWidget);
+    expect(find.text('Completed (1)'), findsOneWidget);
+    expect(find.text('Active League'), findsOneWidget);
+
+    await tester.tap(find.text('Completed (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Finished Cup'), findsOneWidget);
+
+    // Swiping horizontally switches back to the Active tab automatically.
+    await tester.fling(
+      find.byType(PageView),
+      const Offset(300, 0),
+      800,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Active League'), findsOneWidget);
+
+    await disposeApp(tester, db);
+  });
+
+  testWidgets('SportActionBurstOverlay animates all sport scoring kinds and settles cleanly', (
+    tester,
+  ) async {
+    var eventSeq = 0;
+    SportActionEvent? currentEvent;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: VarsityCobaltTheme.dark(),
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) {
+              return Stack(
+                children: [
+                  Center(
+                    child: FilledButton(
+                      onPressed: () {
+                        setState(() {
+                          const cases = [
+                            (SportActionKind.footballGoal, 'GOAL!'),
+                            (SportActionKind.cricketSix, 'SIX!'),
+                            (SportActionKind.cricketFour, 'FOUR!'),
+                            (SportActionKind.cricketWicket, 'WICKET!'),
+                            (SportActionKind.cricketRun, '+2 RUNS'),
+                            (SportActionKind.cardDeal, 'ROUND LOGGED'),
+                            (SportActionKind.combatStrike, 'STRIKE!'),
+                            (SportActionKind.customPoint, 'POINT!'),
+                          ];
+                          final item = cases[eventSeq % cases.length];
+                          eventSeq++;
+                          currentEvent = SportActionEvent(
+                            id: eventSeq,
+                            kind: item.$1,
+                            label: item.$2,
+                            subtitle: 'Tester',
+                          );
+                        });
+                      },
+                      child: const Text('Fire Burst'),
+                    ),
+                  ),
+                  Positioned.fill(
+                    child: SportActionBurstOverlay(event: currentEvent),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+
+    const expectedLabels = [
+      'GOAL!',
+      'SIX!',
+      'FOUR!',
+      'WICKET!',
+      '+2 RUNS',
+      'ROUND LOGGED',
+      'STRIKE!',
+      'POINT!',
+    ];
+
+    for (final label in expectedLabels) {
+      await tester.tap(find.text('Fire Burst'));
+      await tester.pump(const Duration(milliseconds: 140));
+      expect(find.text(label), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(find.text(label), findsNothing);
+    }
   });
 }
