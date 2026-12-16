@@ -449,6 +449,22 @@ abstract final class VarsityCobaltTheme {
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: ButtonStyle(
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(VarsityCobaltRadii.standard),
+            ),
+          ),
+          side: WidgetStatePropertyAll(
+            BorderSide(
+              color: colorScheme.outlineVariant.withValues(alpha: 0.65),
+            ),
+          ),
+          textStyle: WidgetStatePropertyAll(
+            VarsityCobaltTypography.labelLg.copyWith(
+              fontWeight: FontWeight.w700,
+              fontSize: 13,
+            ),
+          ),
           foregroundColor: WidgetStateProperty.resolveWith((states) {
             if (states.contains(WidgetState.selected)) {
               return colorScheme.onPrimary;
@@ -466,13 +482,18 @@ abstract final class VarsityCobaltTheme {
       chipTheme: ChipThemeData(
         backgroundColor: colorScheme.surfaceContainerLow,
         selectedColor: colorScheme.secondaryContainer,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(VarsityCobaltRadii.standard),
+        ),
         labelStyle: VarsityCobaltTypography.labelSm.copyWith(
           color: colorScheme.onSurface,
         ),
         secondaryLabelStyle: VarsityCobaltTypography.labelSm.copyWith(
           color: colorScheme.onSecondaryContainer,
         ),
-        side: BorderSide(color: colorScheme.outlineVariant),
+        side: BorderSide(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+        ),
         checkmarkColor: colorScheme.onSecondaryContainer,
       ),
       radioTheme: RadioThemeData(
@@ -483,13 +504,62 @@ abstract final class VarsityCobaltTheme {
           return colorScheme.onSurfaceVariant;
         }),
       ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          elevation: 0,
+          minimumSize: const Size(0, 44),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
+          ),
+          textStyle: VarsityCobaltTypography.labelLg.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          elevation: 0,
+          minimumSize: const Size(0, 44),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
+          backgroundColor: colorScheme.surfaceContainerLowest,
+          foregroundColor: colorScheme.onSurface,
+          side: BorderSide(
+            color: colorScheme.outlineVariant.withValues(alpha: 0.55),
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
+          ),
+          textStyle: VarsityCobaltTypography.labelLg.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(foregroundColor: colorScheme.primary),
+        style: TextButton.styleFrom(
+          foregroundColor: colorScheme.primary,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(VarsityCobaltRadii.standard),
+          ),
+          textStyle: VarsityCobaltTypography.labelLg.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
+          minimumSize: const Size(0, 44),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           foregroundColor: colorScheme.onSurface,
-          side: BorderSide(color: colorScheme.outlineVariant),
+          side: BorderSide(
+            color: colorScheme.outlineVariant.withValues(alpha: 0.7),
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
+          ),
+          textStyle: VarsityCobaltTypography.labelLg.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
       dividerTheme: DividerThemeData(

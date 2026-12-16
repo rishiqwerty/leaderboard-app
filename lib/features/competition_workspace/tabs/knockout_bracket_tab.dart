@@ -12,6 +12,7 @@ import '../../../ui/theme/varsity_cobalt_tokens.dart';
 import '../../../ui/widgets/glass_app_bar.dart';
 import '../../../ui/widgets/participant_avatar.dart';
 import '../../../ui/widgets/status_pill.dart';
+import '../../../ui/widgets/surface_card.dart';
 
 enum _BracketViewMode { rounds, chart }
 
@@ -138,12 +139,36 @@ class _KnockoutBracketTabState extends State<KnockoutBracketTab> {
               ),
               if (_viewMode == _BracketViewMode.chart) ...[
                 const SizedBox(width: VarsityCobaltSpacing.gutterSm),
-                IconButton(
-                  tooltip: 'Reset zoom',
-                  onPressed: () {
-                    _chartController.value = Matrix4.identity();
-                  },
-                  icon: const Icon(Symbols.fit_screen, size: 20),
+                Tooltip(
+                  message: 'Reset zoom',
+                  child: Material(
+                    color: scheme.surfaceContainerLowest,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(
+                        VarsityCobaltRadii.standard,
+                      ),
+                      side: BorderSide(
+                        color: scheme.outlineVariant.withValues(alpha: 0.65),
+                      ),
+                    ),
+                    child: InkWell(
+                      onTap: () {
+                        _chartController.value = Matrix4.identity();
+                      },
+                      borderRadius: BorderRadius.circular(
+                        VarsityCobaltRadii.standard,
+                      ),
+                      child: SizedBox(
+                        width: 40,
+                        height: 40,
+                        child: Icon(
+                          Symbols.fit_screen,
+                          size: 20,
+                          color: scheme.primary,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ],
             ],
@@ -183,16 +208,19 @@ class _KnockoutBracketTabState extends State<KnockoutBracketTab> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(
         VarsityCobaltSpacing.pageMargin,
-        VarsityCobaltSpacing.gutterSm,
+        VarsityCobaltSpacing.gutterXs,
         VarsityCobaltSpacing.pageMargin,
         VarsityCobaltSpacing.gutterXl + 88,
       ),
       children: [
+        // SportsEye Underline Stage Tabs
         Container(
-          padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterXs),
           decoration: BoxDecoration(
-            color: scheme.surfaceContainer,
-            borderRadius: BorderRadius.circular(VarsityCobaltRadii.standard),
+            border: Border(
+              bottom: BorderSide(
+                color: scheme.outlineVariant.withValues(alpha: 0.3),
+              ),
+            ),
           ),
           child: Row(
             children: stages.map((stage) {
@@ -200,42 +228,51 @@ class _KnockoutBracketTabState extends State<KnockoutBracketTab> {
               return Expanded(
                 child: InkWell(
                   onTap: () => setState(() => _selectedStage = stage),
-                  borderRadius: BorderRadius.circular(VarsityCobaltRadii.sm),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: VarsityCobaltSpacing.gutterSm,
-                      horizontal: VarsityCobaltSpacing.gutterXs,
-                    ),
-                    decoration: BoxDecoration(
-                      color: selected
-                          ? scheme.surfaceContainerLowest
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(
-                        VarsityCobaltRadii.sm,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 10,
+                          horizontal: 4,
+                        ),
+                        child: Text(
+                          _shortStageName(stage),
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: VarsityCobaltTypography.labelLg.copyWith(
+                            fontSize: 13,
+                            fontWeight: selected
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                            color: selected
+                                ? scheme.onSurface
+                                : scheme.onSurfaceVariant,
+                          ),
+                        ),
                       ),
-                      border: selected
-                          ? Border.all(color: scheme.outlineVariant)
-                          : null,
-                    ),
-                    child: Text(
-                      _shortStageName(stage),
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: VarsityCobaltTypography.labelLg.copyWith(
-                        fontSize: 13,
-                        color: selected
-                            ? scheme.primary
-                            : scheme.onSurfaceVariant,
+                      AnimatedContainer(
+                        duration: VarsityCobaltMotion.stateChange,
+                        height: 2.5,
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          color: selected
+                              ? scheme.primary
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(
+                            VarsityCobaltRadii.full,
+                          ),
+                        ),
                       ),
-                    ),
+                    ],
                   ),
                 ),
               );
             }).toList(),
           ),
         ),
-        const SizedBox(height: VarsityCobaltSpacing.gutterLg),
+        const SizedBox(height: VarsityCobaltSpacing.gutterMd),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -258,10 +295,26 @@ class _KnockoutBracketTabState extends State<KnockoutBracketTab> {
                 final suffix = byeCount > 0
                     ? ' · $byeCount bye${byeCount == 1 ? '' : 's'}'
                     : '';
-                return Text(
-                  '$decidedCount/${playable.length} decided$suffix',
-                  style: textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
+                return Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(
+                      VarsityCobaltRadii.full,
+                    ),
+                    border: Border.all(
+                      color: scheme.outlineVariant.withValues(alpha: 0.4),
+                    ),
+                  ),
+                  child: Text(
+                    '$decidedCount/${playable.length} decided$suffix',
+                    style: textTheme.labelSmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 );
               },
@@ -281,7 +334,7 @@ class _KnockoutBracketTabState extends State<KnockoutBracketTab> {
           ...stageMatches.map(
             (bundle) => Padding(
               padding: const EdgeInsets.only(
-                bottom: VarsityCobaltSpacing.gutterMd,
+                bottom: VarsityCobaltSpacing.gutterSm,
               ),
               child: _BracketTieCard(
                 bundle: bundle,
@@ -327,8 +380,12 @@ class _KnockoutBracketTabState extends State<KnockoutBracketTab> {
             vertical: VarsityCobaltSpacing.gutterSm,
           ),
           decoration: BoxDecoration(
-            color: scheme.surfaceContainerLow,
-            border: Border(bottom: BorderSide(color: scheme.outlineVariant)),
+            color: scheme.surfaceContainerLowest,
+            border: Border(
+              bottom: BorderSide(
+                color: scheme.outlineVariant.withValues(alpha: 0.35),
+              ),
+            ),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -427,7 +484,41 @@ class _KnockoutBracketTabState extends State<KnockoutBracketTab> {
                       scheme: scheme,
                     ),
                   ),
-                  for (final node in layout.nodes)
+                    for (final col in layout.columns)
+                      Positioned(
+                        left: col.left,
+                        top: 12,
+                        width: col.width,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: scheme.surfaceContainerLowest,
+                            borderRadius: BorderRadius.circular(
+                              VarsityCobaltRadii.full,
+                            ),
+                            border: Border.all(
+                              color: scheme.outlineVariant.withValues(
+                                alpha: 0.55,
+                              ),
+                            ),
+                          ),
+                          child: Text(
+                            col.label.toUpperCase(),
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: VarsityCobaltTypography.labelSm.copyWith(
+                              color: scheme.primary,
+                              fontSize: 10,
+                              letterSpacing: 0.8,
+                            ),
+                          ),
+                        ),
+                      ),
+                    for (final node in layout.nodes)
                     Positioned(
                       left: node.rect.left,
                       top: node.rect.top,
@@ -457,11 +548,12 @@ class _KnockoutBracketTabState extends State<KnockoutBracketTab> {
   }
 
   _ChartLayout _computeChartLayout(List<MatchWithDetails<dynamic>> koMatches) {
-    const double cardW = 204;
+    const double cardW = 212;
     const double cardH = 116;
-    const double colGap = 44;
+    const double colGap = 48;
     const double rowGap = 18;
     const double pad = 24;
+    const double topPad = 48;
 
     final rounds = koMatches.map((m) => m.match.roundNumber).toSet().toList()
       ..sort();
@@ -474,6 +566,7 @@ class _KnockoutBracketTabState extends State<KnockoutBracketTab> {
 
     final nodeByMatchId = <String, _ChartNode>{};
     final allNodes = <_ChartNode>[];
+    final columns = <_ChartColumnHeader>[];
 
     for (var colIdx = 0; colIdx < rounds.length; colIdx++) {
       final roundNum = rounds[colIdx];
@@ -483,7 +576,14 @@ class _KnockoutBracketTabState extends State<KnockoutBracketTab> {
               (a.match.bracketSlot ?? 0).compareTo(b.match.bracketSlot ?? 0),
         );
       final left = pad + colIdx * (cardW + colGap);
-      var minNextY = pad;
+      columns.add(
+        _ChartColumnHeader(
+          left: left,
+          width: cardW,
+          label: _shortStageName(roundMatches.first.match.stage),
+        ),
+      );
+      var minNextY = topPad;
 
       for (var rowIdx = 0; rowIdx < roundMatches.length; rowIdx++) {
         final m = roundMatches[rowIdx];
@@ -503,7 +603,7 @@ class _KnockoutBracketTabState extends State<KnockoutBracketTab> {
         } else if (f2 != null) {
           top = f2.rect.top;
         } else {
-          top = pad + rowIdx * (cardH + rowGap);
+          top = topPad + rowIdx * (cardH + rowGap);
         }
 
         if (top < minNextY) {
@@ -530,6 +630,7 @@ class _KnockoutBracketTabState extends State<KnockoutBracketTab> {
 
     return _ChartLayout(
       nodes: allNodes,
+      columns: columns,
       canvasWidth: maxRight,
       canvasHeight: maxBottom,
     );
@@ -547,14 +648,28 @@ class _KnockoutBracketTabState extends State<KnockoutBracketTab> {
   }
 }
 
+class _ChartColumnHeader {
+  const _ChartColumnHeader({
+    required this.left,
+    required this.width,
+    required this.label,
+  });
+
+  final double left;
+  final double width;
+  final String label;
+}
+
 class _ChartLayout {
   const _ChartLayout({
     required this.nodes,
+    required this.columns,
     required this.canvasWidth,
     required this.canvasHeight,
   });
 
   final List<_ChartNode> nodes;
+  final List<_ChartColumnHeader> columns;
   final double canvasWidth;
   final double canvasHeight;
 }
@@ -586,6 +701,16 @@ class _BracketConnectorsPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    // Subtle architectural dot grid for chart depth
+    final dotPaint = Paint()
+      ..color = scheme.outlineVariant.withValues(alpha: 0.25);
+    const step = 22.0;
+    for (var x = step; x < size.width; x += step) {
+      for (var y = step; y < size.height; y += step) {
+        canvas.drawCircle(Offset(x, y), 0.9, dotPaint);
+      }
+    }
+
     final nodeById = {for (final n in nodes) n.bundle.match.id: n};
 
     for (final target in nodes) {
@@ -603,28 +728,59 @@ class _BracketConnectorsPainter extends CustomPainter {
             _matchHasPlayer(source.bundle, highlightedParticipantId!) &&
             _matchHasPlayer(target.bundle, highlightedParticipantId!);
 
-        final paint = Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = pathActive ? 3.2 : 1.5
-          ..color = pathActive
-              ? scheme.secondary
-              : (highlightedParticipantId == null
-                    ? scheme.outlineVariant
-                    : scheme.outlineVariant.withValues(alpha: 0.3));
-
         final start = Offset(source.rect.right, source.rect.center.dy);
         final end = Offset(target.rect.left, target.rect.center.dy);
         final midX = (start.dx + end.dx) / 2;
 
-        final path = Path()
-          ..moveTo(start.dx, start.dy)
-          ..lineTo(midX, start.dy)
-          ..lineTo(midX, end.dy)
-          ..lineTo(end.dx, end.dy);
+        final path = _roundedElbowPath(start, end, midX);
+
+        if (pathActive) {
+          final glowPaint = Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeCap = StrokeCap.round
+            ..strokeWidth = 7.0
+            ..color = scheme.secondary.withValues(alpha: 0.22);
+          canvas.drawPath(path, glowPaint);
+        }
+
+        final lineColor = pathActive
+            ? scheme.secondary
+            : (highlightedParticipantId == null
+                  ? scheme.outlineVariant.withValues(alpha: 0.85)
+                  : scheme.outlineVariant.withValues(alpha: 0.25));
+
+        final paint = Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeWidth = pathActive ? 2.8 : 1.5
+          ..color = lineColor;
 
         canvas.drawPath(path, paint);
+
+        final nodeDotPaint = Paint()..color = lineColor;
+        canvas.drawCircle(start, pathActive ? 3.2 : 2.2, nodeDotPaint);
+        canvas.drawCircle(end, pathActive ? 3.2 : 2.2, nodeDotPaint);
       }
     }
+  }
+
+  Path _roundedElbowPath(Offset start, Offset end, double midX) {
+    final dy = end.dy - start.dy;
+    if (dy.abs() < 2) {
+      return Path()
+        ..moveTo(start.dx, start.dy)
+        ..lineTo(end.dx, end.dy);
+    }
+    final r = math.min(9.0, math.min((midX - start.dx).abs() / 2, dy.abs() / 2));
+    final sign = dy >= 0 ? 1.0 : -1.0;
+
+    return Path()
+      ..moveTo(start.dx, start.dy)
+      ..lineTo(midX - r, start.dy)
+      ..quadraticBezierTo(midX, start.dy, midX, start.dy + sign * r)
+      ..lineTo(midX, end.dy - sign * r)
+      ..quadraticBezierTo(midX, end.dy, midX + r, end.dy)
+      ..lineTo(end.dx, end.dy);
   }
 
   bool _matchHasPlayer(MatchWithDetails<dynamic> bundle, String cpId) {
@@ -676,15 +832,27 @@ class _ChartMatchNode extends StatelessWidget {
             mp2?.competitionParticipantId == highlightedParticipantId);
     final dimmed = highlightedParticipantId != null && !hasHighlighted;
 
+    final stripeColor = hasHighlighted
+        ? scheme.secondary
+        : (isCompleted
+              ? scheme.secondary
+              : (bundle.participants.length == 2 && !isBye
+                    ? scheme.primary
+                    : scheme.outlineVariant.withValues(alpha: 0.6)));
     final borderColor = hasHighlighted
         ? scheme.secondary
         : (isCompleted
-              ? scheme.primary.withValues(alpha: 0.6)
-              : scheme.outlineVariant);
+              ? scheme.secondary.withValues(alpha: 0.45)
+              : scheme.outlineVariant.withValues(alpha: 0.6));
+    final winnerSlot = _resolveNodeWinner(
+      footballDetails,
+      cricketDetails,
+      isCompleted,
+    );
 
     return AnimatedOpacity(
       duration: VarsityCobaltMotion.stateChange,
-      opacity: dimmed ? 0.32 : 1.0,
+      opacity: dimmed ? 0.30 : 1.0,
       child: AnimatedContainer(
         duration: VarsityCobaltMotion.stateChange,
         decoration: BoxDecoration(
@@ -692,99 +860,151 @@ class _ChartMatchNode extends StatelessWidget {
           borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
           border: Border.all(
             color: borderColor,
-            width: hasHighlighted ? 2.5 : 1.0,
+            width: hasHighlighted ? 2.2 : 1.0,
           ),
-          boxShadow: hasHighlighted
-              ? [
-                  BoxShadow(
-                    color: scheme.secondary.withValues(alpha: 0.32),
-                    blurRadius: 14,
-                    spreadRadius: 1,
-                  ),
-                ]
-              : null,
+          boxShadow: [
+            if (hasHighlighted)
+              BoxShadow(
+                color: scheme.secondary.withValues(alpha: 0.30),
+                blurRadius: 14,
+                spreadRadius: 1,
+              )
+            else if (Theme.of(context).brightness == Brightness.light)
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.04),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+          ],
         ),
         clipBehavior: Clip.antiAlias,
-        child: Column(
-          children: [
-            InkWell(
-              onTap: onOpenMatch,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                color: hasHighlighted
-                    ? scheme.secondaryContainer
-                    : (isCompleted
-                          ? scheme.primaryContainer.withValues(alpha: 0.18)
-                          : scheme.surfaceContainerLow),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        (bundle.match.matchLabel ?? bundle.match.stage.label)
-                            .toUpperCase(),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: VarsityCobaltTypography.labelSm.copyWith(
-                          fontSize: 10,
-                          color: hasHighlighted
-                              ? scheme.onSecondaryContainer
-                              : scheme.onSurfaceVariant,
+        child: Container(
+          decoration: BoxDecoration(
+            border: Border(
+              left: BorderSide(color: stripeColor, width: 3.5),
+            ),
+          ),
+          child: Column(
+            children: [
+              InkWell(
+                onTap: onOpenMatch,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: hasHighlighted
+                        ? scheme.secondaryContainer
+                        : (isCompleted
+                              ? scheme.primaryContainer.withValues(alpha: 0.14)
+                              : scheme.surfaceContainerLow.withValues(alpha: 0.5)),
+                    border: Border(
+                      bottom: BorderSide(
+                        color: scheme.outlineVariant.withValues(alpha: 0.25),
+                      ),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          (bundle.match.matchLabel ?? bundle.match.stage.label)
+                              .toUpperCase(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: VarsityCobaltTypography.labelSm.copyWith(
+                            fontSize: 9.5,
+                            letterSpacing: 0.6,
+                            color: hasHighlighted
+                                ? scheme.onSecondaryContainer
+                                : scheme.onSurfaceVariant,
+                          ),
                         ),
                       ),
-                    ),
-                    Text(
-                      isCompleted ? 'FT' : (isBye ? 'BYE' : 'SCORE'),
-                      style: VarsityCobaltTypography.labelSm.copyWith(
-                        fontSize: 10,
-                        color: hasHighlighted
-                            ? scheme.onSecondaryContainer
-                            : scheme.primary,
+                      Text(
+                        isCompleted ? 'FT' : (isBye ? 'BYE' : 'SCORE'),
+                        style: VarsityCobaltTypography.labelSm.copyWith(
+                          fontSize: 9.5,
+                          color: hasHighlighted
+                              ? scheme.onSecondaryContainer
+                              : (isCompleted
+                                    ? scheme.secondary
+                                    : scheme.primary),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
-            Expanded(
-              child: _ChartPlayerSlot(
-                profile: p1,
-                placeholder: 'TBD',
-                score: isCompleted
-                    ? (cricketDetails != null
-                          ? '${cricketDetails.runsForSlot(1)}/${cricketDetails.wicketsForSlot(1)}'
-                          : '${footballDetails?.side1Goals ?? 0}')
-                    : '-',
-                isHighlighted:
-                    mp1?.competitionParticipantId != null &&
-                    mp1?.competitionParticipantId == highlightedParticipantId,
-                onTap: mp1 == null
-                    ? onOpenMatch
-                    : () => onSelectPlayer(mp1.competitionParticipantId),
+              Expanded(
+                child: _ChartPlayerSlot(
+                  profile: p1,
+                  placeholder: 'TBD',
+                  score: isCompleted
+                      ? (cricketDetails != null
+                            ? '${cricketDetails.runsForSlot(1)}/${cricketDetails.wicketsForSlot(1)}'
+                            : '${footballDetails?.side1Goals ?? 0}')
+                      : '-',
+                  isWinner: winnerSlot == 1 || isBye,
+                  isHighlighted:
+                      mp1?.competitionParticipantId != null &&
+                      mp1?.competitionParticipantId == highlightedParticipantId,
+                  onTap: mp1 == null
+                      ? onOpenMatch
+                      : () => onSelectPlayer(mp1.competitionParticipantId),
+                ),
               ),
-            ),
-            Divider(height: 1, color: scheme.surfaceContainer),
-            Expanded(
-              child: _ChartPlayerSlot(
-                profile: p2,
-                placeholder: isBye ? 'Auto-advances' : 'TBD',
-                score: isCompleted
-                    ? (cricketDetails != null
-                          ? '${cricketDetails.runsForSlot(2)}/${cricketDetails.wicketsForSlot(2)}'
-                          : '${footballDetails?.side2Goals ?? 0}')
-                    : '-',
-                isHighlighted:
-                    mp2?.competitionParticipantId != null &&
-                    mp2?.competitionParticipantId == highlightedParticipantId,
-                onTap: mp2 == null
-                    ? onOpenMatch
-                    : () => onSelectPlayer(mp2.competitionParticipantId),
+              Divider(
+                height: 1,
+                color: scheme.outlineVariant.withValues(alpha: 0.25),
               ),
-            ),
-          ],
+              Expanded(
+                child: _ChartPlayerSlot(
+                  profile: p2,
+                  placeholder: isBye ? 'Auto-advances' : 'TBD',
+                  score: isCompleted
+                      ? (cricketDetails != null
+                            ? '${cricketDetails.runsForSlot(2)}/${cricketDetails.wicketsForSlot(2)}'
+                            : '${footballDetails?.side2Goals ?? 0}')
+                      : '-',
+                  isWinner: winnerSlot == 2,
+                  isHighlighted:
+                      mp2?.competitionParticipantId != null &&
+                      mp2?.competitionParticipantId == highlightedParticipantId,
+                  onTap: mp2 == null
+                      ? onOpenMatch
+                      : () => onSelectPlayer(mp2.competitionParticipantId),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
+  }
+
+  int? _resolveNodeWinner(
+    FootballMatchDetails? details,
+    CricketMatchDetails? cricketDetails,
+    bool isCompleted,
+  ) {
+    if (!isCompleted) return null;
+    if (cricketDetails != null) {
+      final r1 = cricketDetails.runsForSlot(1);
+      final r2 = cricketDetails.runsForSlot(2);
+      if (r1 > r2) return 1;
+      if (r2 > r1) return 2;
+      final so1 = cricketDetails.superOverSide1Runs;
+      final so2 = cricketDetails.superOverSide2Runs;
+      if (so1 != null && so2 != null && so1 != so2) return so1 > so2 ? 1 : 2;
+      return null;
+    }
+    if (details == null) return null;
+    if (details.side1Goals > details.side2Goals) return 1;
+    if (details.side2Goals > details.side1Goals) return 2;
+    if (details.penaltiesSide1 != null && details.penaltiesSide2 != null) {
+      return details.penaltiesSide1! > details.penaltiesSide2! ? 1 : 2;
+    }
+    return null;
   }
 }
 
@@ -793,6 +1013,7 @@ class _ChartPlayerSlot extends StatelessWidget {
     required this.profile,
     required this.placeholder,
     required this.score,
+    required this.isWinner,
     required this.isHighlighted,
     required this.onTap,
   });
@@ -800,6 +1021,7 @@ class _ChartPlayerSlot extends StatelessWidget {
   final ParticipantProfile? profile;
   final String placeholder;
   final String score;
+  final bool isWinner;
   final bool isHighlighted;
   final VoidCallback onTap;
 
@@ -830,7 +1052,9 @@ class _ChartPlayerSlot extends StatelessWidget {
                 teamLabel: profile?.secondaryLabel,
                 nameStyle: VarsityCobaltTypography.bodySm.copyWith(
                   fontSize: 12,
-                  fontWeight: isHighlighted ? FontWeight.w700 : FontWeight.w600,
+                  fontWeight: (isHighlighted || isWinner)
+                      ? FontWeight.w700
+                      : FontWeight.w500,
                   color: profile == null
                       ? scheme.onSurfaceVariant
                       : scheme.onSurface,
@@ -844,8 +1068,12 @@ class _ChartPlayerSlot extends StatelessWidget {
             Text(
               score,
               style: VarsityCobaltTypography.monoSm.copyWith(
-                fontWeight: isHighlighted ? FontWeight.w700 : FontWeight.w500,
-                color: isHighlighted ? scheme.primary : scheme.onSurface,
+                fontWeight: (isHighlighted || isWinner)
+                    ? FontWeight.w800
+                    : FontWeight.w500,
+                color: isHighlighted
+                    ? scheme.primary
+                    : (isWinner ? scheme.secondary : scheme.onSurface),
               ),
             ),
           ],
@@ -869,6 +1097,7 @@ class _BracketTieCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final footballDetails = bundle.details is FootballMatchDetails
         ? bundle.details as FootballMatchDetails
         : null;
@@ -877,6 +1106,7 @@ class _BracketTieCard extends StatelessWidget {
         : null;
     final isCompleted = bundle.match.status == MatchStatus.completed;
     final isBye = bundle.match.status == MatchStatus.cancelled;
+    final isReady = bundle.participants.length == 2 && !isBye && !isCompleted;
 
     final mp1 = bundle.participants.where((p) => p.slot == 1).firstOrNull;
     final mp2 = bundle.participants.where((p) => p.slot == 2).firstOrNull;
@@ -888,29 +1118,41 @@ class _BracketTieCard extends StatelessWidget {
       cricketDetails,
       isCompleted,
     );
+    final accentColor = isCompleted
+        ? scheme.secondary
+        : (isReady
+              ? scheme.primary
+              : scheme.outlineVariant.withValues(alpha: 0.7));
 
-    return InkWell(
+    return SurfaceCard(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
+      padding: EdgeInsets.zero,
+      borderRadius: VarsityCobaltRadii.lg,
+      elevationShadow: !isBye,
+      borderColor: isCompleted
+          ? scheme.secondary.withValues(alpha: 0.45)
+          : scheme.outlineVariant.withValues(alpha: isDark ? 0.35 : 0.45),
       child: Container(
         decoration: BoxDecoration(
-          color: scheme.surfaceContainerLowest,
-          borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
-          border: Border.all(
-            color: isCompleted ? scheme.secondary : scheme.outlineVariant,
-          ),
+          border: Border(left: BorderSide(color: accentColor, width: 4)),
         ),
-        clipBehavior: Clip.antiAlias,
         child: Column(
           children: [
             Container(
               padding: const EdgeInsets.symmetric(
                 horizontal: VarsityCobaltSpacing.gutterMd,
-                vertical: 6,
+                vertical: 7,
               ),
-              color: isCompleted
-                  ? scheme.secondaryContainer
-                  : scheme.surfaceContainerLow,
+              decoration: BoxDecoration(
+                color: isCompleted
+                    ? scheme.secondaryContainer.withValues(alpha: 0.35)
+                    : scheme.surfaceContainerLow.withValues(alpha: 0.45),
+                border: Border(
+                  bottom: BorderSide(
+                    color: scheme.outlineVariant.withValues(alpha: 0.25),
+                  ),
+                ),
+              ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -918,8 +1160,10 @@ class _BracketTieCard extends StatelessWidget {
                     (bundle.match.matchLabel ?? bundle.match.stage.label)
                         .toUpperCase(),
                     style: VarsityCobaltTypography.labelSm.copyWith(
+                      fontSize: 10,
+                      letterSpacing: 0.8,
                       color: isCompleted
-                          ? scheme.onSecondaryContainer
+                          ? scheme.onSurface
                           : scheme.onSurfaceVariant,
                     ),
                   ),
@@ -936,9 +1180,10 @@ class _BracketTieCard extends StatelessWidget {
                                     ? 'TAP TO SCORE'
                                     : 'AWAITING')),
                     style: VarsityCobaltTypography.labelSm.copyWith(
+                      fontSize: 10.5,
                       color: isCompleted
-                          ? scheme.onSecondaryContainer
-                          : scheme.primary,
+                          ? scheme.secondary
+                          : (isReady ? scheme.primary : scheme.onSurfaceVariant),
                     ),
                   ),
                 ],
@@ -955,7 +1200,11 @@ class _BracketTieCard extends StatelessWidget {
               isWinner: winnerSlot == 1 || isBye,
             ),
             if (!isBye) ...[
-              Divider(height: 1, color: scheme.surfaceContainer),
+              Divider(
+                height: 1,
+                indent: 52,
+                color: scheme.outlineVariant.withValues(alpha: 0.25),
+              ),
               _TieParticipantRow(
                 profile: p2,
                 placeholder: 'TBD',
@@ -1145,8 +1394,23 @@ class _FinalSpotlightCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterXl),
       decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
+        borderRadius: BorderRadius.circular(VarsityCobaltRadii.lg),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            cardBg,
+            Color.lerp(cardBg, Colors.black, isDark ? 0.34 : 0.20) ?? cardBg,
+          ],
+        ),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
+        boxShadow: [
+          BoxShadow(
+            color: cardBg.withValues(alpha: isDark ? 0.35 : 0.22),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
       child: Column(
         children: [
@@ -1169,9 +1433,40 @@ class _FinalSpotlightCard extends StatelessWidget {
             textAlign: TextAlign.center,
             style: VarsityCobaltTypography.titleMd.copyWith(
               color: Colors.white,
+              fontWeight: FontWeight.w800,
             ),
           ),
-          const SizedBox(height: VarsityCobaltSpacing.gutterXs),
+          const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+          if (p1 != null && p2 != null) ...[
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                ParticipantAvatar(
+                  shortCode: p1.player.shortCode,
+                  colorKey: p1.player.badgeColorKey,
+                  avatarKey: p1.player.avatarKey,
+                  size: 32,
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Text(
+                    'VS',
+                    style: VarsityCobaltTypography.labelSm.copyWith(
+                      color: subInk,
+                      letterSpacing: 1.0,
+                    ),
+                  ),
+                ),
+                ParticipantAvatar(
+                  shortCode: p2.player.shortCode,
+                  colorKey: p2.player.badgeColorKey,
+                  avatarKey: p2.player.avatarKey,
+                  size: 32,
+                ),
+              ],
+            ),
+            const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+          ],
           Text(
             '${p1?.primaryLabel ?? 'Winner SF 1'} vs ${p2?.primaryLabel ?? 'Winner SF 2'}',
             textAlign: TextAlign.center,
@@ -1212,7 +1507,7 @@ class _FinalSpotlightCard extends StatelessWidget {
             ],
           ],
           const SizedBox(height: VarsityCobaltSpacing.gutterMd),
-          FilledButton(
+          FilledButton.icon(
             onPressed: bundle.participants.length == 2
                 ? onOpenScorekeeper
                 : null,
@@ -1220,7 +1515,11 @@ class _FinalSpotlightCard extends StatelessWidget {
               backgroundColor: scheme.secondaryContainer,
               foregroundColor: scheme.onSecondaryContainer,
             ),
-            child: Text(isCompleted ? 'Edit Final Score' : 'Open Scorekeeper'),
+            icon: Icon(
+              isCompleted ? Symbols.edit : Symbols.arrow_forward,
+              size: 16,
+            ),
+            label: Text(isCompleted ? 'Edit Final Score' : 'Open Scorekeeper'),
           ),
         ],
       ),

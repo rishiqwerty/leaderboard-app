@@ -18,8 +18,10 @@ import '../../games/cricket/cricket_module.dart';
 import '../../games/football/football_models.dart';
 import '../../games/football/football_module.dart';
 import '../../ui/theme/varsity_cobalt_tokens.dart';
+import '../../ui/widgets/game_icon.dart';
 import '../../ui/widgets/glass_app_bar.dart';
 import '../../ui/widgets/participant_avatar.dart';
+import '../../ui/widgets/surface_card.dart';
 import '../../ui/widgets/tournament_logo.dart';
 
 class _DraftSquadMember {
@@ -191,11 +193,73 @@ class _CreateCompetitionScreenState
     super.dispose();
   }
 
+  InputDecoration _inputDecoration(
+    BuildContext context, {
+    required String labelText,
+    String? hintText,
+    String? errorText,
+    bool isDense = true,
+    Widget? prefixIcon,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return InputDecoration(
+      labelText: labelText,
+      hintText: hintText,
+      errorText: errorText,
+      isDense: isDense,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      prefixIcon: prefixIcon,
+      filled: true,
+      fillColor: scheme.surfaceContainerLow.withValues(
+        alpha: isDark ? 0.55 : 0.65,
+      ),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(VarsityCobaltRadii.standard),
+        borderSide: BorderSide(color: scheme.outlineVariant),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(VarsityCobaltRadii.standard),
+        borderSide: BorderSide(
+          color: scheme.outlineVariant.withValues(alpha: 0.75),
+        ),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(VarsityCobaltRadii.standard),
+        borderSide: BorderSide(color: scheme.primary, width: 1.6),
+      ),
+    );
+  }
+
+  Future<void> _pickLogo(BuildContext context) async {
+    final selection = await TournamentLogoPickerSheet.show(
+      context,
+      tournamentName: _nameCtrl.text.trim().isEmpty
+          ? 'New tournament'
+          : _nameCtrl.text.trim(),
+      initialLogoKey: _selectedLogoKey,
+      initialCustomLogoPath: _customLogoPath,
+      fallbackIcon: Symbols.emoji_events,
+    );
+    if (selection != null && mounted) {
+      setState(() {
+        _selectedLogoKey = selection.logoKey;
+        _customLogoPath = selection.customLogoPath;
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final gamesAsync = ref.watch(gamesCatalogueProvider);
     final existingPlayersAsync = ref.watch(activePlayersProvider);
+    final formatSummary = _isCricketQuickMatch
+        ? (_cricketOversLimit == null
+              ? 'Unlimited overs'
+              : '$_cricketOversLimit ov Quick Match')
+        : (_isPointsTableOnly ? 'Points Table' : _format.label);
 
     return Scaffold(
       extendBodyBehindAppBar: true,
@@ -223,781 +287,972 @@ class _CreateCompetitionScreenState
             VarsityCobaltSpacing.pageMargin,
             VarsityCobaltSpacing.gutterXl,
           ),
-        children: [
-          if (_errorMessage != null) ...[
-            Container(
-              padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterMd),
-              decoration: BoxDecoration(
-                color: scheme.errorContainer,
-                borderRadius: BorderRadius.circular(
-                  VarsityCobaltRadii.standard,
+          children: [
+            if (_errorMessage != null) ...[
+              Container(
+                padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterMd),
+                decoration: BoxDecoration(
+                  color: scheme.errorContainer,
+                  borderRadius: BorderRadius.circular(
+                    VarsityCobaltRadii.standard,
+                  ),
                 ),
-              ),
-              child: Text(
-                _errorMessage!,
-                style: Theme.of(context).textTheme.bodySmall
-                    ?.copyWith(color: scheme.onErrorContainer),
-              ),
-            ),
-            const SizedBox(height: VarsityCobaltSpacing.gutterMd),
-          ],
-
-          // Sport selector
-          gamesAsync.when(
-            loading: () => const LinearProgressIndicator(),
-            error: (e, _) => Text('Error loading games: $e'),
-            data: (games) {
-              final activeGames = games.where((g) => g.isActive).toList();
-              return DropdownButtonFormField<String>(
-                isExpanded: true,
-                initialValue: activeGames.any((g) => g.id == _selectedGameId)
-                    ? _selectedGameId
-                    : activeGames.firstOrNull?.id,
-                decoration: const InputDecoration(
-                  labelText: 'Game / Sport',
-                  border: OutlineInputBorder(),
-                ),
-                items: activeGames
-                    .map(
-                      (g) => DropdownMenuItem(
-                        value: g.id,
-                        child: Text(
-                          g.id == FootballTeamModule.gameSlug
-                              ? 'Football (Team Squads)'
-                              : g.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Symbols.error_outline,
+                      size: 18,
+                      color: scheme.onErrorContainer,
+                    ),
+                    const SizedBox(width: VarsityCobaltSpacing.gutterSm),
+                    Expanded(
+                      child: Text(
+                        _errorMessage!,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: scheme.onErrorContainer,
+                              fontWeight: FontWeight.w600,
+                            ),
                       ),
-                    )
-                    .toList(),
-                onChanged: (value) {
-                  if (value != null && value != _selectedGameId) {
-                    final wasTeam = _isTeamSport;
-                    final willBeTeam = value == FootballTeamModule.gameSlug ||
-                        value == CricketModule.gameSlug;
-                    setState(() {
-                      _selectedGameId = value;
-                      if (value != CricketModule.gameSlug) {
-                        _cricketQuickMatch = false;
-                      } else {
-                        if (_winPtsCtrl.text.trim() == '3') {
-                          _winPtsCtrl.text = '2';
-                        }
-                      }
-                      if (value == CardGameModule.gameSlug) {
-                        _format = CompetitionFormat.league;
-                        _hasConfirmedOddChoice = false;
-                      }
-                      if (wasTeam != willBeTeam) {
-                        _participants.clear();
-                        _draftSquad.clear();
-                        _playInPlayer1Id = null;
-                        _playInPlayer2Id = null;
-                        _extraPlayerId = null;
-                        _directByePlayerId = null;
-                        _hasConfirmedOddChoice = false;
-                        _participantsError = null;
-                        _teamNameError = null;
-                        _squadError = null;
-                        _inlinePlayerError = null;
-                      }
-                    });
-                  }
-                },
-              );
-            },
-          ),
-          if (_isCricket) ...[
-            const SizedBox(height: VarsityCobaltSpacing.gutterMd),
-            Text(
-              'Play mode',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: VarsityCobaltSpacing.gutterXs),
-            SegmentedButton<bool>(
-              segments: const [
-                ButtonSegment(
-                  value: true,
-                  icon: Icon(Symbols.sports_cricket, size: 18),
-                  label: Text('Quick Match'),
-                ),
-                ButtonSegment(
-                  value: false,
-                  icon: Icon(Symbols.emoji_events, size: 18),
-                  label: Text('Tournament'),
-                ),
-              ],
-              selected: {_cricketQuickMatch},
-              onSelectionChanged: (sel) {
-                setState(() {
-                  _cricketQuickMatch = sel.first;
-                  _hasConfirmedOddChoice = false;
-                  _participantsError = null;
-                });
-              },
-            ),
-            const SizedBox(height: VarsityCobaltSpacing.gutterXs),
-            Text(
-              _cricketQuickMatch
-                  ? 'Single head-to-head match with overs, optional toss & scorecard.'
-                  : 'Full league, groups + knockout, or bracket tournament with NRR table.',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-            ),
-          ],
-          if (_supportsCustomTitleAndUnit) ...[
-            const SizedBox(height: VarsityCobaltSpacing.gutterMd),
-            TextField(
-              controller: _customGameCtrl,
-              textCapitalization: TextCapitalization.words,
-              decoration: InputDecoration(
-                labelText: _selectedGameId == CardGameModule.gameSlug
-                    ? 'Card Game Title (optional)'
-                    : 'Game Title (optional)',
-                hintText: _selectedGameId == CardGameModule.gameSlug
-                    ? 'e.g. Poker, Rummy, UNO, Callbreak, TCG'
-                    : 'e.g. Table Tennis, Boxing, Console Football',
-                border: const OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: VarsityCobaltSpacing.gutterSm),
-            Text(
-              'Score unit',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-            ),
-            const SizedBox(height: VarsityCobaltSpacing.gutterXs),
-            Wrap(
-              spacing: VarsityCobaltSpacing.gutterSm,
-              runSpacing: VarsityCobaltSpacing.gutterXs,
-              children:
-                  (_selectedGameId == CardGameModule.gameSlug
-                          ? const ['Points', 'Hands', 'Rounds', 'Wins', 'Sets']
-                          : const ['Points', 'Goals', 'Rounds', 'Hands', 'Sets'])
-                      .map((unit) {
-                        return ChoiceChip(
-                          label: Text(unit),
-                          selected: _customScoreUnit == unit,
-                          onSelected: (_) =>
-                              setState(() => _customScoreUnit = unit),
-                        );
-                      })
-                      .toList(),
-            ),
-          ],
-          const SizedBox(height: VarsityCobaltSpacing.gutterMd),
-
-          // Tournament Logo + Name Row
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Tooltip(
-                message: 'Choose tournament logo',
-                child: InkWell(
-                  onTap: () async {
-                    final selection = await TournamentLogoPickerSheet.show(
-                      context,
-                      tournamentName: _nameCtrl.text.trim().isEmpty
-                          ? 'New tournament'
-                          : _nameCtrl.text.trim(),
-                      initialLogoKey: _selectedLogoKey,
-                      initialCustomLogoPath: _customLogoPath,
-                      fallbackIcon: Symbols.emoji_events,
-                    );
-                    if (selection != null && mounted) {
-                      setState(() {
-                        _selectedLogoKey = selection.logoKey;
-                        _customLogoPath = selection.customLogoPath;
-                      });
-                    }
-                  },
-                  borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      TournamentLogo(
-                        logoKey: _selectedLogoKey,
-                        customLogoPath: _customLogoPath,
-                        fallbackIcon: Symbols.emoji_events,
-                        size: 52,
-                      ),
-                      Positioned(
-                        right: -4,
-                        bottom: -4,
-                        child: Container(
-                          width: 20,
-                          height: 20,
-                          decoration: BoxDecoration(
-                            color: scheme.surfaceContainerLowest,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: scheme.outlineVariant),
-                          ),
-                          child: Icon(
-                            Symbols.add_photo_alternate,
-                            size: 12,
-                            color: scheme.primary,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: VarsityCobaltSpacing.gutterMd),
-              Expanded(
-                child: TextField(
-                  controller: _nameCtrl,
-                  textCapitalization: TextCapitalization.words,
-                  onChanged: (_) {
-                    if (_nameError != null || _errorMessage != null) {
-                      setState(() {
-                        _nameError = null;
-                        _errorMessage = null;
-                      });
-                    }
-                  },
-                  decoration: InputDecoration(
-                    labelText: _isCricketQuickMatch
-                        ? 'Match Title'
-                        : 'Tournament Name',
-                    hintText: _isCricketQuickMatch
-                        ? 'e.g. Sunday Turf T10'
-                        : (_isCricket
-                              ? 'e.g. Monsoon Box Cricket Cup'
-                              : 'e.g. Weekend Champions Cup'),
-                    errorText: _nameError,
-                    border: const OutlineInputBorder(),
-                  ),
-                ),
-              ),
+              const SizedBox(height: VarsityCobaltSpacing.gutterMd),
             ],
-          ),
-          const SizedBox(height: VarsityCobaltSpacing.gutterLg),
 
-          if (_isCricket) ...[
-            _buildCricketOptionsCard(context, scheme),
-            const SizedBox(height: VarsityCobaltSpacing.gutterLg),
-          ],
-
-          // Format Selector (League vs Groups+Knockout vs Knockout), or Points Table Only for Card Games
-          if (_isCricketQuickMatch)
-            const SizedBox.shrink()
-          else if (_isPointsTableOnly) ...[
-            Container(
-              padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterMd),
-              decoration: BoxDecoration(
-                color: scheme.primaryContainer.withValues(alpha: 0.2),
-                borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
-                border: Border.all(color: scheme.primary.withValues(alpha: 0.35)),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(Symbols.leaderboard, size: 20, color: scheme.primary),
-                  const SizedBox(width: VarsityCobaltSpacing.gutterSm),
-                  Expanded(
-                    child: Text(
-                      'Points Table Mode · Log points round by round for everyone at the table (no 1v1 fixtures or knockout).',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurface,
-                          ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: VarsityCobaltSpacing.gutterMd),
-            Text(
-              'Win rule',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: VarsityCobaltSpacing.gutterXs),
-            Wrap(
-              spacing: VarsityCobaltSpacing.gutterSm,
-              runSpacing: VarsityCobaltSpacing.gutterXs,
-              children: [
-                ChoiceChip(
-                  label: const Text('Highest score wins'),
-                  selected: !_lowestScoreWins,
-                  onSelected: (_) => setState(() => _lowestScoreWins = false),
-                ),
-                ChoiceChip(
-                  label: const Text('Lowest score wins (e.g. Rummy)'),
-                  selected: _lowestScoreWins,
-                  onSelected: (_) => setState(() => _lowestScoreWins = true),
-                ),
-              ],
-            ),
-            const SizedBox(height: VarsityCobaltSpacing.gutterLg),
-          ] else ...[
-            Text(
-              'Competition format',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: VarsityCobaltSpacing.gutterSm),
-            SegmentedButton<CompetitionFormat>(
-              segments: CompetitionFormat.values
-                  .map(
-                    (f) => ButtonSegment(
-                      value: f,
-                      label: Text(switch (f) {
-                        CompetitionFormat.league => 'League',
-                        CompetitionFormat.groupsKnockout => 'Groups + KO',
-                        CompetitionFormat.knockout => 'Knockout',
-                      }),
-                    ),
-                  )
-                  .toList(),
-              selected: {_format},
-              onSelectionChanged: (sel) {
-                setState(() {
-                  _format = sel.first;
-                  _hasConfirmedOddChoice = false;
-                });
-              },
-            ),
-            const SizedBox(height: VarsityCobaltSpacing.gutterLg),
-
-            if (_format == CompetitionFormat.knockout &&
-                _isNonPowerOfTwo(_participants.length)) ...[
-              _buildOddKnockoutCard(context),
-              const SizedBox(height: VarsityCobaltSpacing.gutterLg),
-            ],
-          ],
-
-          // Scoring Config (when 1v1/team standings table applies)
-          if (!_isPointsTableOnly &&
-              !_isCricketQuickMatch &&
-              _format.hasStandingsTable) ...[
-            Text(
-              'Points & table rules',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: VarsityCobaltSpacing.gutterSm),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _winPtsCtrl,
-                    keyboardType: TextInputType.number,
-                    onChanged: (_) {
-                      if (_winPtsError != null) {
-                        setState(() => _winPtsError = null);
-                      }
-                    },
-                    decoration: InputDecoration(
-                      labelText: 'Win pts',
-                      errorText: _winPtsError,
-                      border: const OutlineInputBorder(),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: VarsityCobaltSpacing.gutterSm),
-                Expanded(
-                  child: TextField(
-                    controller: _drawPtsCtrl,
-                    keyboardType: TextInputType.number,
-                    onChanged: (_) {
-                      if (_drawPtsError != null) {
-                        setState(() => _drawPtsError = null);
-                      }
-                    },
-                    decoration: InputDecoration(
-                      labelText: _isCricket ? 'Tie pts' : 'Draw pts',
-                      errorText: _drawPtsError,
-                      border: const OutlineInputBorder(),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: VarsityCobaltSpacing.gutterSm),
-                Expanded(
-                  child: TextField(
-                    controller: _lossPtsCtrl,
-                    keyboardType: TextInputType.number,
-                    onChanged: (_) {
-                      if (_lossPtsError != null) {
-                        setState(() => _lossPtsError = null);
-                      }
-                    },
-                    decoration: InputDecoration(
-                      labelText: 'Loss pts',
-                      errorText: _lossPtsError,
-                      border: const OutlineInputBorder(),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: VarsityCobaltSpacing.gutterMd),
-            if (_format == CompetitionFormat.groupsKnockout) ...[
-              Text(
-                'Knockout round after groups',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: VarsityCobaltSpacing.gutterXs),
-              Text(
-                _participants.length >= 8
-                    ? 'Choose how far back the knockout bracket starts after group play.'
-                    : 'Final or Semi-Finals available now. Add 8+ $_entrantNounPlural to unlock Quarter-Finals (${_participants.length}/8).',
-                style: Theme.of(context).textTheme.bodySmall
-                    ?.copyWith(color: scheme.onSurfaceVariant),
-              ),
-              const SizedBox(height: VarsityCobaltSpacing.gutterSm),
-              Wrap(
-                spacing: VarsityCobaltSpacing.gutterSm,
-                runSpacing: VarsityCobaltSpacing.gutterXs,
-                children: [
-                  ChoiceChip(
-                    label: const Text('Final only (Top 2)'),
-                    selected: _groupsKoCutoff == 2,
-                    onSelected: (_) => setState(() => _groupsKoCutoff = 2),
-                  ),
-                  ChoiceChip(
-                    label: const Text('Semi-Finals (Top 4)'),
-                    selected:
-                        _groupsKoCutoff == 4 ||
-                        (_groupsKoCutoff == 8 && _participants.length < 8),
-                    onSelected: (_) => setState(() => _groupsKoCutoff = 4),
-                  ),
-                  ChoiceChip(
-                    label: Text(
-                      _participants.length >= 8
-                          ? 'Quarter-Finals (Top 8)'
-                          : 'Quarter-Finals (8+)',
-                    ),
-                    selected: _groupsKoCutoff == 8 && _participants.length >= 8,
-                    onSelected: _participants.length >= 8
-                        ? (_) => setState(() => _groupsKoCutoff = 8)
-                        : null,
-                  ),
-                ],
-              ),
-            ] else ...[
-              TextField(
-                controller: _cutoffCtrl,
-                keyboardType: TextInputType.number,
-                onChanged: (_) {
-                  if (_cutoffError != null) {
-                    setState(() => _cutoffError = null);
-                  }
-                },
-                decoration: InputDecoration(
-                  labelText: 'Qualification Cutoff (Top N, optional)',
-                  errorText: _cutoffError,
-                  border: const OutlineInputBorder(),
-                ),
-              ),
-            ],
-            const SizedBox(height: VarsityCobaltSpacing.gutterLg),
-          ],
-
-          // Score lock after completion (default 12h)
-          if (!_isCricketQuickMatch) ...[
-            Text(
-              'Lock scores after completion',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: VarsityCobaltSpacing.gutterXs),
-            Text(
-              'Prevents accidental score changes after tournament ends (name stays editable).',
-              style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: scheme.onSurfaceVariant),
-            ),
-            const SizedBox(height: VarsityCobaltSpacing.gutterSm),
-            Wrap(
-              spacing: VarsityCobaltSpacing.gutterSm,
-              runSpacing: VarsityCobaltSpacing.gutterXs,
-              children: [
-                for (final option in [
-                  (hours: 1, label: '1 hour'),
-                  (hours: 12, label: '12 hours'),
-                  (hours: 24, label: '24 hours'),
-                  (hours: 48, label: '48 hours'),
-                  (hours: null, label: 'Never'),
-                ])
-                  ChoiceChip(
-                    label: Text(option.label),
-                    selected: _scoreLockHours == option.hours,
-                    onSelected: (_) =>
-                        setState(() => _scoreLockHours = option.hours),
-                  ),
-              ],
-            ),
-            const SizedBox(height: VarsityCobaltSpacing.gutterLg),
-          ],
-
-          // Inline Player / Team Squad Entry
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  _isTeamSport
-                      ? 'Add teams (${_participants.length} teams)'
-                      : 'Add $_entrantNounPlural (${_participants.length} selected)',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
-              if (_participants.length >= 2)
-                TextButton.icon(
-                  onPressed: _shuffleParticipants,
-                  icon: const Icon(Symbols.shuffle, size: 16),
-                  label: const Text('Shuffle'),
-                ),
-            ],
-          ),
-          if (_participantsError != null) ...[
-            const SizedBox(height: VarsityCobaltSpacing.gutterXs),
-            Text(
-              _participantsError!,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: scheme.error,
-                    fontWeight: FontWeight.w600,
-                  ),
-            ),
-          ],
-          const SizedBox(height: VarsityCobaltSpacing.gutterSm),
-          if (_isTeamSport)
-            _buildTeamSquadBuilderCard(context, scheme, existingPlayersAsync)
-          else ...[
-            Container(
-              padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterMd),
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerLowest,
-                borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
-                border: Border.all(color: scheme.outlineVariant),
-              ),
+            // 1. Sport & Identity Card
+            _CreateSectionCard(
+              title: 'SPORT & IDENTITY',
+              trailing: _isCricketQuickMatch ? 'Quick match' : 'Required',
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  TextField(
-                    controller: _inlinePlayerCtrl,
-                    textCapitalization: TextCapitalization.words,
-                    onChanged: (_) {
-                      if (_inlinePlayerError != null) {
-                        setState(() => _inlinePlayerError = null);
-                      }
-                    },
-                    decoration: InputDecoration(
-                      labelText: 'New player name',
-                      hintText: 'e.g. Rishav',
-                      errorText: _inlinePlayerError,
-                      border: const OutlineInputBorder(),
-                    ),
-                    onSubmitted: (_) => _addInlinePlayer(),
-                  ),
-                  const SizedBox(height: VarsityCobaltSpacing.gutterSm),
-                  TextField(
-                    controller: _inlineAliasCtrl,
-                    textCapitalization: TextCapitalization.words,
-                    decoration: InputDecoration(
-                      labelText: _aliasFieldLabel,
-                      hintText: _aliasFieldHint,
-                      border: const OutlineInputBorder(),
-                    ),
-                    onSubmitted: (_) => _addInlinePlayer(),
-                  ),
-                  const SizedBox(height: VarsityCobaltSpacing.gutterSm),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            children: BadgeColorKey.values.map((key) {
-                              return Padding(
-                                padding: const EdgeInsets.only(right: 6),
-                                child: ChoiceChip(
-                                  label: Text(key.value),
-                                  selected: _inlineColor == key,
-                                  onSelected: (_) =>
-                                      setState(() => _inlineColor = key),
+                  gamesAsync.when(
+                    loading: () => const LinearProgressIndicator(),
+                    error: (e, _) => Text('Error loading games: $e'),
+                    data: (games) {
+                      final activeGames =
+                          games.where((g) => g.isActive).toList();
+                      return DropdownButtonFormField<String>(
+                        isExpanded: true,
+                        initialValue:
+                            activeGames.any((g) => g.id == _selectedGameId)
+                                ? _selectedGameId
+                                : activeGames.firstOrNull?.id,
+                        decoration: _inputDecoration(
+                          context,
+                          labelText: 'Game / Sport',
+                        ),
+                        items: activeGames
+                            .map(
+                              (g) => DropdownMenuItem(
+                                value: g.id,
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      iconForGameKey(g.iconKey),
+                                      size: 18,
+                                      color: scheme.primary,
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Text(
+                                        g.id == FootballTeamModule.gameSlug
+                                            ? 'Football (Team Squads)'
+                                            : g.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              );
-                            }).toList(),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (value) {
+                          if (value != null && value != _selectedGameId) {
+                            final wasTeam = _isTeamSport;
+                            final willBeTeam =
+                                value == FootballTeamModule.gameSlug ||
+                                value == CricketModule.gameSlug;
+                            setState(() {
+                              _selectedGameId = value;
+                              if (value != CricketModule.gameSlug) {
+                                _cricketQuickMatch = false;
+                              } else {
+                                if (_winPtsCtrl.text.trim() == '3') {
+                                  _winPtsCtrl.text = '2';
+                                }
+                              }
+                              if (value == CardGameModule.gameSlug) {
+                                _format = CompetitionFormat.league;
+                                _hasConfirmedOddChoice = false;
+                              }
+                              if (wasTeam != willBeTeam) {
+                                _participants.clear();
+                                _draftSquad.clear();
+                                _playInPlayer1Id = null;
+                                _playInPlayer2Id = null;
+                                _extraPlayerId = null;
+                                _directByePlayerId = null;
+                                _hasConfirmedOddChoice = false;
+                                _participantsError = null;
+                                _teamNameError = null;
+                                _squadError = null;
+                                _inlinePlayerError = null;
+                              }
+                            });
+                          }
+                        },
+                      );
+                    },
+                  ),
+                  if (_isCricket) ...[
+                    const SizedBox(height: VarsityCobaltSpacing.gutterMd),
+                    Text(
+                      'Play mode',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: VarsityCobaltSpacing.gutterXs),
+                    SegmentedButton<bool>(
+                      segments: const [
+                        ButtonSegment(
+                          value: true,
+                          icon: Icon(Symbols.sports_cricket, size: 18),
+                          label: Text('Quick Match'),
+                        ),
+                        ButtonSegment(
+                          value: false,
+                          icon: Icon(Symbols.emoji_events, size: 18),
+                          label: Text('Tournament'),
+                        ),
+                      ],
+                      selected: {_cricketQuickMatch},
+                      onSelectionChanged: (sel) {
+                        setState(() {
+                          _cricketQuickMatch = sel.first;
+                          _hasConfirmedOddChoice = false;
+                          _participantsError = null;
+                        });
+                      },
+                    ),
+                    const SizedBox(height: VarsityCobaltSpacing.gutterXs),
+                    Text(
+                      _cricketQuickMatch
+                          ? 'Single head-to-head match with overs, optional toss & scorecard.'
+                          : 'Full league, groups + knockout, or bracket tournament with NRR table.',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                    ),
+                  ],
+                  if (_supportsCustomTitleAndUnit) ...[
+                    const SizedBox(height: VarsityCobaltSpacing.gutterMd),
+                    TextField(
+                      controller: _customGameCtrl,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: _inputDecoration(
+                        context,
+                        labelText: _selectedGameId == CardGameModule.gameSlug
+                            ? 'Card Game Title (optional)'
+                            : 'Game Title (optional)',
+                        hintText: _selectedGameId == CardGameModule.gameSlug
+                            ? 'e.g. Poker, Rummy, UNO, Callbreak, TCG'
+                            : 'e.g. Table Tennis, Boxing, Console Football',
+                      ),
+                    ),
+                    const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+                    Text(
+                      'Score unit',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                    ),
+                    const SizedBox(height: VarsityCobaltSpacing.gutterXs),
+                    Wrap(
+                      spacing: VarsityCobaltSpacing.gutterSm,
+                      runSpacing: VarsityCobaltSpacing.gutterXs,
+                      children:
+                          (_selectedGameId == CardGameModule.gameSlug
+                                  ? const [
+                                      'Points',
+                                      'Hands',
+                                      'Rounds',
+                                      'Wins',
+                                      'Sets',
+                                    ]
+                                  : const [
+                                      'Points',
+                                      'Goals',
+                                      'Rounds',
+                                      'Hands',
+                                      'Sets',
+                                    ])
+                              .map((unit) {
+                                return ChoiceChip(
+                                  label: Text(unit),
+                                  selected: _customScoreUnit == unit,
+                                  onSelected: (_) =>
+                                      setState(() => _customScoreUnit = unit),
+                                );
+                              })
+                              .toList(),
+                    ),
+                  ],
+                  const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+
+                  // Tournament Logo + Name Row
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Tooltip(
+                        message: 'Choose tournament logo',
+                        child: InkWell(
+                          onTap: () => _pickLogo(context),
+                          borderRadius: BorderRadius.circular(
+                            VarsityCobaltRadii.md,
+                          ),
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              TournamentLogo(
+                                logoKey: _selectedLogoKey,
+                                customLogoPath: _customLogoPath,
+                                fallbackIcon: Symbols.emoji_events,
+                                size: 46,
+                              ),
+                              Positioned(
+                                right: -4,
+                                bottom: -4,
+                                child: Container(
+                                  width: 20,
+                                  height: 20,
+                                  decoration: BoxDecoration(
+                                    color: scheme.surfaceContainerLowest,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: scheme.outlineVariant,
+                                    ),
+                                  ),
+                                  child: Icon(
+                                    Symbols.add_photo_alternate,
+                                    size: 12,
+                                    color: scheme.primary,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
-                      const SizedBox(width: VarsityCobaltSpacing.gutterSm),
-                      FilledButton.tonalIcon(
-                        onPressed: _addInlinePlayer,
-                        icon: const Icon(Symbols.person_add, size: 18),
-                        label: const Text('Add'),
+                      const SizedBox(width: VarsityCobaltSpacing.gutterMd),
+                      Expanded(
+                        child: TextField(
+                          controller: _nameCtrl,
+                          textCapitalization: TextCapitalization.words,
+                          onChanged: (_) {
+                            setState(() {
+                              _nameError = null;
+                              _errorMessage = null;
+                            });
+                          },
+                          decoration: _inputDecoration(
+                            context,
+                            labelText: _isCricketQuickMatch
+                                ? 'Match Title'
+                                : 'Tournament Name',
+                            hintText: _isCricketQuickMatch
+                                ? 'e.g. Sunday Turf T10'
+                                : (_isCricket
+                                      ? 'e.g. Monsoon Box Cricket Cup'
+                                      : 'e.g. Weekend Champions Cup'),
+                            errorText: _nameError,
+                          ),
+                        ),
                       ),
                     ],
                   ),
                 ],
               ),
             ),
+            const SizedBox(height: VarsityCobaltSpacing.gutterSm),
 
-            // Existing Players Quick Picker
-            existingPlayersAsync.when(
-              loading: () => const SizedBox.shrink(),
-              error: (_, _) => const SizedBox.shrink(),
-              data: (existing) {
-                final selectedIds =
-                    _participants.map((p) => p.player.id).toSet();
-                final available = existing
-                    .where((p) => !selectedIds.contains(p.id))
-                    .toList();
-                if (available.isEmpty) return const SizedBox.shrink();
-                return Padding(
-                  padding: const EdgeInsets.only(
-                    top: VarsityCobaltSpacing.gutterMd,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
+            if (_isCricket) ...[
+              _buildCricketOptionsCard(context, scheme),
+              const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+            ],
+
+            // 2. Format, Scoring Rules & Lock Card
+            if (!_isCricketQuickMatch) ...[
+              _CreateSectionCard(
+                title: _isPointsTableOnly ? 'WIN RULE & LOCK' : 'FORMAT & SCORING',
+                trailing: formatSummary,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (_isPointsTableOnly) ...[
+                      Container(
+                        padding: const EdgeInsets.all(
+                          VarsityCobaltSpacing.gutterMd,
+                        ),
+                        decoration: BoxDecoration(
+                          color: scheme.primaryContainer.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(
+                            VarsityCobaltRadii.md,
+                          ),
+                          border: Border.all(
+                            color: scheme.primary.withValues(alpha: 0.35),
+                          ),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              Symbols.leaderboard,
+                              size: 20,
+                              color: scheme.primary,
+                            ),
+                            const SizedBox(
+                              width: VarsityCobaltSpacing.gutterSm,
+                            ),
+                            Expanded(
+                              child: Text(
+                                'Points Table Mode · Log points round by round for everyone at the table (no 1v1 fixtures or knockout).',
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(color: scheme.onSurface),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: VarsityCobaltSpacing.gutterMd),
                       Text(
-                        'Or pick existing local players',
-                        style: Theme.of(context).textTheme.bodySmall
-                            ?.copyWith(color: scheme.onSurfaceVariant),
+                        'Win rule',
+                        style: Theme.of(context).textTheme.titleMedium,
                       ),
                       const SizedBox(height: VarsityCobaltSpacing.gutterXs),
                       Wrap(
                         spacing: VarsityCobaltSpacing.gutterSm,
                         runSpacing: VarsityCobaltSpacing.gutterXs,
-                        children: available.map((player) {
-                          return ActionChip(
-                            avatar: ParticipantAvatar(
-                              shortCode: player.shortCode,
-                              colorKey: player.badgeColorKey,
-                              avatarKey: player.avatarKey,
-                              size: 22,
+                        children: [
+                          ChoiceChip(
+                            label: const Text('Highest score wins'),
+                            selected: !_lowestScoreWins,
+                            onSelected: (_) =>
+                                setState(() => _lowestScoreWins = false),
+                          ),
+                          ChoiceChip(
+                            label: const Text(
+                              'Lowest score wins (e.g. Rummy)',
                             ),
-                            label: Text(player.displayName),
-                            onPressed: () {
-                              setState(() {
-                                _participants.add(
-                                  _DraftParticipant(
-                                    player: player,
-                                    isNewPlayer: false,
-                                    groupLabel: _participants.length.isEven
-                                        ? 'A'
-                                        : 'B',
-                                  ),
-                                );
-                                _hasConfirmedOddChoice = false;
-                              });
-                            },
-                          );
-                        }).toList(),
+                            selected: _lowestScoreWins,
+                            onSelected: (_) =>
+                                setState(() => _lowestScoreWins = true),
+                          ),
+                        ],
                       ),
+                    ] else ...[
+                      Text(
+                        'Competition format',
+                        style: Theme.of(context).textTheme.labelMedium,
+                      ),
+                      const SizedBox(height: 6),
+                      SegmentedButton<CompetitionFormat>(
+                        style: SegmentedButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        segments: CompetitionFormat.values
+                            .map(
+                              (f) => ButtonSegment(
+                                value: f,
+                                label: Text(switch (f) {
+                                  CompetitionFormat.league => 'League',
+                                  CompetitionFormat.groupsKnockout =>
+                                    'Groups + KO',
+                                  CompetitionFormat.knockout => 'Knockout',
+                                }),
+                              ),
+                            )
+                            .toList(),
+                        selected: {_format},
+                        onSelectionChanged: (sel) {
+                          setState(() {
+                            _format = sel.first;
+                            _hasConfirmedOddChoice = false;
+                          });
+                        },
+                      ),
+                      if (_format == CompetitionFormat.knockout &&
+                          _isNonPowerOfTwo(_participants.length)) ...[
+                        const SizedBox(height: VarsityCobaltSpacing.gutterMd),
+                        _buildOddKnockoutCard(context),
+                      ],
                     ],
-                  ),
-                );
-              },
-            ),
-          ],
 
-          // Selected Participants / Teams List
-          if (_participants.isNotEmpty) ...[
-            const SizedBox(height: VarsityCobaltSpacing.gutterMd),
-            ..._participants.asMap().entries.map((entry) {
-              final idx = entry.key;
-              final item = entry.value;
-              final squadText = item.squadMembers
-                  .map((m) => m.player.displayName)
-                  .join(', ');
-              return Padding(
-                padding: const EdgeInsets.only(
-                  bottom: VarsityCobaltSpacing.gutterSm,
-                ),
-                child: Material(
-                  color: scheme.surfaceContainerLowest,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
-                    side: BorderSide(color: scheme.outlineVariant),
-                  ),
-                  child: ListTile(
-                    onTap: () => _isTeamSport
-                        ? _editTeamSquadDialog(idx)
-                        : _editParticipantAliasDialog(idx),
-                    leading: ParticipantAvatar(
-                      shortCode: _isTeamSport
-                          ? Player.deriveShortCode(item.entryTitle)
-                          : item.player.shortCode,
-                      colorKey: item.player.badgeColorKey,
-                      avatarKey: _isTeamSport ? null : item.player.avatarKey,
-                    ),
-                    title: Text(
-                      item.entryTitle,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    subtitle: _isTeamSport
-                        ? Text(
-                            item.squadMembers.isEmpty
-                                ? 'Team total scoring (squad optional)'
-                                : '${item.squadMembers.length} players · $squadText',
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          )
-                        : Text(
-                            item.displayAlias ?? 'Tap to add team / club',
-                            style: TextStyle(
-                              color: item.displayAlias != null
-                                  ? scheme.onSurfaceVariant
-                                  : scheme.primary,
+                    if (!_isPointsTableOnly && _format.hasStandingsTable) ...[
+                      const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+                      Divider(
+                        height: 1,
+                        color: scheme.outlineVariant.withValues(alpha: 0.3),
+                      ),
+                      const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+                      Text(
+                        'Points & table rules',
+                        style: Theme.of(context).textTheme.labelMedium,
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _winPtsCtrl,
+                              keyboardType: TextInputType.number,
+                              onChanged: (_) {
+                                if (_winPtsError != null) {
+                                  setState(() => _winPtsError = null);
+                                }
+                              },
+                              decoration: _inputDecoration(
+                                context,
+                                labelText: 'Win pts',
+                                errorText: _winPtsError,
+                              ),
                             ),
                           ),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (_format == CompetitionFormat.groupsKnockout)
-                          DropdownButton<String>(
-                            value: item.groupLabel,
-                            underline: const SizedBox.shrink(),
-                            items: const [
-                              DropdownMenuItem(
-                                value: 'A',
-                                child: Text('Grp A'),
+                          const SizedBox(width: VarsityCobaltSpacing.gutterSm),
+                          Expanded(
+                            child: TextField(
+                              controller: _drawPtsCtrl,
+                              keyboardType: TextInputType.number,
+                              onChanged: (_) {
+                                if (_drawPtsError != null) {
+                                  setState(() => _drawPtsError = null);
+                                }
+                              },
+                              decoration: _inputDecoration(
+                                context,
+                                labelText: _isCricket ? 'Tie pts' : 'Draw pts',
+                                errorText: _drawPtsError,
                               ),
-                              DropdownMenuItem(
-                                value: 'B',
-                                child: Text('Grp B'),
-                              ),
-                            ],
-                            onChanged: (val) {
-                              if (val != null) {
-                                setState(() => item.groupLabel = val);
-                              }
-                            },
+                            ),
                           ),
-                        IconButton(
-                          icon: const Icon(Symbols.edit, size: 18),
-                          tooltip: _isTeamSport
-                              ? 'Edit team & squad'
-                              : 'Edit team / label',
-                          onPressed: () => _isTeamSport
-                              ? _editTeamSquadDialog(idx)
-                              : _editParticipantAliasDialog(idx),
+                          const SizedBox(width: VarsityCobaltSpacing.gutterSm),
+                          Expanded(
+                            child: TextField(
+                              controller: _lossPtsCtrl,
+                              keyboardType: TextInputType.number,
+                              onChanged: (_) {
+                                if (_lossPtsError != null) {
+                                  setState(() => _lossPtsError = null);
+                                }
+                              },
+                              decoration: _inputDecoration(
+                                context,
+                                labelText: 'Loss pts',
+                                errorText: _lossPtsError,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+                      if (_format == CompetitionFormat.groupsKnockout) ...[
+                        Text(
+                          'Knockout round after groups',
+                          style: Theme.of(context).textTheme.titleMedium,
                         ),
-                        IconButton(
-                          icon: const Icon(Symbols.close, size: 18),
-                          tooltip: 'Remove',
-                          onPressed: () {
-                            setState(() {
-                              _participants.removeAt(idx);
-                              _hasConfirmedOddChoice = false;
-                            });
+                        const SizedBox(height: VarsityCobaltSpacing.gutterXs),
+                        Text(
+                          _participants.length >= 8
+                              ? 'Choose how far back the knockout bracket starts after group play.'
+                              : 'Final or Semi-Finals available now. Add 8+ $_entrantNounPlural to unlock Quarter-Finals (${_participants.length}/8).',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: scheme.onSurfaceVariant),
+                        ),
+                        const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+                        Wrap(
+                          spacing: VarsityCobaltSpacing.gutterSm,
+                          runSpacing: VarsityCobaltSpacing.gutterXs,
+                          children: [
+                            ChoiceChip(
+                              label: const Text('Final only (Top 2)'),
+                              selected: _groupsKoCutoff == 2,
+                              onSelected: (_) =>
+                                  setState(() => _groupsKoCutoff = 2),
+                            ),
+                            ChoiceChip(
+                              label: const Text('Semi-Finals (Top 4)'),
+                              selected:
+                                  _groupsKoCutoff == 4 ||
+                                  (_groupsKoCutoff == 8 &&
+                                      _participants.length < 8),
+                              onSelected: (_) =>
+                                  setState(() => _groupsKoCutoff = 4),
+                            ),
+                            ChoiceChip(
+                              label: Text(
+                                _participants.length >= 8
+                                    ? 'Quarter-Finals (Top 8)'
+                                    : 'Quarter-Finals (8+)',
+                              ),
+                              selected:
+                                  _groupsKoCutoff == 8 &&
+                                  _participants.length >= 8,
+                              onSelected: _participants.length >= 8
+                                  ? (_) => setState(() => _groupsKoCutoff = 8)
+                                  : null,
+                            ),
+                          ],
+                        ),
+                      ] else ...[
+                        TextField(
+                          controller: _cutoffCtrl,
+                          keyboardType: TextInputType.number,
+                          onChanged: (_) {
+                            if (_cutoffError != null) {
+                              setState(() => _cutoffError = null);
+                            }
                           },
+                          decoration: _inputDecoration(
+                            context,
+                            labelText: 'Qualification Cutoff (Top N, optional)',
+                            errorText: _cutoffError,
+                          ),
+                        ),
+                      ],
+                    ],
+
+                    const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+                    Divider(
+                      height: 1,
+                      color: scheme.outlineVariant.withValues(alpha: 0.3),
+                    ),
+                    const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+                    Text(
+                      'Lock scores after completion',
+                      style: Theme.of(context).textTheme.labelMedium,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Prevents accidental score changes after tournament ends (name stays editable).',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                            fontSize: 11.5,
+                          ),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final option in [
+                          (hours: 1, label: '1 hour'),
+                          (hours: 12, label: '12 hours'),
+                          (hours: 24, label: '24 hours'),
+                          (hours: 48, label: '48 hours'),
+                          (hours: null, label: 'Never'),
+                        ])
+                          ChoiceChip(
+                            label: Text(option.label),
+                            visualDensity: VisualDensity.compact,
+                            materialTapTargetSize:
+                                MaterialTapTargetSize.shrinkWrap,
+                            selected: _scoreLockHours == option.hours,
+                            onSelected: (_) =>
+                                setState(() => _scoreLockHours = option.hours),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+            ],
+
+            // 3. Inline Player / Team Squad Entry Card
+            _CreateSectionCard(
+              title: _isTeamSport
+                  ? 'Add teams (${_participants.length} teams)'
+                  : 'Add $_entrantNounPlural (${_participants.length} selected)',
+              preserveTitleCase: true,
+              trailingWidget: _participants.length >= 2
+                  ? InkWell(
+                      onTap: _shuffleParticipants,
+                      borderRadius: BorderRadius.circular(
+                        VarsityCobaltRadii.full,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Symbols.shuffle,
+                              size: 14,
+                              color: scheme.primary,
+                            ),
+                            const SizedBox(width: 3),
+                            Text(
+                              'Shuffle',
+                              style: VarsityCobaltTypography.labelSm.copyWith(
+                                color: scheme.primary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : null,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (_participantsError != null) ...[
+                    Container(
+                      padding: const EdgeInsets.all(
+                        VarsityCobaltSpacing.gutterSm,
+                      ),
+                      margin: const EdgeInsets.only(
+                        bottom: VarsityCobaltSpacing.gutterSm,
+                      ),
+                      decoration: BoxDecoration(
+                        color: scheme.errorContainer.withValues(alpha: 0.7),
+                        borderRadius: BorderRadius.circular(
+                          VarsityCobaltRadii.standard,
+                        ),
+                      ),
+                      child: Text(
+                        _participantsError!,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: scheme.onErrorContainer,
+                              fontWeight: FontWeight.w600,
+                            ),
+                      ),
+                    ),
+                  ],
+                  if (_isTeamSport)
+                    _buildTeamSquadBuilderCard(
+                      context,
+                      scheme,
+                      existingPlayersAsync,
+                    )
+                  else ...[
+                    TextField(
+                      controller: _inlinePlayerCtrl,
+                      textCapitalization: TextCapitalization.words,
+                      onChanged: (_) {
+                        if (_inlinePlayerError != null) {
+                          setState(() => _inlinePlayerError = null);
+                        }
+                      },
+                      decoration: _inputDecoration(
+                        context,
+                        labelText: 'New player name',
+                        hintText: 'e.g. Rishav',
+                        errorText: _inlinePlayerError,
+                      ),
+                      onSubmitted: (_) => _addInlinePlayer(),
+                    ),
+                    const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+                    TextField(
+                      controller: _inlineAliasCtrl,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: _inputDecoration(
+                        context,
+                        labelText: _aliasFieldLabel,
+                        hintText: _aliasFieldHint,
+                      ),
+                      onSubmitted: (_) => _addInlinePlayer(),
+                    ),
+                    const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _BadgeColorSwatchRow(
+                            selected: _inlineColor,
+                            onSelected: (key) =>
+                                setState(() => _inlineColor = key),
+                          ),
+                        ),
+                        const SizedBox(width: VarsityCobaltSpacing.gutterSm),
+                        FilledButton.tonalIcon(
+                          onPressed: _addInlinePlayer,
+                          icon: const Icon(Symbols.person_add, size: 18),
+                          label: const Text('Add'),
                         ),
                       ],
                     ),
-                  ),
-                ),
-              );
-            }),
-          ],
 
-          const SizedBox(height: VarsityCobaltSpacing.gutterLg),
-          FilledButton(
-            onPressed: _isSaving ? null : _submitCompetition,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
+                    // Existing Players Quick Picker
+                    existingPlayersAsync.when(
+                      loading: () => const SizedBox.shrink(),
+                      error: (_, _) => const SizedBox.shrink(),
+                      data: (existing) {
+                        final selectedIds =
+                            _participants.map((p) => p.player.id).toSet();
+                        final available = existing
+                            .where((p) => !selectedIds.contains(p.id))
+                            .toList();
+                        if (available.isEmpty) return const SizedBox.shrink();
+                        return Padding(
+                          padding: const EdgeInsets.only(
+                            top: VarsityCobaltSpacing.gutterMd,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Divider(
+                                height: 1,
+                                color: scheme.outlineVariant.withValues(
+                                  alpha: 0.3,
+                                ),
+                              ),
+                              const SizedBox(
+                                height: VarsityCobaltSpacing.gutterSm,
+                              ),
+                              Text(
+                                'Or pick existing local players',
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(color: scheme.onSurfaceVariant),
+                              ),
+                              const SizedBox(
+                                height: VarsityCobaltSpacing.gutterXs,
+                              ),
+                              Wrap(
+                                spacing: VarsityCobaltSpacing.gutterSm,
+                                runSpacing: VarsityCobaltSpacing.gutterXs,
+                                children: available.map((player) {
+                                  return ActionChip(
+                                    avatar: ParticipantAvatar(
+                                      shortCode: player.shortCode,
+                                      colorKey: player.badgeColorKey,
+                                      avatarKey: player.avatarKey,
+                                      size: 22,
+                                    ),
+                                    label: Text(player.displayName),
+                                    onPressed: () {
+                                      setState(() {
+                                        _participants.add(
+                                          _DraftParticipant(
+                                            player: player,
+                                            isNewPlayer: false,
+                                            groupLabel:
+                                                _participants.length.isEven
+                                                    ? 'A'
+                                                    : 'B',
+                                          ),
+                                        );
+                                        _hasConfirmedOddChoice = false;
+                                      });
+                                    },
+                                  );
+                                }).toList(),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ],
+              ),
+            ),
+
+            // Selected Participants / Teams Unified Roster Card
+            if (_participants.isNotEmpty) ...[
+              const SizedBox(height: VarsityCobaltSpacing.gutterMd),
+              SurfaceCard(
+                padding: EdgeInsets.zero,
+                borderRadius: VarsityCobaltRadii.lg,
+                borderColor: scheme.outlineVariant.withValues(
+                  alpha: isDark ? 0.35 : 0.45,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        VarsityCobaltSpacing.gutterMd,
+                        11,
+                        VarsityCobaltSpacing.gutterMd,
+                        9,
+                      ),
+                      child: Row(
+                        children: [
+                          Text(
+                            _isTeamSport ? 'MATCH ROSTER' : 'PLAYER ROSTER',
+                            style: VarsityCobaltTypography.labelSm.copyWith(
+                              color: scheme.onSurfaceVariant,
+                              fontSize: 10,
+                              letterSpacing: 0.9,
+                            ),
+                          ),
+                          const Spacer(),
+                          Text(
+                            '${_participants.length} entered',
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(color: scheme.onSurfaceVariant),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Divider(
+                      height: 1,
+                      color: scheme.outlineVariant.withValues(alpha: 0.28),
+                    ),
+                    for (var idx = 0; idx < _participants.length; idx++) ...[
+                      Builder(
+                        builder: (context) {
+                          final item = _participants[idx];
+                          final squadText = item.squadMembers
+                              .map((m) => m.player.displayName)
+                              .join(', ');
+                          final stripeColor =
+                              _format == CompetitionFormat.groupsKnockout
+                                  ? (item.groupLabel == 'A'
+                                        ? scheme.primary
+                                        : scheme.secondary)
+                                  : scheme.primary.withValues(alpha: 0.45);
+                          return InkWell(
+                            onTap: () => _isTeamSport
+                                ? _editTeamSquadDialog(idx)
+                                : _editParticipantAliasDialog(idx),
+                            child: Container(
+                              decoration: BoxDecoration(
+                                border: Border(
+                                  left: BorderSide(
+                                    color: stripeColor,
+                                    width: 3.5,
+                                  ),
+                                ),
+                              ),
+                              padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
+                              child: Row(
+                                children: [
+                                  ParticipantAvatar(
+                                    shortCode: _isTeamSport
+                                        ? Player.deriveShortCode(
+                                            item.entryTitle,
+                                          )
+                                        : item.player.shortCode,
+                                    colorKey: item.player.badgeColorKey,
+                                    avatarKey: _isTeamSport
+                                        ? null
+                                        : item.player.avatarKey,
+                                    size: 38,
+                                  ),
+                                  const SizedBox(
+                                    width: VarsityCobaltSpacing.gutterSm,
+                                  ),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          item.entryTitle,
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                        const SizedBox(height: 1),
+                                        Text(
+                                          _isTeamSport
+                                              ? (item.squadMembers.isEmpty
+                                                    ? 'Team total scoring (squad optional)'
+                                                    : '${item.squadMembers.length} players · $squadText')
+                                              : (item.displayAlias ??
+                                                    'Tap to add team / club'),
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodySmall
+                                              ?.copyWith(
+                                                color: _isTeamSport ||
+                                                        item.displayAlias !=
+                                                            null
+                                                    ? scheme.onSurfaceVariant
+                                                    : scheme.primary,
+                                              ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  if (_format ==
+                                      CompetitionFormat.groupsKnockout)
+                                    DropdownButton<String>(
+                                      value: item.groupLabel,
+                                      underline: const SizedBox.shrink(),
+                                      items: const [
+                                        DropdownMenuItem(
+                                          value: 'A',
+                                          child: Text('Grp A'),
+                                        ),
+                                        DropdownMenuItem(
+                                          value: 'B',
+                                          child: Text('Grp B'),
+                                        ),
+                                      ],
+                                      onChanged: (val) {
+                                        if (val != null) {
+                                          setState(
+                                            () => item.groupLabel = val,
+                                          );
+                                        }
+                                      },
+                                    ),
+                                  IconButton(
+                                    icon: const Icon(Symbols.edit, size: 18),
+                                    tooltip: _isTeamSport
+                                        ? 'Edit team & squad'
+                                        : 'Edit team / label',
+                                    onPressed: () => _isTeamSport
+                                        ? _editTeamSquadDialog(idx)
+                                        : _editParticipantAliasDialog(idx),
+                                  ),
+                                  IconButton(
+                                    icon: const Icon(Symbols.close, size: 18),
+                                    tooltip: 'Remove',
+                                    onPressed: () {
+                                      setState(() {
+                                        _participants.removeAt(idx);
+                                        _hasConfirmedOddChoice = false;
+                                      });
+                                    },
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                      if (idx < _participants.length - 1)
+                        Divider(
+                          height: 1,
+                          indent: 62,
+                          color: scheme.outlineVariant.withValues(alpha: 0.22),
+                        ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+
+            const SizedBox(height: VarsityCobaltSpacing.gutterLg),
+            FilledButton(
+              onPressed: _isSaving ? null : _submitCompetition,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(52),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
+                ),
+              ),
               child: Text(
                 _isSaving
                     ? 'Creating...'
@@ -1008,9 +1263,8 @@ class _CreateCompetitionScreenState
                                 : 'Create Tournament & Generate Fixtures')),
               ),
             ),
-          ),
-        ],
-      ),
+          ],
+        ),
       ),
     );
   }
@@ -1081,185 +1335,163 @@ class _CreateCompetitionScreenState
     ColorScheme scheme,
     AsyncValue<List<Player>> existingPlayersAsync,
   ) {
-    return Material(
-      color: scheme.surfaceContainerLowest,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
-        side: BorderSide(color: scheme.outlineVariant),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterMd),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          controller: _teamNameCtrl,
+          textCapitalization: TextCapitalization.words,
+          onChanged: (_) {
+            if (_teamNameError != null) {
+              setState(() => _teamNameError = null);
+            }
+          },
+          decoration: _inputDecoration(
+            context,
+            labelText: 'Team Name',
+            hintText: 'e.g. Northside FC',
+            errorText: _teamNameError,
+          ),
+        ),
+        const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+        _BadgeColorSwatchRow(
+          selected: _inlineColor,
+          onSelected: (key) => setState(() => _inlineColor = key),
+        ),
+        const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+        Row(
           children: [
-          TextField(
-            controller: _teamNameCtrl,
-            textCapitalization: TextCapitalization.words,
-            onChanged: (_) {
-              if (_teamNameError != null) {
-                setState(() => _teamNameError = null);
-              }
-            },
-            decoration: InputDecoration(
-              labelText: 'Team Name',
-              hintText: 'e.g. Northside FC',
-              errorText: _teamNameError,
-              border: const OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: VarsityCobaltSpacing.gutterSm),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: BadgeColorKey.values.map((key) {
-                return Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: ChoiceChip(
-                    label: Text(key.value),
-                    selected: _inlineColor == key,
-                    onSelected: (_) => setState(() => _inlineColor = key),
-                  ),
-                );
-              }).toList(),
-            ),
-          ),
-          const SizedBox(height: VarsityCobaltSpacing.gutterSm),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _inlinePlayerCtrl,
-                  textCapitalization: TextCapitalization.words,
-                  onChanged: (_) {
-                    if (_inlinePlayerError != null || _squadError != null) {
-                      setState(() {
-                        _inlinePlayerError = null;
-                        _squadError = null;
-                      });
-                    }
-                  },
-                  decoration: InputDecoration(
-                    labelText: _isCricket
-                        ? 'Add squad player (optional)'
-                        : 'Add squad player',
-                    hintText: _isCricket ? 'e.g. Virat' : 'e.g. Atul',
-                    errorText: _inlinePlayerError,
-                    border: const OutlineInputBorder(),
-                  ),
-                  onSubmitted: (_) => _addInlineSquadPlayer(),
+            Expanded(
+              child: TextField(
+                controller: _inlinePlayerCtrl,
+                textCapitalization: TextCapitalization.words,
+                onChanged: (_) {
+                  if (_inlinePlayerError != null || _squadError != null) {
+                    setState(() {
+                      _inlinePlayerError = null;
+                      _squadError = null;
+                    });
+                  }
+                },
+                decoration: _inputDecoration(
+                  context,
+                  labelText: _isCricket
+                      ? 'Add squad player (optional)'
+                      : 'Add squad player',
+                  hintText: _isCricket ? 'e.g. Virat' : 'e.g. Atul',
+                  errorText: _inlinePlayerError,
                 ),
+                onSubmitted: (_) => _addInlineSquadPlayer(),
               ),
-              const SizedBox(width: VarsityCobaltSpacing.gutterSm),
-              FilledButton.tonalIcon(
-                onPressed: _addInlineSquadPlayer,
-                icon: const Icon(Symbols.person_add, size: 18),
-                label: const Text('Squad +'),
-              ),
-            ],
-          ),
-          existingPlayersAsync.when(
-            loading: () => const SizedBox.shrink(),
-            error: (_, _) => const SizedBox.shrink(),
-            data: (existing) {
-              final used = _assignedSquadPlayerIds;
-              final available =
-                  existing.where((p) => !used.contains(p.id)).toList();
-              if (available.isEmpty) return const SizedBox.shrink();
-              return Padding(
-                padding: const EdgeInsets.only(
-                  top: VarsityCobaltSpacing.gutterSm,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Pick existing players for squad',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                    ),
-                    const SizedBox(height: VarsityCobaltSpacing.gutterXs),
-                    Wrap(
-                      spacing: VarsityCobaltSpacing.gutterSm,
-                      runSpacing: VarsityCobaltSpacing.gutterXs,
-                      children: available.map((player) {
-                        return ActionChip(
-                          avatar: ParticipantAvatar(
-                            shortCode: player.shortCode,
-                            colorKey: player.badgeColorKey,
-                            avatarKey: player.avatarKey,
-                            size: 22,
-                          ),
-                          label: Text(player.displayName),
-                          onPressed: () {
-                            setState(() {
-                              _errorMessage = null;
-                              _draftSquad.add(
-                                _DraftSquadMember(
-                                  player: player,
-                                  isNewPlayer: false,
-                                ),
-                              );
-                            });
-                          },
-                        );
-                      }).toList(),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-          if (_draftSquad.isNotEmpty) ...[
-            const SizedBox(height: VarsityCobaltSpacing.gutterSm),
-            Text(
-              'Squad (${_draftSquad.length})',
-              style: Theme.of(context).textTheme.labelMedium,
             ),
-            const SizedBox(height: VarsityCobaltSpacing.gutterXs),
-            Wrap(
-              spacing: VarsityCobaltSpacing.gutterSm,
-              runSpacing: VarsityCobaltSpacing.gutterXs,
-              children: _draftSquad.asMap().entries.map((entry) {
-                final mIdx = entry.key;
-                final member = entry.value;
-                return InputChip(
-                  avatar: ParticipantAvatar(
-                    shortCode: member.player.shortCode,
-                    colorKey: member.player.badgeColorKey,
-                    avatarKey: member.player.avatarKey,
-                    size: 20,
-                  ),
-                  label: Text(
-                    mIdx == 0
-                        ? '${member.player.displayName} (C)'
-                        : member.player.displayName,
-                  ),
-                  onDeleted: () => setState(() => _draftSquad.removeAt(mIdx)),
-                );
-              }).toList(),
+            const SizedBox(width: VarsityCobaltSpacing.gutterSm),
+            FilledButton.tonalIcon(
+              onPressed: _addInlineSquadPlayer,
+              icon: const Icon(Symbols.person_add, size: 18),
+              label: const Text('Squad +'),
             ),
-          ],
-          if (_squadError != null) ...[
-            const SizedBox(height: VarsityCobaltSpacing.gutterSm),
-            Text(
-              _squadError!,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: scheme.error,
-                    fontWeight: FontWeight.w600,
-                  ),
-            ),
-          ],
-          const SizedBox(height: VarsityCobaltSpacing.gutterMd),
-          FilledButton.tonalIcon(
-            onPressed: _addTeamFromBuilder,
-            icon: const Icon(Symbols.group_add, size: 18),
-            label: const Text('Add Team'),
-          ),
           ],
         ),
-      ),
+        existingPlayersAsync.when(
+          loading: () => const SizedBox.shrink(),
+          error: (_, _) => const SizedBox.shrink(),
+          data: (existing) {
+            final used = _assignedSquadPlayerIds;
+            final available =
+                existing.where((p) => !used.contains(p.id)).toList();
+            if (available.isEmpty) return const SizedBox.shrink();
+            return Padding(
+              padding: const EdgeInsets.only(
+                top: VarsityCobaltSpacing.gutterSm,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Pick existing players for squad',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                  ),
+                  const SizedBox(height: VarsityCobaltSpacing.gutterXs),
+                  Wrap(
+                    spacing: VarsityCobaltSpacing.gutterSm,
+                    runSpacing: VarsityCobaltSpacing.gutterXs,
+                    children: available.map((player) {
+                      return ActionChip(
+                        avatar: ParticipantAvatar(
+                          shortCode: player.shortCode,
+                          colorKey: player.badgeColorKey,
+                          avatarKey: player.avatarKey,
+                          size: 22,
+                        ),
+                        label: Text(player.displayName),
+                        onPressed: () {
+                          setState(() {
+                            _errorMessage = null;
+                            _draftSquad.add(
+                              _DraftSquadMember(
+                                player: player,
+                                isNewPlayer: false,
+                              ),
+                            );
+                          });
+                        },
+                      );
+                    }).toList(),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+        if (_draftSquad.isNotEmpty) ...[
+          const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+          Text(
+            'Squad (${_draftSquad.length})',
+            style: Theme.of(context).textTheme.labelMedium,
+          ),
+          const SizedBox(height: VarsityCobaltSpacing.gutterXs),
+          Wrap(
+            spacing: VarsityCobaltSpacing.gutterSm,
+            runSpacing: VarsityCobaltSpacing.gutterXs,
+            children: _draftSquad.asMap().entries.map((entry) {
+              final mIdx = entry.key;
+              final member = entry.value;
+              return InputChip(
+                avatar: ParticipantAvatar(
+                  shortCode: member.player.shortCode,
+                  colorKey: member.player.badgeColorKey,
+                  avatarKey: member.player.avatarKey,
+                  size: 20,
+                ),
+                label: Text(
+                  mIdx == 0
+                      ? '${member.player.displayName} (C)'
+                      : member.player.displayName,
+                ),
+                onDeleted: () => setState(() => _draftSquad.removeAt(mIdx)),
+              );
+            }).toList(),
+          ),
+        ],
+        if (_squadError != null) ...[
+          const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+          Text(
+            _squadError!,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: scheme.error,
+                  fontWeight: FontWeight.w600,
+                ),
+          ),
+        ],
+        const SizedBox(height: VarsityCobaltSpacing.gutterMd),
+        FilledButton.tonalIcon(
+          onPressed: _addTeamFromBuilder,
+          icon: const Icon(Symbols.group_add, size: 18),
+          label: const Text('Add Team'),
+        ),
+      ],
     );
   }
 
@@ -1955,20 +2187,12 @@ class _CreateCompetitionScreenState
         ? _participants[1].entryTitle
         : 'Team 2';
 
-    return Material(
-      color: scheme.surfaceContainerLowest,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
-        side: BorderSide(color: scheme.outlineVariant),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterMd),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-          Text('Cricket match settings', style: textTheme.titleMedium),
-          const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+    return _CreateSectionCard(
+      title: 'CRICKET RULES',
+      trailing: _isCricketQuickMatch ? 'Overs & toss' : 'Overs & scoring',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
           Text(
             'Overs per innings',
             style: textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
@@ -2004,10 +2228,10 @@ class _CreateCompetitionScreenState
                 child: TextField(
                   controller: _cricketCustomOversCtrl,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
+                  decoration: _inputDecoration(
+                    context,
                     labelText: 'Custom overs (optional)',
                     hintText: 'e.g. 12',
-                    border: OutlineInputBorder(),
                     isDense: true,
                   ),
                   onChanged: (val) {
@@ -2058,6 +2282,10 @@ class _CreateCompetitionScreenState
           ),
           if (_isCricketQuickMatch) ...[
             const SizedBox(height: VarsityCobaltSpacing.gutterMd),
+            Divider(
+              height: 1,
+              color: scheme.outlineVariant.withValues(alpha: 0.3),
+            ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Use Coin Toss when match starts'),
@@ -2074,7 +2302,9 @@ class _CreateCompetitionScreenState
                 padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterSm),
                 decoration: BoxDecoration(
                   color: scheme.primaryContainer.withValues(alpha: 0.25),
-                  borderRadius: BorderRadius.circular(VarsityCobaltRadii.standard),
+                  borderRadius: BorderRadius.circular(
+                    VarsityCobaltRadii.standard,
+                  ),
                   border: Border.all(
                     color: scheme.primary.withValues(alpha: 0.35),
                   ),
@@ -2097,8 +2327,9 @@ class _CreateCompetitionScreenState
             else ...[
               Text(
                 'Who bats first?',
-                style:
-                    textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                style: textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
               const SizedBox(height: VarsityCobaltSpacing.gutterXs),
               Wrap(
@@ -2120,8 +2351,7 @@ class _CreateCompetitionScreenState
               ),
             ],
           ],
-          ],
-        ),
+        ],
       ),
     );
   }
@@ -2515,13 +2745,15 @@ class _CreateCompetitionScreenState
         '$upperSize-slot bracket with $byesCount automatic Round-1 bye${byesCount == 1 ? '' : 's'} for top seeds.',
     };
 
-    return Material(
-      color: scheme.surfaceContainerLowest,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
-        side: BorderSide(color: scheme.primary),
-      ),
-      child: Padding(
+    return SurfaceCard(
+      padding: EdgeInsets.zero,
+      borderRadius: VarsityCobaltRadii.md,
+      borderColor: scheme.primary.withValues(alpha: 0.45),
+      backgroundColor: scheme.primary.withValues(alpha: 0.05),
+      child: Container(
+        decoration: BoxDecoration(
+          border: Border(left: BorderSide(color: scheme.primary, width: 4)),
+        ),
         padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterMd),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2630,6 +2862,154 @@ class _CreateCompetitionScreenState
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _BadgeColorSwatchRow extends StatelessWidget {
+  const _BadgeColorSwatchRow({
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final BadgeColorKey selected;
+  final ValueChanged<BadgeColorKey> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    Color swatchFor(BadgeColorKey key) => switch (key) {
+          BadgeColorKey.primary => scheme.primary,
+          BadgeColorKey.secondary => scheme.secondary,
+          BadgeColorKey.tertiary => scheme.tertiary,
+          BadgeColorKey.error => scheme.error,
+          BadgeColorKey.variant => scheme.outline,
+        };
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            'Color',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  fontSize: 11,
+                ),
+          ),
+          const SizedBox(width: 6),
+          for (final key in BadgeColorKey.values) ...[
+            InkWell(
+              onTap: () => onSelected(key),
+              borderRadius: BorderRadius.circular(VarsityCobaltRadii.full),
+              child: Container(
+                width: 22,
+                height: 22,
+                margin: const EdgeInsets.only(right: 6),
+                decoration: BoxDecoration(
+                  color: swatchFor(key),
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: selected == key
+                        ? scheme.onSurface
+                        : Colors.transparent,
+                    width: 2,
+                  ),
+                ),
+                child: selected == key
+                    ? const Icon(Symbols.check, size: 12, color: Colors.white)
+                    : null,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _CreateSectionCard extends StatelessWidget {
+  const _CreateSectionCard({
+    required this.title,
+    this.preserveTitleCase = false,
+    this.trailing,
+    this.trailingWidget,
+    required this.child,
+  });
+
+  final String title;
+  final bool preserveTitleCase;
+  final String? trailing;
+  final Widget? trailingWidget;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return SurfaceCard(
+      padding: EdgeInsets.zero,
+      borderRadius: VarsityCobaltRadii.lg,
+      borderColor: scheme.outlineVariant.withValues(alpha: isDark ? 0.35 : 0.45),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              VarsityCobaltSpacing.gutterMd,
+              8,
+              VarsityCobaltSpacing.gutterMd,
+              7,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: preserveTitleCase
+                        ? textTheme.titleMedium?.copyWith(fontSize: 13.5)
+                        : VarsityCobaltTypography.labelSm.copyWith(
+                            color: scheme.onSurfaceVariant,
+                            fontSize: 10,
+                            letterSpacing: 0.7,
+                          ),
+                  ),
+                ),
+                if (trailingWidget != null) ...[
+                  const SizedBox(width: 8),
+                  trailingWidget!,
+                ] else if (trailing != null) ...[
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      trailing!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.end,
+                      style: textTheme.labelSmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          Divider(
+            height: 1,
+            color: scheme.outlineVariant.withValues(alpha: 0.28),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: child,
+          ),
+        ],
       ),
     );
   }

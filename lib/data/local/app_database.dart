@@ -168,22 +168,6 @@ class AppDatabase extends _$AppDatabase {
         status: Value('active'),
         sortOrder: Value(7),
       ),
-      GamesCompanion(
-        id: Value('basketball'),
-        name: Value('Basketball'),
-        subtitle: Value('3v3 & 5v5 tables'),
-        iconKey: Value('sports_basketball'),
-        status: Value('coming_soon'),
-        sortOrder: Value(8),
-      ),
-      GamesCompanion(
-        id: Value('badminton'),
-        name: Value('Badminton'),
-        subtitle: Value('Singles & doubles'),
-        iconKey: Value('sports_tennis'),
-        status: Value('coming_soon'),
-        sortOrder: Value(9),
-      ),
     ];
 
     for (final entry in seeds) {
@@ -201,5 +185,9 @@ class AppDatabase extends _$AppDatabase {
         ),
       );
     }
+    await customStatement(
+      "DELETE FROM games WHERE status = 'coming_soon' "
+      'AND NOT EXISTS (SELECT 1 FROM competitions c WHERE c.game_id = games.id)',
+    );
   }
 }

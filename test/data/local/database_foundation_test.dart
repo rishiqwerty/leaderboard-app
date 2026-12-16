@@ -74,7 +74,7 @@ void main() {
     await db.close();
   });
 
-  test('seeds game catalogue with Football, 1v1 digital presets, and upcoming sports', () async {
+  test('seeds game catalogue with only active Football, Cricket, Card Games, and 1v1 presets', () async {
     final games = await gameRepo.listGames();
     expect(games.map((g) => g.id).toList(), [
       'football_team',
@@ -84,11 +84,8 @@ void main() {
       'card_games',
       'cricket',
       'custom_1v1',
-      'basketball',
-      'badminton',
     ]);
-    expect(games.take(7).every((g) => g.isActive), isTrue);
-    expect(games.skip(7).every((g) => !g.isActive), isTrue);
+    expect(games.every((g) => g.isActive), isTrue);
   });
 
   test('player CRUD, archive behavior, and history protection', () async {

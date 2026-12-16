@@ -26,7 +26,8 @@ void main() {
     expect(find.text('Football'), findsOneWidget);
     expect(find.text('Football (Digital)'), findsOneWidget);
     expect(find.text('Fighting 1v1'), findsOneWidget);
-    expect(find.text('Basketball'), findsOneWidget);
+    expect(find.text('Cricket'), findsOneWidget);
+    expect(find.text('Basketball'), findsNothing);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 10));

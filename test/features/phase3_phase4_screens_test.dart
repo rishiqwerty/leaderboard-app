@@ -129,7 +129,10 @@ void main() {
 
     // Open Winner Chart Prompt sheet, customize instructions, and close.
     final promptBtn = find.text('Generate Winner Chart Prompt');
-    await tester.ensureVisible(promptBtn);
+    await Scrollable.ensureVisible(
+      tester.element(promptBtn),
+      alignment: 0.35,
+    );
     await tester.pumpAndSettle();
     await tester.tap(promptBtn);
     await tester.pumpAndSettle();
@@ -1684,6 +1687,69 @@ void main() {
 
     expect(find.text('Scorecard'), findsOneWidget);
     expect(find.text('Redo Coin Toss'), findsOneWidget);
+
+    await disposeApp(tester, db);
+  });
+
+  testWidgets('Overview page renders Cobalt hero card, underline tabs, and dual comparison stat bars', (
+    tester,
+  ) async {
+    final db = AppDatabase.inMemory();
+    await pumpMobileApp(tester, db);
+
+    await tester.tap(find.text('New'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Tournament Name'),
+      'City Derby',
+    );
+    final addIcon = find.byIcon(Symbols.person_add);
+    final nameField = find.widgetWithText(TextField, 'New player name');
+    for (final name in ['Karan', 'Vikram']) {
+      await tester.enterText(nameField, name);
+      await tester.ensureVisible(addIcon);
+      await tester.pumpAndSettle();
+      await tester.tap(addIcon);
+      await tester.pumpAndSettle();
+    }
+    final createBtn = find.widgetWithText(
+      FilledButton,
+      'Create Tournament & Generate Fixtures',
+    );
+    await tester.dragUntilVisible(
+      createBtn,
+      find.byType(ListView),
+      const Offset(0, -240),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(createBtn);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Open Tournament'));
+    await tester.pumpAndSettle();
+
+    // Verify underline navigation strip + dual comparison bars on Summary.
+    expect(find.text('Summary'), findsOneWidget);
+    expect(find.text('Stats'), findsOneWidget);
+    expect(find.text('Players'), findsOneWidget);
+    expect(find.text('Fixtures'), findsOneWidget);
+    expect(find.text('Table Points'), findsOneWidget);
+    expect(find.text('Win Rate'), findsOneWidget);
+
+    // Switch across Stats -> Players -> Fixtures section tabs smoothly.
+    await tester.tap(find.text('Stats'));
+    await tester.pumpAndSettle();
+    expect(find.text('#1 vs #2 Leaders'), findsOneWidget);
+
+    await tester.tap(find.text('Players'));
+    await tester.pumpAndSettle();
+    expect(find.text('Karan'), findsWidgets);
+    expect(find.text('Vikram'), findsWidgets);
+
+    await tester.tap(find.text('Fixtures'));
+    await tester.pumpAndSettle();
+    expect(find.text('All matches'), findsOneWidget);
 
     await disposeApp(tester, db);
   });
