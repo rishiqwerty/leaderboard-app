@@ -4,7 +4,7 @@ All notable project changes should be recorded here in reverse chronological ord
 
 ## Unreleased
 
-## 1.1.0+2 — Play Store Release
+## 1.2.0+3 — Play Store Update
 
 ### Added
 - **Manage All Active/Completed Redesign & Sport-Specific Scoring Animations**:
@@ -30,6 +30,9 @@ All notable project changes should be recorded here in reverse chronological ord
 - **Cricket Support (`CricketModule`, `CricketScorekeeperCard`, `PointsTableTab`, `AppDatabase` v6)**:
   - Activated **Cricket** (`cricket`, `cricket_match_details` table in SQLite v6 + backup export/import) supporting both standalone **Quick Matches** (2-tab Scorecard + Overview) and **Tournaments** (League, Groups + KO, Knockout with Win/Tie/Loss rules and **Net Run Rate (NRR)** standings including All-Out quota calculation and Top Run Scorers / Top Wicket Takers leaderboards).
   - Added flexible Cricket scoring modes inside [cricket_scorekeeper_view.dart](file:///Users/rishavsharma/Documents/projects/leaderboard/lib/features/competition_workspace/widgets/cricket_scorekeeper_view.dart): **Simple** (score & overs with optional toggle between team-as-a-whole and individual batters/fielders) and **Advanced** (full batting & bowling scorecards), **All Overs / Per Over / Ball-by-Ball** entry, optional **Extras** (`Off` / `All Together` / `Specify Type` breakdown for `Wd`, `Nb`, `B`, `Lb`, `Pen`), animated interactive **Coin Toss** ([cricket_coin_toss_dialog.dart](file:///Users/rishavsharma/Documents/projects/leaderboard/lib/features/competition_workspace/widgets/cricket_coin_toss_dialog.dart)) announcing winner & bat/bowl choice before play starts (or direct "Who bats first?"), and **Super Over** knockout tiebreakers.
+## 1.1.0+2 — Play Store Release
+
+### Added
 - **Homepage Redesign & Component Design System (`HomeScreen`, `CompetitionsListScreen`, `surface_card.dart`, `status_pill.dart`, `animated_entrance.dart`)**:
   - Added reusable design-system components in `lib/ui/widgets/surface_card.dart` (`SectionHeader`, `SurfaceCard`, `TournamentProgressBar`, `AppEmptyStateCard`, `AppLoadingCard`), enhanced `StatusPill` (`showDot`, optional icon), and ensured `AnimatedScoreDigit` and `TactileScale` honor `MediaQuery.disableAnimationsOf(context)`.
   - Refined `HomeScreen` header alignment (`36px` optical rhythm across logo, `GlassCircleButton` actions, and prominent `New` CTA), redesigned the featured match hero card (`FULL TIME` / `LIVE` / `UPCOMING` status, animated central score digits, clear result summary, primary/secondary actions), upgraded `Your tournaments` cards with animated progress bars, format labels, status pills, and live/next/winner DB context, balanced `Choose a sport` cards into aligned 2-column rows (`LIVE` vs dimmed `SOON`), and organized older matches under `Recent match history`.
