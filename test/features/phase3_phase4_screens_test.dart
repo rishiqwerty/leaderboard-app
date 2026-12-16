@@ -1729,17 +1729,20 @@ void main() {
     await tester.tap(find.text('Open Tournament'));
     await tester.pumpAndSettle();
 
-    // Verify underline navigation strip + dual comparison bars on Summary.
+    // Summary displays Next Match spotlight cleanly without duplicating Stats bars.
     expect(find.text('Summary'), findsOneWidget);
     expect(find.text('Stats'), findsOneWidget);
     expect(find.text('Players'), findsOneWidget);
     expect(find.text('Fixtures'), findsOneWidget);
-    expect(find.text('Table Points'), findsOneWidget);
-    expect(find.text('Win Rate'), findsOneWidget);
+    expect(find.text('Next Match'), findsOneWidget);
+    expect(find.text('Open Scorekeeper'), findsOneWidget);
+    expect(find.text('Table Points'), findsNothing);
 
-    // Switch across Stats -> Players -> Fixtures section tabs smoothly.
+    // Switch to Stats -> shows dual comparison bars & #1 vs #2 Leaders.
     await tester.tap(find.text('Stats'));
     await tester.pumpAndSettle();
+    expect(find.text('Table Points'), findsOneWidget);
+    expect(find.text('Win Rate'), findsOneWidget);
     expect(find.text('#1 vs #2 Leaders'), findsOneWidget);
 
     await tester.tap(find.text('Players'));
@@ -1750,6 +1753,97 @@ void main() {
     await tester.tap(find.text('Fixtures'));
     await tester.pumpAndSettle();
     expect(find.text('All matches'), findsOneWidget);
+
+    // Expand match detail drawer inside Fixtures.
+    final detailsBtn = find.byTooltip('Show details').first;
+    await tester.ensureVisible(detailsBtn);
+    await tester.pumpAndSettle();
+    await tester.tap(detailsBtn);
+    await tester.pumpAndSettle();
+    expect(find.text('Score Match'), findsOneWidget);
+
+    await disposeApp(tester, db);
+  });
+
+  testWidgets('Players directory highlights Top Winners and filters Career Stats per game', (
+    tester,
+  ) async {
+    final db = AppDatabase.inMemory();
+    await pumpMobileApp(tester, db);
+
+    await tester.tap(find.text('New'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Tournament Name'),
+      'Dir Stats Cup',
+    );
+    final addIcon = find.byIcon(Symbols.person_add);
+    final nameField = find.widgetWithText(TextField, 'New player name');
+    for (final name in ['Zoya', 'Kabir']) {
+      await tester.enterText(nameField, name);
+      await tester.ensureVisible(addIcon);
+      await tester.pumpAndSettle();
+      await tester.tap(addIcon);
+      await tester.pumpAndSettle();
+    }
+    final createBtn = find.widgetWithText(
+      FilledButton,
+      'Create Tournament & Generate Fixtures',
+    );
+    await tester.dragUntilVisible(
+      createBtn,
+      find.byType(ListView),
+      const Offset(0, -240),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(createBtn);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Open Tournament'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Matches'));
+    await tester.pumpAndSettle();
+
+    // Score Zoya 1 - 0 Kabir.
+    final inc = find.byTooltip('Increase goals').first;
+    await tester.ensureVisible(inc);
+    await tester.pumpAndSettle();
+    await tester.tap(inc);
+    await tester.pumpAndSettle();
+    final saveBtn = find.text('Save Result');
+    await tester.ensureVisible(saveBtn);
+    await tester.pumpAndSettle();
+    await tester.tap(saveBtn);
+    await tester.pumpAndSettle();
+
+    // Navigate back to Home -> Players directory.
+    await tester.tap(find.byTooltip('Back to all sports'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Players directory'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('TOP WINNERS'), findsOneWidget);
+    expect(find.text('Most Wins'), findsOneWidget);
+
+    // Open in-directory Stats tab & filter by Football (Digital) / Football.
+    await tester.tap(find.text('Stats'));
+    await tester.pumpAndSettle();
+    expect(find.text('OVERALL TOP WINNER'), findsOneWidget);
+    expect(find.text('Zoya'), findsWidgets);
+
+    // Switch category chip -> Football (Football Team Squads, currently unused) -> shows clean empty state.
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Football'));
+    await tester.pumpAndSettle();
+    expect(find.text('No Football stats yet'), findsOneWidget);
+
+    // Switch to All Games -> expand Zoya's per-game breakdown row.
+    await tester.tap(find.widgetWithText(ChoiceChip, 'All Games'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Zoya').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Football (Digital)'), findsNWidgets(2));
+    expect(find.text('1W-0D-0L · 1 cup · 1🏆 · 1G'), findsOneWidget);
 
     await disposeApp(tester, db);
   });

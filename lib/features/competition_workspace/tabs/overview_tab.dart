@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../../app/providers.dart';
 import '../../../domain/games/game_module.dart';
 import '../../../domain/models/app_settings.dart';
 import '../../../domain/models/competition.dart';
@@ -247,9 +249,25 @@ class _OverviewTabState extends State<OverviewTab> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // STATS / H2H COMPARISON BARS (shown in Summary and Stats tabs)
-              if ((_section == _OverviewSection.summary ||
-                      _section == _OverviewSection.stats) &&
+              // SUMMARY SPOTLIGHT: Upcoming Next Match OR Tournament/Match Completed Summary
+              if (_section == _OverviewSection.summary &&
+                  !widget.competition.isPointsTableOnly) ...[
+                _SummaryNextOrCompletedCard(
+                  competition: widget.competition,
+                  winner: widget.winner,
+                  nextMatch: liveMatch ?? upcoming.firstOrNull,
+                  completedCount: completedCount,
+                  totalPlayable: playable.length,
+                  profileById: profileById,
+                  isTeam: isTeam,
+                  isCricket: isCricket,
+                  onOpenMatch: widget.onOpenMatch,
+                ),
+                const SizedBox(height: VarsityCobaltSpacing.gutterMd),
+              ],
+
+              // STATS / H2H COMPARISON BARS (exclusive to Stats tab)
+              if (_section == _OverviewSection.stats &&
                   comparisonPair != null) ...[
                 _ComparisonStatsSection(
                   competition: widget.competition,
@@ -264,7 +282,7 @@ class _OverviewTabState extends State<OverviewTab> {
                   filterIndex: _statsFilterIndex,
                   onFilterChanged: (idx) =>
                       setState(() => _statsFilterIndex = idx),
-                  showEmptyNote: _section == _OverviewSection.stats,
+                  showEmptyNote: true,
                 ),
                 const SizedBox(height: VarsityCobaltSpacing.section),
               ] else if (_section == _OverviewSection.stats) ...[
@@ -369,35 +387,70 @@ class _OverviewTabState extends State<OverviewTab> {
     required bool showAll,
   }) {
     final ready = playable.where((m) => m.participants.length == 2).toList();
-    final items = showAll
-        ? ready
-        : [
-            ?liveMatch,
-            ...upcoming.take(3),
-            if (upcoming.isEmpty) ...completed.take(3),
-          ];
+    if (!showAll) {
+      final items = [
+        ?liveMatch,
+        ...upcoming.take(3),
+        if (upcoming.isEmpty) ...completed.take(3),
+      ];
+      if (items.isEmpty) {
+        return [
+          _EmptyOverviewCard(
+            icon: Symbols.schedule,
+            title: completed.length == playable.length && playable.isNotEmpty
+                ? 'All scheduled matches are completed.'
+                : 'No ready fixtures yet.',
+            subtitle: 'Check Fixtures or Bracket as earlier rounds finish.',
+          ),
+        ];
+      }
+      return [
+        for (final bundle in items)
+          Padding(
+            padding: const EdgeInsets.only(bottom: VarsityCobaltSpacing.gutterSm),
+            child: _LeftAccentMatchRowCard(
+              bundle: bundle,
+              profileById: profileById,
+              isTeam: isTeam,
+              onTap: () => widget.onOpenMatch(bundle.match.id),
+            ),
+          ),
+      ];
+    }
 
-    if (items.isEmpty) {
+    if (ready.isEmpty) {
       return [
         _EmptyOverviewCard(
           icon: Symbols.schedule,
           title: completed.length == playable.length && playable.isNotEmpty
               ? 'All scheduled matches are completed.'
               : 'No ready fixtures yet.',
-          subtitle: 'Check Fixtures or Bracket as earlier rounds finish.',
+          subtitle: 'Check Bracket as earlier rounds finish.',
         ),
       ];
     }
 
+    // Group fixtures cleanly by Stage / Matchday into expandable accordion sections.
+    final grouped = <String, List<MatchWithDetails<dynamic>>>{};
+    for (final bundle in ready) {
+      final label = (bundle.match.stage == MatchStage.league ||
+              bundle.match.stage == MatchStage.group)
+          ? '${bundle.match.stage.label} · Matchday ${bundle.match.roundNumber}'
+          : bundle.match.stage.label;
+      grouped.putIfAbsent(label, () => []).add(bundle);
+    }
+
     return [
-      for (final bundle in items)
+      for (final entry in grouped.entries)
         Padding(
-          padding: const EdgeInsets.only(bottom: VarsityCobaltSpacing.gutterSm),
-          child: _LeftAccentMatchRowCard(
-            bundle: bundle,
+          padding: const EdgeInsets.only(bottom: VarsityCobaltSpacing.gutterMd),
+          child: _ExpandableFixtureGroup(
+            title: entry.key,
+            matches: entry.value,
             profileById: profileById,
             isTeam: isTeam,
-            onTap: () => widget.onOpenMatch(bundle.match.id),
+            initiallyExpanded: true,
+            onOpenMatch: widget.onOpenMatch,
           ),
         ),
     ];
@@ -1467,8 +1520,410 @@ class _PillToggle extends StatelessWidget {
   }
 }
 
-/// Compact match row card with left emerald/cobalt status bar matching the mockup's match list.
-class _LeftAccentMatchRowCard extends StatelessWidget {
+/// Dedicated Summary spotlight card showing either the Next Upcoming / Live match
+/// or a crisp Tournament / Match Completed Winner banner.
+class _SummaryNextOrCompletedCard extends StatelessWidget {
+  const _SummaryNextOrCompletedCard({
+    required this.competition,
+    required this.winner,
+    required this.nextMatch,
+    required this.completedCount,
+    required this.totalPlayable,
+    required this.profileById,
+    required this.isTeam,
+    required this.isCricket,
+    required this.onOpenMatch,
+  });
+
+  final Competition competition;
+  final TournamentWinner? winner;
+  final MatchWithDetails<dynamic>? nextMatch;
+  final int completedCount;
+  final int totalPlayable;
+  final Map<String, ParticipantProfile> profileById;
+  final bool isTeam;
+  final bool isCricket;
+  final ValueChanged<String?> onOpenMatch;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    if (nextMatch != null) {
+      final m = nextMatch!;
+      final isLive = m.match.status == MatchStatus.inProgress;
+      final mp1 = m.participants.where((p) => p.slot == 1).firstOrNull;
+      final mp2 = m.participants.where((p) => p.slot == 2).firstOrNull;
+      final p1 = mp1 == null ? null : profileById[mp1.competitionParticipantId];
+      final p2 = mp2 == null ? null : profileById[mp2.competitionParticipantId];
+      final n1 = p1?.primaryDisplayName(isTeamGame: isTeam) ?? 'Side 1';
+      final n2 = p2?.primaryDisplayName(isTeamGame: isTeam) ?? 'Side 2';
+      final stageCtx =
+          m.match.matchLabel ?? '${m.match.stage.label} · MD ${m.match.roundNumber}';
+      final remaining = totalPlayable - completedCount;
+
+      return Container(
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerLowest,
+          borderRadius: BorderRadius.circular(VarsityCobaltRadii.lg),
+          border: Border.all(
+            color: (isLive ? scheme.secondary : scheme.primary)
+                .withValues(alpha: 0.4),
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Container(
+          decoration: BoxDecoration(
+            border: Border(
+              left: BorderSide(
+                color: isLive ? scheme.secondary : scheme.primary,
+                width: 4,
+              ),
+            ),
+          ),
+          padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterMd),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  StatusPill(
+                    label: isLive ? 'Live Now' : 'Next Match',
+                    tone: isLive ? StatusPillTone.success : StatusPillTone.primary,
+                  ),
+                  const SizedBox(width: VarsityCobaltSpacing.gutterSm),
+                  Expanded(
+                    child: Text(
+                      stageCtx,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: VarsityCobaltTypography.labelSm.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  if (remaining > 0)
+                    Text(
+                      '$remaining left',
+                      style: VarsityCobaltTypography.monoSm.copyWith(
+                        color: scheme.onSurfaceVariant,
+                        fontSize: 11,
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: VarsityCobaltSpacing.gutterMd),
+              Row(
+                children: [
+                  Expanded(
+                    child: Row(
+                      children: [
+                        if (p1 != null) ...[
+                          ParticipantAvatar(
+                            shortCode: p1.player.shortCode,
+                            colorKey: p1.player.badgeColorKey,
+                            avatarKey: p1.player.avatarKey,
+                            size: 28,
+                          ),
+                          const SizedBox(width: 8),
+                        ],
+                        Expanded(
+                          child: Text(
+                            n1,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Text(
+                      'VS',
+                      style: VarsityCobaltTypography.labelSm.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            n2,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.end,
+                            style: textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        if (p2 != null) ...[
+                          const SizedBox(width: 8),
+                          ParticipantAvatar(
+                            shortCode: p2.player.shortCode,
+                            colorKey: p2.player.badgeColorKey,
+                            avatarKey: p2.player.avatarKey,
+                            size: 28,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: VarsityCobaltSpacing.gutterMd),
+              FilledButton.icon(
+                onPressed: () => onOpenMatch(m.match.id),
+                icon: Icon(
+                  isLive ? Symbols.play_arrow : Symbols.sports_score,
+                  size: 18,
+                ),
+                label: Text(isLive ? 'Resume Match' : 'Open Scorekeeper'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final isDone =
+        winner != null || (totalPlayable > 0 && completedCount >= totalPlayable);
+    if (isDone) {
+      final champion = winner?.profile;
+      final champName =
+          champion?.primaryDisplayName(isTeamGame: isTeam) ?? 'Decided';
+      return Container(
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerLowest,
+          borderRadius: BorderRadius.circular(VarsityCobaltRadii.lg),
+          border: Border.all(
+            color: scheme.secondary.withValues(alpha: isDark ? 0.5 : 0.45),
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Container(
+          decoration: BoxDecoration(
+            border: Border(left: BorderSide(color: scheme.secondary, width: 4)),
+          ),
+          padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterMd),
+          child: Row(
+            children: [
+              if (champion != null)
+                ParticipantAvatar(
+                  shortCode: champion.player.shortCode,
+                  colorKey: champion.player.badgeColorKey,
+                  avatarKey: champion.player.avatarKey,
+                  size: 42,
+                )
+              else
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: scheme.secondaryContainer,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Symbols.emoji_events,
+                    color: scheme.onSecondaryContainer,
+                    size: 22,
+                  ),
+                ),
+              const SizedBox(width: VarsityCobaltSpacing.gutterMd),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      competition.isQuickMatch
+                          ? 'MATCH COMPLETED · WINNER'
+                          : 'TOURNAMENT COMPLETED · WINNER',
+                      style: VarsityCobaltTypography.labelSm.copyWith(
+                        color: scheme.secondary,
+                        fontSize: 10,
+                        letterSpacing: 0.8,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      champName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      '$completedCount/$totalPlayable matches decided',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                Symbols.emoji_events,
+                color: scheme.secondary,
+                size: 22,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return const _EmptyOverviewCard(
+      icon: Symbols.schedule,
+      title: 'Awaiting next fixture',
+      subtitle: 'Matches will unlock automatically as earlier rounds finish.',
+    );
+  }
+}
+
+class _ExpandableFixtureGroup extends StatefulWidget {
+  const _ExpandableFixtureGroup({
+    required this.title,
+    required this.matches,
+    required this.profileById,
+    required this.isTeam,
+    this.initiallyExpanded = true,
+    required this.onOpenMatch,
+  });
+
+  final String title;
+  final List<MatchWithDetails<dynamic>> matches;
+  final Map<String, ParticipantProfile> profileById;
+  final bool isTeam;
+  final bool initiallyExpanded;
+  final ValueChanged<String?> onOpenMatch;
+
+  @override
+  State<_ExpandableFixtureGroup> createState() =>
+      _ExpandableFixtureGroupState();
+}
+
+class _ExpandableFixtureGroupState extends State<_ExpandableFixtureGroup> {
+  late bool _expanded = widget.initiallyExpanded;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final doneCount = widget.matches
+        .where((m) => m.match.status == MatchStatus.completed)
+        .length;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        InkWell(
+          onTap: () => setState(() => _expanded = !_expanded),
+          borderRadius: BorderRadius.circular(VarsityCobaltRadii.standard),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(VarsityCobaltRadii.standard),
+              border: Border.all(
+                color: scheme.outlineVariant.withValues(alpha: 0.45),
+              ),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    widget.title.toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: VarsityCobaltTypography.labelSm.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      fontSize: 10.5,
+                      letterSpacing: 0.8,
+                    ),
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: doneCount == widget.matches.length
+                        ? scheme.secondaryContainer
+                        : scheme.surfaceContainerLowest,
+                    borderRadius: BorderRadius.circular(
+                      VarsityCobaltRadii.full,
+                    ),
+                  ),
+                  child: Text(
+                    '$doneCount/${widget.matches.length}',
+                    style: VarsityCobaltTypography.monoSm.copyWith(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      color: doneCount == widget.matches.length
+                          ? scheme.onSecondaryContainer
+                          : scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                AnimatedRotation(
+                  turns: _expanded ? 0.5 : 0.0,
+                  duration: VarsityCobaltMotion.stateChange,
+                  child: Icon(
+                    Symbols.expand_more,
+                    size: 18,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        AnimatedCrossFade(
+          duration: VarsityCobaltMotion.stateChange,
+          crossFadeState: _expanded
+              ? CrossFadeState.showFirst
+              : CrossFadeState.showSecond,
+          firstChild: Padding(
+            padding: const EdgeInsets.only(top: VarsityCobaltSpacing.gutterSm),
+            child: Column(
+              children: [
+                for (final bundle in widget.matches)
+                  Padding(
+                    padding: const EdgeInsets.only(
+                      bottom: VarsityCobaltSpacing.gutterSm,
+                    ),
+                    child: _LeftAccentMatchRowCard(
+                      bundle: bundle,
+                      profileById: widget.profileById,
+                      isTeam: widget.isTeam,
+                      onTap: () => widget.onOpenMatch(bundle.match.id),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          secondChild: const SizedBox.shrink(),
+        ),
+      ],
+    );
+  }
+}
+
+/// Compact match row card with left emerald/cobalt status bar and expandable detail drawer.
+class _LeftAccentMatchRowCard extends StatefulWidget {
   const _LeftAccentMatchRowCard({
     required this.bundle,
     required this.profileById,
@@ -1482,9 +1937,20 @@ class _LeftAccentMatchRowCard extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
+  State<_LeftAccentMatchRowCard> createState() =>
+      _LeftAccentMatchRowCardState();
+}
+
+class _LeftAccentMatchRowCardState extends State<_LeftAccentMatchRowCard> {
+  bool _expanded = false;
+
+  @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
+    final bundle = widget.bundle;
+    final profileById = widget.profileById;
+    final isTeam = widget.isTeam;
     final mp1 = bundle.participants.where((p) => p.slot == 1).firstOrNull;
     final mp2 = bundle.participants.where((p) => p.slot == 2).firstOrNull;
     final p1 = mp1 == null ? null : profileById[mp1.competitionParticipantId];
@@ -1521,117 +1987,338 @@ class _LeftAccentMatchRowCard extends StatelessWidget {
         side: BorderSide(color: scheme.outlineVariant),
       ),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: VarsityCobaltSpacing.gutterMd,
-            vertical: VarsityCobaltSpacing.gutterMd,
-          ),
-          decoration: BoxDecoration(
-            border: Border(
-              left: BorderSide(
-                color: isLive
-                    ? scheme.secondary
-                    : (isCompleted ? scheme.primary : scheme.outlineVariant),
-                width: 4,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
+            onTap: widget.onTap,
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: VarsityCobaltSpacing.gutterMd,
+                vertical: VarsityCobaltSpacing.gutterMd,
               ),
-            ),
-          ),
-          child: Row(
-            children: [
-              SizedBox(
-                width: 40,
-                child: Text(
-                  leftLabel,
-                  style: VarsityCobaltTypography.monoSm.copyWith(
-                    color: isLive ? scheme.secondary : scheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 11,
+              decoration: BoxDecoration(
+                border: Border(
+                  left: BorderSide(
+                    color: isLive
+                        ? scheme.secondary
+                        : (isCompleted ? scheme.primary : scheme.outlineVariant),
+                    width: 4,
                   ),
                 ),
               ),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 40,
+                    child: Text(
+                      leftLabel,
+                      style: VarsityCobaltTypography.monoSm.copyWith(
+                        color: isLive
+                            ? scheme.secondary
+                            : scheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        Row(
+                          children: [
+                            if (p1 != null) ...[
+                              ParticipantAvatar(
+                                shortCode: p1.player.shortCode,
+                                colorKey: p1.player.badgeColorKey,
+                                avatarKey: p1.player.avatarKey,
+                                size: 20,
+                              ),
+                              const SizedBox(width: 8),
+                            ],
+                            Expanded(
+                              child: ParticipantNameLabel(
+                                name: n1,
+                                teamLabel: sub1,
+                                nameStyle: textTheme.bodyMedium?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                                teamStyle: textTheme.bodySmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                  fontSize: 10,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              score1Text,
+                              style: VarsityCobaltTypography.monoMd.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: isLive
+                                    ? scheme.secondary
+                                    : scheme.onSurface,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [
+                            if (p2 != null) ...[
+                              ParticipantAvatar(
+                                shortCode: p2.player.shortCode,
+                                colorKey: p2.player.badgeColorKey,
+                                avatarKey: p2.player.avatarKey,
+                                size: 20,
+                              ),
+                              const SizedBox(width: 8),
+                            ],
+                            Expanded(
+                              child: ParticipantNameLabel(
+                                name: n2,
+                                teamLabel: sub2,
+                                nameStyle: textTheme.bodyMedium?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                                teamStyle: textTheme.bodySmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                  fontSize: 10,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              score2Text,
+                              style: VarsityCobaltTypography.monoMd.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: isLive
+                                    ? scheme.secondary
+                                    : scheme.onSurface,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: VarsityCobaltSpacing.gutterSm),
+                  StatusPill(
+                    label: isCompleted ? 'Edit' : 'Score',
+                    tone: isLive
+                        ? StatusPillTone.success
+                        : StatusPillTone.primary,
+                  ),
+                  const SizedBox(width: 4),
+                  Tooltip(
+                    message: _expanded ? 'Hide details' : 'Show details',
+                    child: InkWell(
+                      onTap: () => setState(() => _expanded = !_expanded),
+                      borderRadius: BorderRadius.circular(
+                        VarsityCobaltRadii.full,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(4),
+                        child: AnimatedRotation(
+                          turns: _expanded ? 0.5 : 0.0,
+                          duration: VarsityCobaltMotion.stateChange,
+                          child: Icon(
+                            Symbols.expand_more,
+                            size: 18,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          AnimatedSize(
+            duration: VarsityCobaltMotion.stateChange,
+            curve: Curves.easeOutCubic,
+            child: _expanded
+                ? _ExpandedMatchDetailDrawer(
+                    bundle: bundle,
+                    profileById: profileById,
+                    team1Name: n1,
+                    team2Name: n2,
+                    football: football,
+                    cricket: cricket,
+                    onOpenMatch: widget.onTap,
+                  )
+                : const SizedBox.shrink(),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ExpandedMatchDetailDrawer extends ConsumerWidget {
+  const _ExpandedMatchDetailDrawer({
+    required this.bundle,
+    required this.profileById,
+    required this.team1Name,
+    required this.team2Name,
+    required this.football,
+    required this.cricket,
+    required this.onOpenMatch,
+  });
+
+  final MatchWithDetails<dynamic> bundle;
+  final Map<String, ParticipantProfile> profileById;
+  final String team1Name;
+  final String team2Name;
+  final FootballMatchDetails? football;
+  final CricketMatchDetails? cricket;
+  final VoidCallback onOpenMatch;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final goalEventsAsync = football != null
+        ? ref.watch(matchGoalEventsProvider(bundle.match.id))
+        : null;
+    final isCompleted = bundle.match.status == MatchStatus.completed;
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow.withValues(alpha: 0.55),
+        border: Border(
+          top: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.35)),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
               Expanded(
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        if (p1 != null) ...[
-                          ParticipantAvatar(
-                            shortCode: p1.player.shortCode,
-                            colorKey: p1.player.badgeColorKey,
-                            avatarKey: p1.player.avatarKey,
-                            size: 20,
-                          ),
-                          const SizedBox(width: 8),
-                        ],
-                        Expanded(
-                          child: ParticipantNameLabel(
-                            name: n1,
-                            teamLabel: sub1,
-                            nameStyle: textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                            teamStyle: textTheme.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                              fontSize: 10,
-                            ),
-                          ),
-                        ),
-                        Text(
-                          score1Text,
-                          style: VarsityCobaltTypography.monoMd.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: isLive ? scheme.secondary : scheme.onSurface,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        if (p2 != null) ...[
-                          ParticipantAvatar(
-                            shortCode: p2.player.shortCode,
-                            colorKey: p2.player.badgeColorKey,
-                            avatarKey: p2.player.avatarKey,
-                            size: 20,
-                          ),
-                          const SizedBox(width: 8),
-                        ],
-                        Expanded(
-                          child: ParticipantNameLabel(
-                            name: n2,
-                            teamLabel: sub2,
-                            nameStyle: textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                            teamStyle: textTheme.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                              fontSize: 10,
-                            ),
-                          ),
-                        ),
-                        Text(
-                          score2Text,
-                          style: VarsityCobaltTypography.monoMd.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: isLive ? scheme.secondary : scheme.onSurface,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+                child: Text(
+                  bundle.match.matchLabel ??
+                      '${bundle.match.stage.label} · Round ${bundle.match.roundNumber}',
+                  style: VarsityCobaltTypography.labelSm.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ),
-              const SizedBox(width: VarsityCobaltSpacing.gutterSm),
-              StatusPill(
-                label: isCompleted ? 'Edit' : 'Score',
-                tone: isLive ? StatusPillTone.success : StatusPillTone.primary,
+              Text(
+                bundle.match.status.value.replaceAll('_', ' ').toUpperCase(),
+                style: VarsityCobaltTypography.labelSm.copyWith(
+                  fontSize: 10,
+                  color: isCompleted ? scheme.secondary : scheme.primary,
+                ),
               ),
             ],
           ),
-        ),
+          if (football?.penaltiesSide1 != null &&
+              football?.penaltiesSide2 != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              'Penalties: $team1Name ${football!.penaltiesSide1} - ${football!.penaltiesSide2} $team2Name',
+              style: textTheme.bodySmall?.copyWith(
+                color: scheme.primary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+          if (cricket != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              CricketModule.describeMatchResult(
+                details: cricket!,
+                team1Name: team1Name,
+                team2Name: team2Name,
+                isCompleted: isCompleted,
+              ),
+              style: textTheme.bodySmall?.copyWith(
+                color: scheme.onSurface,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '$team1Name: ${cricket!.inningsForSlot(1).shortScoreText} (RR ${cricket!.inningsForSlot(1).runRate.toStringAsFixed(2)})  ·  '
+              '$team2Name: ${cricket!.inningsForSlot(2).shortScoreText} (RR ${cricket!.inningsForSlot(2).runRate.toStringAsFixed(2)})',
+              style: VarsityCobaltTypography.monoSm.copyWith(
+                color: scheme.onSurfaceVariant,
+                fontSize: 11,
+              ),
+            ),
+          ],
+          if (goalEventsAsync != null)
+            goalEventsAsync.maybeWhen(
+              data: (events) {
+                final scorers =
+                    events.where((e) => e.goals > 0 || e.assists > 0).toList();
+                if (scorers.isEmpty) return const SizedBox.shrink();
+                final playerNameById = <String, String>{
+                  for (final p in profileById.values) ...{
+                    p.player.id: p.player.displayName,
+                    for (final sm in p.squadMembers) sm.id: sm.displayName,
+                  },
+                };
+                return Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    children: scorers.map((e) {
+                      final scorerName =
+                          playerNameById[e.scorerPlayerId] ?? 'Player';
+                      final parts = <String>[
+                        if (e.goals > 0) '${e.goals}G',
+                        if (e.assists > 0) '${e.assists}A',
+                      ].join(' ');
+                      return Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: scheme.surfaceContainerLowest,
+                          borderRadius: BorderRadius.circular(
+                            VarsityCobaltRadii.full,
+                          ),
+                          border: Border.all(
+                            color: scheme.outlineVariant.withValues(alpha: 0.4),
+                          ),
+                        ),
+                        child: Text(
+                          '$scorerName ($parts)',
+                          style: textTheme.labelSmall?.copyWith(fontSize: 10.5),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                );
+              },
+              orElse: () => const SizedBox.shrink(),
+            ),
+          if (bundle.match.notes != null &&
+              bundle.match.notes!.trim().isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              'Note: ${bundle.match.notes!.trim()}',
+              style: textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: onOpenMatch,
+              icon: Icon(
+                isCompleted ? Symbols.edit : Symbols.sports_score,
+                size: 16,
+              ),
+              label: Text(isCompleted ? 'Edit Match Score' : 'Score Match'),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1652,65 +2339,161 @@ class _ParticipantsLineupsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: profiles.map((p) {
-        final st = standingById[p.participant.id];
-        final ptsText = st == null
-            ? '0 pts'
-            : '${st.points == st.points.roundToDouble() ? st.points.toInt() : st.points.toStringAsFixed(1)} pts';
-        return Padding(
-          padding: const EdgeInsets.only(bottom: VarsityCobaltSpacing.gutterSm),
-          child: Container(
-            padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterMd),
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainerLowest,
-              borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
-              border: Border.all(color: scheme.outlineVariant),
+      children: profiles
+          .map(
+            (p) => Padding(
+              padding: const EdgeInsets.only(bottom: VarsityCobaltSpacing.gutterSm),
+              child: _ExpandableLineupTile(
+                profile: p,
+                standing: standingById[p.participant.id],
+                isTeam: isTeam,
+              ),
             ),
-            child: Row(
-              children: [
-                ParticipantAvatar(
-                  shortCode: p.player.shortCode,
-                  colorKey: p.player.badgeColorKey,
-                  avatarKey: p.player.avatarKey,
-                  size: 36,
-                ),
-                const SizedBox(width: VarsityCobaltSpacing.gutterMd),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      ParticipantNameLabel(
-                        name: p.primaryDisplayName(isTeamGame: isTeam),
-                        teamLabel: p.secondaryDisplayLabel(isTeamGame: isTeam),
-                        nameStyle: textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      if (st != null)
-                        Text(
-                          '#${st.rank} · ${st.wins}W ${st.losses}L · $ptsText',
-                          style: VarsityCobaltTypography.monoSm.copyWith(
-                            color: scheme.onSurfaceVariant,
-                            fontSize: 11,
+          )
+          .toList(),
+    );
+  }
+}
+
+class _ExpandableLineupTile extends StatefulWidget {
+  const _ExpandableLineupTile({
+    required this.profile,
+    required this.standing,
+    required this.isTeam,
+  });
+
+  final ParticipantProfile profile;
+  final StandingRow? standing;
+  final bool isTeam;
+
+  @override
+  State<_ExpandableLineupTile> createState() => _ExpandableLineupTileState();
+}
+
+class _ExpandableLineupTileState extends State<_ExpandableLineupTile> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final p = widget.profile;
+    final st = widget.standing;
+    final ptsText = st == null
+        ? '0 pts'
+        : '${st.points == st.points.roundToDouble() ? st.points.toInt() : st.points.toStringAsFixed(1)} pts';
+
+    return Container(
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          InkWell(
+            onTap: p.squadMembers.isNotEmpty
+                ? () => setState(() => _expanded = !_expanded)
+                : null,
+            child: Padding(
+              padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterMd),
+              child: Row(
+                children: [
+                  ParticipantAvatar(
+                    shortCode: p.player.shortCode,
+                    colorKey: p.player.badgeColorKey,
+                    avatarKey: p.player.avatarKey,
+                    size: 36,
+                  ),
+                  const SizedBox(width: VarsityCobaltSpacing.gutterMd),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ParticipantNameLabel(
+                          name: p.primaryDisplayName(isTeamGame: widget.isTeam),
+                          teamLabel:
+                              p.secondaryDisplayLabel(isTeamGame: widget.isTeam),
+                          nameStyle: textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
-                    ],
+                        if (st != null)
+                          Text(
+                            '#${st.rank} · ${st.wins}W ${st.losses}L · $ptsText',
+                            style: VarsityCobaltTypography.monoSm.copyWith(
+                              color: scheme.onSurfaceVariant,
+                              fontSize: 11,
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
-                ),
-                if (p.squadMembers.isNotEmpty)
-                  StatusPill(
-                    label: '${p.squadMembers.length}',
-                    tone: StatusPillTone.neutral,
-                  ),
-              ],
+                  if (p.squadMembers.isNotEmpty) ...[
+                    StatusPill(
+                      label: '${p.squadMembers.length}',
+                      tone: StatusPillTone.neutral,
+                    ),
+                    const SizedBox(width: 4),
+                    AnimatedRotation(
+                      turns: _expanded ? 0.5 : 0.0,
+                      duration: VarsityCobaltMotion.stateChange,
+                      child: Icon(
+                        Symbols.expand_more,
+                        size: 18,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
-        );
-      }).toList(),
+          if (p.squadMembers.isNotEmpty)
+            AnimatedCrossFade(
+              duration: VarsityCobaltMotion.stateChange,
+              crossFadeState: _expanded
+                  ? CrossFadeState.showFirst
+                  : CrossFadeState.showSecond,
+              firstChild: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerLow.withValues(alpha: 0.55),
+                  border: Border(
+                    top: BorderSide(
+                      color: scheme.outlineVariant.withValues(alpha: 0.3),
+                    ),
+                  ),
+                ),
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: p.squadMembers.asMap().entries.map((entry) {
+                    final m = entry.value;
+                    final label = entry.key == 0
+                        ? '${m.displayName} (C)'
+                        : m.displayName;
+                    return Chip(
+                      visualDensity: VisualDensity.compact,
+                      avatar: ParticipantAvatar(
+                        shortCode: m.shortCode,
+                        colorKey: m.badgeColorKey,
+                        avatarKey: m.avatarKey,
+                        size: 20,
+                      ),
+                      label: Text(label),
+                    );
+                  }).toList(),
+                ),
+              ),
+              secondChild: const SizedBox.shrink(),
+            ),
+        ],
+      ),
     );
   }
 }

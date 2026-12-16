@@ -15,6 +15,7 @@ import '../domain/models/competition.dart';
 import '../domain/models/football_events.dart';
 import '../domain/models/game_definition.dart';
 import '../domain/models/player.dart';
+import '../domain/models/player_career_stats.dart';
 import '../domain/models/standings.dart';
 import '../domain/repositories/backup_repository.dart';
 import '../domain/repositories/competition_repository.dart';
@@ -113,6 +114,11 @@ final activePlayersProvider = StreamProvider<List<Player>>((ref) {
 
 final allPlayersProvider = StreamProvider<List<Player>>((ref) {
   return ref.watch(playerRepositoryProvider).watchPlayers(includeArchived: true);
+});
+
+final playerCareerStatsProvider =
+    StreamProvider<List<PlayerCareerSummary>>((ref) {
+  return ref.watch(playerRepositoryProvider).watchPlayerCareerStats();
 });
 
 final allCompetitionStatsProvider =

@@ -1,7 +1,10 @@
 import '../models/player.dart';
+import '../models/player_career_stats.dart';
 
 abstract interface class PlayerRepository {
   Stream<List<Player>> watchPlayers({bool includeArchived = false});
+
+  Stream<List<PlayerCareerSummary>> watchPlayerCareerStats();
 
   Future<List<Player>> listPlayers({bool includeArchived = false});
 
