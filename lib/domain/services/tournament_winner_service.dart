@@ -1,3 +1,5 @@
+import '../../games/cricket/cricket_models.dart';
+import '../../games/cricket/cricket_module.dart';
 import '../games/game_module.dart';
 import '../models/competition.dart';
 import '../models/game_definition.dart';
@@ -57,6 +59,44 @@ class TournamentWinnerService {
     }
 
     final profileById = {for (final p in profiles) p.participant.id: p};
+
+    if (competition.isQuickMatch) {
+      final completed = matches
+          .where((m) =>
+              m.match.status == MatchStatus.completed &&
+              m.participants.length == 2 &&
+              m.details != null)
+          .firstOrNull;
+      if (completed == null) return null;
+      final res = gameModule.resolveMatch(
+        competition: competition,
+        match: completed.match,
+        participants: completed.participants,
+        details: completed.details,
+      );
+      final winnerId = res.winnerParticipantId;
+      if (winnerId == null) return null;
+      final profile = profileById[winnerId];
+      if (profile == null) return null;
+      final d = completed.details;
+      final mp1 = completed.participants.firstWhere((p) => p.slot == 1);
+      final mp2 = completed.participants.firstWhere((p) => p.slot == 2);
+      final n1 = profileById[mp1.competitionParticipantId]
+              ?.primaryDisplayName(isTeamGame: gameModule.isTeamGame) ??
+          'Team 1';
+      final n2 = profileById[mp2.competitionParticipantId]
+              ?.primaryDisplayName(isTeamGame: gameModule.isTeamGame) ??
+          'Team 2';
+      final label = d is CricketMatchDetails
+          ? CricketModule.describeMatchResult(
+              details: d,
+              team1Name: n1,
+              team2Name: n2,
+              isCompleted: true,
+            )
+          : 'Match Winner · ${gameModule.formatScoreSummary(d)}';
+      return TournamentWinner(profile: profile, summaryLabel: label);
+    }
 
     if (competition.isPointsTableOnly ||
         competition.format == CompetitionFormat.league) {

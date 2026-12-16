@@ -7,6 +7,7 @@ import '../../app/providers.dart';
 import '../../app/router.dart';
 import '../../domain/models/competition.dart';
 import '../../domain/repositories/competition_repository.dart';
+import '../../games/cricket/cricket_module.dart';
 import '../../ui/theme/varsity_cobalt_tokens.dart';
 import '../../ui/widgets/game_icon.dart';
 import '../../ui/widgets/glass_app_bar.dart';
@@ -86,9 +87,28 @@ class _CompetitionsListScreenState
           onPressed: () => context.pop(),
         ),
         actions: [
+          if (widget.gameId == CricketModule.gameSlug) ...[
+            FilledButton.tonalIcon(
+              onPressed: () => context.push(
+                '${AppRoutes.createCompetition}?gameId=${CricketModule.gameSlug}&mode=match',
+              ),
+              icon: const Icon(Symbols.sports_cricket, size: 16),
+              label: const Text('Match'),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 36),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: VarsityCobaltSpacing.gutterSm,
+                ),
+              ),
+            ),
+            const SizedBox(width: VarsityCobaltSpacing.gutterXs),
+          ],
           GlassCircleButton(
             icon: Symbols.add,
-            tooltip: 'Create tournament',
+            tooltip: widget.gameId == CricketModule.gameSlug
+                ? 'New cricket tournament'
+                : 'Create tournament',
             filled: true,
             onPressed: () => context.push(
               widget.gameId == null
@@ -155,19 +175,46 @@ class _CompetitionsListScreenState
                     child: Padding(
                       padding: const EdgeInsets.all(VarsityCobaltSpacing.pageMargin),
                       child: AppEmptyStateCard(
-                        icon: Symbols.emoji_events,
-                        title: 'No competitions yet',
-                        subtitle:
-                            'Create a league, groups + knockout cup, or bracket tournament.',
-                        action: FilledButton.icon(
-                          onPressed: () => context.push(
-                            widget.gameId == null
-                                ? AppRoutes.createCompetition
-                                : '${AppRoutes.createCompetition}?gameId=${widget.gameId}',
-                          ),
-                          icon: const Icon(Symbols.add, size: 18),
-                          label: const Text('Create Tournament'),
-                        ),
+                        icon: widget.gameId == CricketModule.gameSlug
+                            ? Symbols.sports_cricket
+                            : Symbols.emoji_events,
+                        title: widget.gameId == CricketModule.gameSlug
+                            ? 'No cricket matches or cups yet'
+                            : 'No competitions yet',
+                        subtitle: widget.gameId == CricketModule.gameSlug
+                            ? 'Start a quick head-to-head match or organize an NRR cup tournament.'
+                            : 'Create a league, groups + knockout cup, or bracket tournament.',
+                        action: widget.gameId == CricketModule.gameSlug
+                            ? Wrap(
+                                alignment: WrapAlignment.center,
+                                spacing: VarsityCobaltSpacing.gutterSm,
+                                runSpacing: VarsityCobaltSpacing.gutterSm,
+                                children: [
+                                  FilledButton.icon(
+                                    onPressed: () => context.push(
+                                      '${AppRoutes.createCompetition}?gameId=${CricketModule.gameSlug}&mode=match',
+                                    ),
+                                    icon: const Icon(Symbols.sports_cricket, size: 18),
+                                    label: const Text('Quick Match'),
+                                  ),
+                                  OutlinedButton.icon(
+                                    onPressed: () => context.push(
+                                      '${AppRoutes.createCompetition}?gameId=${CricketModule.gameSlug}',
+                                    ),
+                                    icon: const Icon(Symbols.emoji_events, size: 18),
+                                    label: const Text('New Tournament'),
+                                  ),
+                                ],
+                              )
+                            : FilledButton.icon(
+                                onPressed: () => context.push(
+                                  widget.gameId == null
+                                      ? AppRoutes.createCompetition
+                                      : '${AppRoutes.createCompetition}?gameId=${widget.gameId}',
+                                ),
+                                icon: const Icon(Symbols.add, size: 18),
+                                label: const Text('Create Tournament'),
+                              ),
                       ),
                     ),
                   );
@@ -201,7 +248,10 @@ class _CompetitionsListScreenState
                           : scheme.primary.withValues(alpha: 0.35),
                       child: ListTile(
                         onTap: () => context.push(
-                          AppRoutes.competitionDetail(comp.id),
+                          AppRoutes.competitionDetail(
+                            comp.id,
+                            tab: comp.isQuickMatch ? 1 : 0,
+                          ),
                         ),
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: VarsityCobaltSpacing.gutterLg,
@@ -237,9 +287,11 @@ class _CompetitionsListScreenState
                             ),
                             const SizedBox(width: VarsityCobaltSpacing.gutterSm),
                             StatusPill(
-                              label: comp.isPointsTableOnly
-                                  ? 'Points Table'
-                                  : comp.format.label,
+                              label: comp.isQuickMatch
+                                  ? 'Single Match'
+                                  : (comp.isPointsTableOnly
+                                        ? 'Points Table'
+                                        : comp.format.label),
                               tone: isArchived
                                   ? StatusPillTone.neutral
                                   : StatusPillTone.success,
@@ -252,9 +304,11 @@ class _CompetitionsListScreenState
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                comp.isPointsTableOnly
-                                    ? '${item.participantCount} players · Round-by-round table'
-                                    : '${item.participantCount} players · ${item.completedMatches}/${item.totalMatches} matches',
+                                comp.isQuickMatch
+                                    ? '${item.completedMatches == 1 ? 'Completed' : 'Ready / In progress'} · ${item.participantCount} teams'
+                                    : (comp.isPointsTableOnly
+                                          ? '${item.participantCount} players · Round-by-round table'
+                                          : '${item.participantCount} ${comp.gameId == 'football_team' || comp.gameId == 'cricket' ? 'teams' : 'players'} · ${item.completedMatches}/${item.totalMatches} matches'),
                                 style: VarsityCobaltTypography.monoSm.copyWith(
                                   color: scheme.onSurfaceVariant,
                                 ),

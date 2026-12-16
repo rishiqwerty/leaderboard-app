@@ -24,6 +24,7 @@ import '../domain/repositories/player_repository.dart';
 import '../domain/repositories/settings_repository.dart';
 import '../domain/services/schedule_generator.dart';
 import '../domain/services/tournament_winner_service.dart';
+import '../games/cricket/cricket_module.dart';
 import '../games/football/football_module.dart';
 
 final appDatabaseProvider = Provider<AppDatabase>((ref) {
@@ -47,6 +48,7 @@ final gameRegistryProvider = Provider<GameRegistry>((ref) {
     TekkenModule(),
     WweModule(),
     CardGameModule(),
+    CricketModule(),
     Custom1v1Module(),
   ]);
 });
@@ -58,6 +60,7 @@ final gameDetailsRegistryProvider = Provider<LocalGameDetailsRegistry>((ref) {
     FootballLocalDetailsAdapter(gameId: TekkenModule.gameSlug),
     FootballLocalDetailsAdapter(gameId: WweModule.gameSlug),
     FootballLocalDetailsAdapter(gameId: CardGameModule.gameSlug),
+    CricketLocalDetailsAdapter(gameId: CricketModule.gameSlug),
     FootballLocalDetailsAdapter(gameId: Custom1v1Module.gameSlug),
   ]);
 });

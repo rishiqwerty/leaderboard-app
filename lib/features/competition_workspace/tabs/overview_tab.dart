@@ -7,6 +7,7 @@ import '../../../domain/models/competition.dart';
 import '../../../domain/models/match_record.dart';
 import '../../../domain/models/standings.dart';
 import '../../../domain/services/tournament_winner_service.dart';
+import '../../../games/cricket/cricket_models.dart';
 import '../../../games/football/football_models.dart';
 import '../../../ui/theme/varsity_cobalt_theme.dart';
 import '../../../ui/theme/varsity_cobalt_tokens.dart';
@@ -513,8 +514,11 @@ class _LiveSpotlightCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final details = bundle.details is FootballMatchDetails
+    final footballDetails = bundle.details is FootballMatchDetails
         ? bundle.details as FootballMatchDetails
+        : null;
+    final cricketDetails = bundle.details is CricketMatchDetails
+        ? bundle.details as CricketMatchDetails
         : null;
     final mp1 = bundle.participants.firstWhere((p) => p.slot == 1);
     final mp2 = bundle.participants.firstWhere((p) => p.slot == 2);
@@ -544,7 +548,11 @@ class _LiveSpotlightCard extends StatelessWidget {
                 style: VarsityCobaltTypography.labelSm.copyWith(color: subInk),
               ),
               Text(
-                details?.periodLabel ?? 'In Progress',
+                cricketDetails != null
+                    ? (cricketDetails.oversLimit != null
+                          ? '${cricketDetails.oversLimit} ov'
+                          : 'Cricket')
+                    : (footballDetails?.periodLabel ?? 'In Progress'),
                 style: VarsityCobaltTypography.monoSm.copyWith(
                   color: scheme.secondaryContainer,
                 ),
@@ -593,31 +601,83 @@ class _LiveSpotlightCard extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(
                   horizontal: VarsityCobaltSpacing.gutterSm,
                 ),
-                child: Row(
-                  children: [
-                    Text(
-                      '${details?.side1Goals ?? 0}',
-                      style: VarsityCobaltTypography.scoreLgMobile.copyWith(
-                        color: Colors.white,
+                child: cricketDetails != null
+                    ? Row(
+                        children: [
+                          Column(
+                            children: [
+                              Text(
+                                '${cricketDetails.runsForSlot(1)}/${cricketDetails.wicketsForSlot(1)}',
+                                style: VarsityCobaltTypography.titleMd.copyWith(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 20,
+                                ),
+                              ),
+                              Text(
+                                '(${cricketDetails.inningsForSlot(1).oversText})',
+                                style: VarsityCobaltTypography.monoSm.copyWith(
+                                  color: subInk,
+                                  fontSize: 10,
+                                ),
+                              ),
+                            ],
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            child: Text(
+                              'vs',
+                              style: VarsityCobaltTypography.labelSm.copyWith(
+                                color: subInk,
+                              ),
+                            ),
+                          ),
+                          Column(
+                            children: [
+                              Text(
+                                '${cricketDetails.runsForSlot(2)}/${cricketDetails.wicketsForSlot(2)}',
+                                style: VarsityCobaltTypography.titleMd.copyWith(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 20,
+                                ),
+                              ),
+                              Text(
+                                '(${cricketDetails.inningsForSlot(2).oversText})',
+                                style: VarsityCobaltTypography.monoSm.copyWith(
+                                  color: subInk,
+                                  fontSize: 10,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      )
+                    : Row(
+                        children: [
+                          Text(
+                            '${footballDetails?.side1Goals ?? 0}',
+                            style: VarsityCobaltTypography.scoreLgMobile.copyWith(
+                              color: Colors.white,
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            child: Text(
+                              ':',
+                              style: VarsityCobaltTypography.headlineMd.copyWith(
+                                color: subInk,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            '${footballDetails?.side2Goals ?? 0}',
+                            style: VarsityCobaltTypography.scoreLgMobile.copyWith(
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
-                      child: Text(
-                        ':',
-                        style: VarsityCobaltTypography.headlineMd.copyWith(
-                          color: subInk,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      '${details?.side2Goals ?? 0}',
-                      style: VarsityCobaltTypography.scoreLgMobile.copyWith(
-                        color: Colors.white,
-                      ),
-                    ),
-                  ],
-                ),
               ),
               Expanded(
                 child: Column(

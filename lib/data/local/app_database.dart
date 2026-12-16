@@ -20,6 +20,7 @@ part 'app_database.g.dart';
     MatchParticipants,
     MatchGoalEvents,
     FootballMatchDetailsTable,
+    CricketMatchDetailsTable,
     PointAdjustments,
     StandingsSnapshots,
     AppSettingsTable,
@@ -39,7 +40,7 @@ class AppDatabase extends _$AppDatabase {
   factory AppDatabase.inMemory() => AppDatabase(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -61,6 +62,9 @@ class AppDatabase extends _$AppDatabase {
           }
           if (from < 5) {
             await m.addColumn(players, players.avatarKey);
+          }
+          if (from < 6) {
+            await m.createTable(cricketMatchDetailsTable);
           }
           await _createIndexes();
         },
@@ -149,12 +153,20 @@ class AppDatabase extends _$AppDatabase {
         sortOrder: Value(5),
       ),
       GamesCompanion(
+        id: Value('cricket'),
+        name: Value('Cricket'),
+        subtitle: Value('Quick Match, Overs, Scorecard & NRR Cups'),
+        iconKey: Value('sports_cricket'),
+        status: Value('active'),
+        sortOrder: Value(6),
+      ),
+      GamesCompanion(
         id: Value('custom_1v1'),
         name: Value('Custom 1v1 Game'),
         subtitle: Value('Any Console, Arcade or Tabletop 1v1'),
         iconKey: Value('videogame_asset'),
         status: Value('active'),
-        sortOrder: Value(6),
+        sortOrder: Value(7),
       ),
       GamesCompanion(
         id: Value('basketball'),
@@ -162,21 +174,13 @@ class AppDatabase extends _$AppDatabase {
         subtitle: Value('3v3 & 5v5 tables'),
         iconKey: Value('sports_basketball'),
         status: Value('coming_soon'),
-        sortOrder: Value(7),
+        sortOrder: Value(8),
       ),
       GamesCompanion(
         id: Value('badminton'),
         name: Value('Badminton'),
         subtitle: Value('Singles & doubles'),
         iconKey: Value('sports_tennis'),
-        status: Value('coming_soon'),
-        sortOrder: Value(8),
-      ),
-      GamesCompanion(
-        id: Value('cricket'),
-        name: Value('Cricket'),
-        subtitle: Value('Net run rate & box cricket cups'),
-        iconKey: Value('sports_cricket'),
         status: Value('coming_soon'),
         sortOrder: Value(9),
       ),

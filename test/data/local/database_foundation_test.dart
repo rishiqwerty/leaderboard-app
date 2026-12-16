@@ -82,13 +82,13 @@ void main() {
       'tekken',
       'wwe',
       'card_games',
+      'cricket',
       'custom_1v1',
       'basketball',
       'badminton',
-      'cricket',
     ]);
-    expect(games.take(6).every((g) => g.isActive), isTrue);
-    expect(games.skip(6).every((g) => !g.isActive), isTrue);
+    expect(games.take(7).every((g) => g.isActive), isTrue);
+    expect(games.skip(7).every((g) => !g.isActive), isTrue);
   });
 
   test('player CRUD, archive behavior, and history protection', () async {
@@ -374,8 +374,8 @@ void main() {
     );
   });
 
-  test('enforces SQLite foreign keys, CHECK constraints, and schemaVersion v5', () async {
-    expect(db.schemaVersion, 5);
+  test('enforces SQLite foreign keys, CHECK constraints, and schemaVersion v6', () async {
+    expect(db.schemaVersion, 6);
     final fkResult = await db.customSelect('PRAGMA foreign_keys').getSingle();
     expect(fkResult.data['foreign_keys'], 1);
 

@@ -9,6 +9,8 @@ import '../../../domain/models/football_events.dart';
 import '../../../domain/models/match_record.dart';
 import '../../../domain/models/player.dart';
 import '../../../domain/models/standings.dart';
+import '../../../games/cricket/cricket_models.dart';
+import '../../../games/cricket/cricket_module.dart';
 import '../../../games/football/football_models.dart';
 import '../../../ui/theme/varsity_cobalt_tokens.dart';
 import '../../../ui/widgets/glass_app_bar.dart';
@@ -74,6 +76,7 @@ class _PointsTableTabState extends ConsumerState<PointsTableTab> {
       ..sort();
 
     final isTableOnly = widget.competition.isPointsTableOnly;
+    final isCricket = widget.competition.gameId == CricketModule.gameSlug;
     final lowestWins = widget.competition.isLowestScoreWins;
     final isLocked =
         widget.competition.isScoreLockedAt(DateTime.now().toUtc());
@@ -85,10 +88,17 @@ class _PointsTableTabState extends ConsumerState<PointsTableTab> {
 
     filtered.sort((a, b) {
       if (!isTableOnly && _sortBy == 'gd') {
-        final gdA = (a.gameStats['gd'] ?? 0).toInt();
-        final gdB = (b.gameStats['gd'] ?? 0).toInt();
-        final cmp = gdB.compareTo(gdA);
-        if (cmp != 0) return cmp;
+        if (isCricket) {
+          final nrrA = (a.gameStats['nrr'] ?? 0).toDouble();
+          final nrrB = (b.gameStats['nrr'] ?? 0).toDouble();
+          final cmp = nrrB.compareTo(nrrA);
+          if (cmp != 0) return cmp;
+        } else {
+          final gdA = (a.gameStats['gd'] ?? 0).toInt();
+          final gdB = (b.gameStats['gd'] ?? 0).toInt();
+          final cmp = gdB.compareTo(gdA);
+          if (cmp != 0) return cmp;
+        }
       }
       final ptsCmp =
           lowestWins ? a.points.compareTo(b.points) : b.points.compareTo(a.points);
@@ -102,10 +112,13 @@ class _PointsTableTabState extends ConsumerState<PointsTableTab> {
         .requireById(widget.competition.gameId);
     final isTeamGame = module.isTeamGame;
     final scoreUnit = module.scoreUnitFor(widget.competition);
-    final config = FootballScoringConfig.fromJson(
-      widget.competition.scoringConfigJson,
-    );
-    final playerGoalStats = isTeamGame
+    final footballConfig = isCricket
+        ? null
+        : FootballScoringConfig.fromJson(widget.competition.scoringConfigJson);
+    final cricketConfig = isCricket
+        ? CricketScoringConfig.fromJson(widget.competition.scoringConfigJson)
+        : null;
+    final playerGoalStats = (isTeamGame && !isCricket)
         ? (ref
                 .watch(
                   competitionPlayerGoalStatsProvider(widget.competition.id),
@@ -114,6 +127,18 @@ class _PointsTableTabState extends ConsumerState<PointsTableTab> {
                 ?.value ??
             const <PlayerGoalStat>[])
         : const <PlayerGoalStat>[];
+    final cricketLeaders = isCricket
+        ? _aggregateCricketLeaders(
+            ref
+                    .watch(
+                      competitionMatchBundlesProvider(widget.competition.id),
+                    )
+                    .asData
+                    ?.value ??
+                const [],
+            profileById,
+          )
+        : null;
     final squadPlayerLookup = <String, ({Player player, String teamName})>{
       for (final p in widget.profiles)
         for (final m in p.squadMembers)
@@ -241,7 +266,9 @@ class _PointsTableTabState extends ConsumerState<PointsTableTab> {
                       const Icon(Symbols.swap_vert, size: 16),
                       const SizedBox(width: 4),
                       Text(
-                        _sortBy.toUpperCase(),
+                        _sortBy == 'gd'
+                            ? (isCricket ? 'NRR' : 'GD')
+                            : 'PTS',
                         style: VarsityCobaltTypography.labelSm.copyWith(
                           color: scheme.onSurface,
                         ),
@@ -293,8 +320,12 @@ class _PointsTableTabState extends ConsumerState<PointsTableTab> {
                     _TableHeaderCell(isTableOnly ? 'RNDS' : 'MP', scheme.onSurfaceVariant, width: isTableOnly ? 38 : 28),
                     _TableHeaderCell(isTableOnly ? 'BEST' : 'W', scheme.onSurfaceVariant, width: isTableOnly ? 38 : 28),
                     if (!isTableOnly) ...[
-                      _TableHeaderCell('D', scheme.onSurfaceVariant),
-                      _TableHeaderCell('GD', scheme.onSurfaceVariant),
+                      _TableHeaderCell(isCricket ? 'T' : 'D', scheme.onSurfaceVariant),
+                      _TableHeaderCell(
+                        isCricket ? 'NRR' : 'GD',
+                        scheme.onSurfaceVariant,
+                        width: isCricket ? 48 : 34,
+                      ),
                     ],
                     _TableHeaderCell('PTS', scheme.primary, width: isTableOnly ? 44 : 28),
                   ],
@@ -318,10 +349,19 @@ class _PointsTableTabState extends ConsumerState<PointsTableTab> {
                   final isQualifying = cutoff != null &&
                       rank <= (_activeGroup == 'all' ? cutoff : (cutoff / 2).ceil());
                   final gd = (row.gameStats['gd'] ?? 0).toInt();
-                  final gdText = gd > 0 ? '+$gd' : '$gd';
-                  final gdColor = gd > 0
-                      ? scheme.secondary
-                      : (gd < 0 ? scheme.error : scheme.onSurfaceVariant);
+                  final nrr = (row.gameStats['nrr'] ?? 0).toDouble();
+                  final gdText = isCricket
+                      ? formatNetRunRate(nrr)
+                      : (gd > 0 ? '+$gd' : '$gd');
+                  final gdColor = isCricket
+                      ? (nrr > 0.0005
+                            ? scheme.secondary
+                            : (nrr < -0.0005
+                                  ? scheme.error
+                                  : scheme.onSurfaceVariant))
+                      : (gd > 0
+                            ? scheme.secondary
+                            : (gd < 0 ? scheme.error : scheme.onSurfaceVariant));
 
                   return InkWell(
                     onTap: profile == null
@@ -405,7 +445,11 @@ class _PointsTableTabState extends ConsumerState<PointsTableTab> {
                           _TableNumCell('${row.wins}', scheme.onSurfaceVariant, width: isTableOnly ? 38 : 28),
                           if (!isTableOnly) ...[
                             _TableNumCell('${row.draws}', scheme.onSurfaceVariant),
-                            _TableNumCell(gdText, gdColor),
+                            _TableNumCell(
+                              gdText,
+                              gdColor,
+                              width: isCricket ? 48 : 34,
+                            ),
                           ],
                           _TableNumCell(
                             row.points == row.points.roundToDouble()
@@ -454,7 +498,9 @@ class _PointsTableTabState extends ConsumerState<PointsTableTab> {
             Text(
               isTableOnly
                   ? (lowestWins ? 'Lowest score wins · $scoreUnit' : 'Highest score wins · $scoreUnit')
-                  : 'W=${config.winPoints.toInt()} · D=${config.drawPoints.toInt()}',
+                  : (isCricket
+                        ? 'W=${cricketConfig!.winPoints.toInt()} · T=${cricketConfig.drawPoints.toInt()}'
+                        : 'W=${footballConfig!.winPoints.toInt()} · D=${footballConfig.drawPoints.toInt()}'),
               style: VarsityCobaltTypography.monoSm.copyWith(
                 color: scheme.onSurfaceVariant,
               ),
@@ -477,8 +523,34 @@ class _PointsTableTabState extends ConsumerState<PointsTableTab> {
           ),
         ],
 
+        // Cricket batting & bowling leaders
+        if (isCricket && cricketLeaders != null && (cricketLeaders.batters.isNotEmpty || cricketLeaders.bowlers.isNotEmpty)) ...[
+          if (cricketLeaders.batters.isNotEmpty) ...[
+            const SizedBox(height: VarsityCobaltSpacing.section),
+            _buildCricketLeaderSection(
+              context,
+              scheme: scheme,
+              textTheme: textTheme,
+              title: 'Top run scorers',
+              headerRight: 'RUNS · BALLS',
+              rows: cricketLeaders.batters.take(5).toList(),
+            ),
+          ],
+          if (cricketLeaders.bowlers.isNotEmpty) ...[
+            const SizedBox(height: VarsityCobaltSpacing.section),
+            _buildCricketLeaderSection(
+              context,
+              scheme: scheme,
+              textTheme: textTheme,
+              title: 'Top wicket takers',
+              headerRight: 'WKTS · ECON',
+              rows: cricketLeaders.bowlers.take(5).toList(),
+            ),
+          ],
+        ],
+
         // Top Scorers Card (individual player goals/assists in Team Football; 1v1 GF otherwise)
-        if (isTeamGame && playerGoalStats.isNotEmpty) ...[
+        if (isTeamGame && !isCricket && playerGoalStats.isNotEmpty) ...[
           const SizedBox(height: VarsityCobaltSpacing.section),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -709,8 +781,11 @@ class _PointsTableTabState extends ConsumerState<PointsTableTab> {
     final gf = (row.gameStats['gf'] ?? 0).toInt();
     final ga = (row.gameStats['ga'] ?? 0).toInt();
     final gd = (row.gameStats['gd'] ?? 0).toInt();
+    final nrr = (row.gameStats['nrr'] ?? 0).toDouble();
+    final wicketsTaken = (row.gameStats['wicketsTaken'] ?? 0).toInt();
     final winPct = (row.gameStats['winPct'] ?? 0).toDouble();
     final isTableOnly = widget.competition.isPointsTableOnly;
+    final isCricket = widget.competition.gameId == CricketModule.gameSlug;
     final ptsLabel = row.points == row.points.roundToDouble()
         ? '${row.points.toInt()}'
         : row.points.toStringAsFixed(1);
@@ -775,16 +850,28 @@ class _PointsTableTabState extends ConsumerState<PointsTableTab> {
                         _MiniStatChip('BEST ROUND', '${row.wins}'),
                         _MiniStatChip('TOTAL PTS', ptsLabel),
                       ]
-                    : [
-                        _MiniStatChip('MP', '${row.played}'),
-                        _MiniStatChip('W', '${row.wins}'),
-                        _MiniStatChip('D', '${row.draws}'),
-                        _MiniStatChip('L', '${row.losses}'),
-                        _MiniStatChip('GF', '$gf'),
-                        _MiniStatChip('GA', '$ga'),
-                        _MiniStatChip('GD', gd > 0 ? '+$gd' : '$gd'),
-                        _MiniStatChip('WIN %', '${winPct.toStringAsFixed(0)}%'),
-                      ],
+                    : (isCricket
+                          ? [
+                              _MiniStatChip('MP', '${row.played}'),
+                              _MiniStatChip('W', '${row.wins}'),
+                              _MiniStatChip('T', '${row.draws}'),
+                              _MiniStatChip('L', '${row.losses}'),
+                              _MiniStatChip('RUNS FOR', '$gf'),
+                              _MiniStatChip('RUNS AGST', '$ga'),
+                              _MiniStatChip('WKTS', '$wicketsTaken'),
+                              _MiniStatChip('NRR', formatNetRunRate(nrr)),
+                              _MiniStatChip('WIN %', '${winPct.toStringAsFixed(0)}%'),
+                            ]
+                          : [
+                              _MiniStatChip('MP', '${row.played}'),
+                              _MiniStatChip('W', '${row.wins}'),
+                              _MiniStatChip('D', '${row.draws}'),
+                              _MiniStatChip('L', '${row.losses}'),
+                              _MiniStatChip('GF', '$gf'),
+                              _MiniStatChip('GA', '$ga'),
+                              _MiniStatChip('GD', gd > 0 ? '+$gd' : '$gd'),
+                              _MiniStatChip('WIN %', '${winPct.toStringAsFixed(0)}%'),
+                            ]),
               ),
               if (profile.squadMembers.isNotEmpty) ...[
                 const SizedBox(height: VarsityCobaltSpacing.gutterMd),
@@ -992,6 +1079,205 @@ class _PointsTableTabState extends ConsumerState<PointsTableTab> {
         ),
       );
     }).toList();
+  }
+
+  ({
+    List<({String name, String? team, String badge})> batters,
+    List<({String name, String? team, String badge})> bowlers,
+  }) _aggregateCricketLeaders(
+    List<MatchWithDetails<dynamic>> bundles,
+    Map<String, ParticipantProfile> profileById,
+  ) {
+    final batAcc = <String, ({String name, String? team, int runs, int balls})>{};
+    final bowlAcc =
+        <String, ({String name, String? team, int wickets, int runs, int balls})>{};
+
+    for (final b in bundles) {
+      if (b.match.status != MatchStatus.completed) continue;
+      final d = b.details;
+      if (d is! CricketMatchDetails) continue;
+      final slotTeam = <int, String?>{
+        for (final mp in b.participants)
+          mp.slot: profileById[mp.competitionParticipantId]?.primaryLabel,
+      };
+      for (final inn in [d.innings1, d.innings2]) {
+        final batTeam = slotTeam[inn.battingSlot];
+        final bowlTeam = slotTeam[inn.battingSlot == 1 ? 2 : 1];
+        for (final bat in inn.batters) {
+          final key = bat.playerId ?? '${bat.name.toLowerCase()}::$batTeam';
+          final prev = batAcc[key];
+          batAcc[key] = (
+            name: bat.name,
+            team: batTeam,
+            runs: (prev?.runs ?? 0) + bat.runs,
+            balls: (prev?.balls ?? 0) + bat.balls,
+          );
+        }
+        for (final bowl in inn.bowlers) {
+          final key = bowl.playerId ?? '${bowl.name.toLowerCase()}::$bowlTeam';
+          final prev = bowlAcc[key];
+          bowlAcc[key] = (
+            name: bowl.name,
+            team: bowlTeam,
+            wickets: (prev?.wickets ?? 0) + bowl.wickets,
+            runs: (prev?.runs ?? 0) + bowl.runsConceded,
+            balls: (prev?.balls ?? 0) + bowl.legalBalls,
+          );
+        }
+      }
+    }
+
+    final batters = batAcc.values.where((b) => b.runs > 0 || b.balls > 0).toList()
+      ..sort((a, b) {
+        final cmp = b.runs.compareTo(a.runs);
+        return cmp != 0 ? cmp : a.balls.compareTo(b.balls);
+      });
+    final bowlers = bowlAcc.values
+        .where((b) => b.wickets > 0 || b.balls > 0)
+        .toList()
+      ..sort((a, b) {
+        final cmp = b.wickets.compareTo(a.wickets);
+        return cmp != 0 ? cmp : a.runs.compareTo(b.runs);
+      });
+
+    return (
+      batters: batters
+          .map((e) => (
+                name: e.name,
+                team: e.team,
+                badge: '${e.runs} (${e.balls}b)',
+              ))
+          .toList(),
+      bowlers: bowlers
+          .map((e) {
+            final econ = e.balls == 0
+                ? '0.0'
+                : (e.runs / (e.balls / 6.0)).toStringAsFixed(1);
+            return (
+              name: e.name,
+              team: e.team,
+              badge: '${e.wickets}W · $econ',
+            );
+          })
+          .toList(),
+    );
+  }
+
+  Widget _buildCricketLeaderSection(
+    BuildContext context, {
+    required ColorScheme scheme,
+    required TextTheme textTheme,
+    required String title,
+    required String headerRight,
+    required List<({String name, String? team, String badge})> rows,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(
+              child: Text(
+                title,
+                style: textTheme.titleMedium,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const SizedBox(width: VarsityCobaltSpacing.gutterSm),
+            Text(
+              headerRight,
+              style: VarsityCobaltTypography.labelSm.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+        Container(
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerLowest,
+            borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
+            border: Border.all(color: scheme.outlineVariant),
+          ),
+          child: Column(
+            children: rows.asMap().entries.map((e) {
+              final rank = e.key + 1;
+              final item = e.value;
+              return Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: VarsityCobaltSpacing.gutterMd,
+                  vertical: VarsityCobaltSpacing.gutterMd,
+                ),
+                decoration: e.key == 0
+                    ? null
+                    : BoxDecoration(
+                        border: Border(
+                          top: BorderSide(color: scheme.surfaceContainer),
+                        ),
+                      ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 24,
+                      height: 24,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: rank == 1
+                            ? scheme.secondaryContainer
+                            : scheme.surfaceContainerHighest,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Text(
+                        '$rank',
+                        style: VarsityCobaltTypography.monoSm.copyWith(
+                          color: rank == 1
+                              ? scheme.onSecondaryContainer
+                              : scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: VarsityCobaltSpacing.gutterMd),
+                    Expanded(
+                      child: ParticipantNameLabel(
+                        name: item.name,
+                        teamLabel: item.team,
+                        nameStyle: textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                        teamStyle: textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: VarsityCobaltSpacing.gutterSm,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: rank == 1
+                            ? scheme.primary
+                            : scheme.surfaceContainer,
+                        borderRadius:
+                            BorderRadius.circular(VarsityCobaltRadii.full),
+                      ),
+                      child: Text(
+                        item.badge,
+                        style: VarsityCobaltTypography.monoSm.copyWith(
+                          color: rank == 1 ? scheme.onPrimary : scheme.onSurface,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }).toList(),
+          ),
+        ),
+      ],
+    );
   }
 }
 

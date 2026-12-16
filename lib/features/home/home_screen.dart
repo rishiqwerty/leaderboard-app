@@ -14,6 +14,8 @@ import '../../domain/models/player.dart';
 import '../../domain/models/standings.dart';
 import '../../domain/repositories/competition_repository.dart';
 import '../../domain/services/tournament_winner_service.dart';
+import '../../games/cricket/cricket_models.dart';
+import '../../games/cricket/cricket_module.dart';
 import '../../games/football/football_models.dart';
 import '../../ui/theme/varsity_cobalt_tokens.dart';
 import '../../ui/widgets/animated_entrance.dart';
@@ -185,13 +187,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         recentMatches.first.match.competitionId,
                       ),
                     ),
-                    onEnterScore: () => context.push(
-                      AppRoutes.competitionDetail(
-                        recentMatches.first.match.competitionId,
-                        tab: 2,
-                        matchId: recentMatches.first.match.id,
-                      ),
-                    ),
+                    onEnterScore: () {
+                      final comp =
+                          statsByCompId[recentMatches.first.match.competitionId]
+                              ?.competition;
+                      context.push(
+                        AppRoutes.competitionDetail(
+                          recentMatches.first.match.competitionId,
+                          tab: (comp?.isQuickMatch ?? false) ? 1 : 2,
+                          matchId: recentMatches.first.match.id,
+                        ),
+                      );
+                    },
                   ),
                 ),
 
@@ -269,8 +276,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       0,
                       (sum, item) => sum + item.participantCount,
                     );
-                    final entryWord =
-                        game.id == 'football_team' ? 'teams' : 'players';
+                    final isTeamSport =
+                        ref.read(gameRegistryProvider).findById(game.id)?.isTeamGame ??
+                        false;
+                    final entryWord = isTeamSport ? 'teams' : 'players';
                     final nouns = compStats.length == 1
                         ? (game.id == 'card_games' ? 'table' : 'tournament')
                         : (game.id == 'card_games' ? 'tables' : 'tournaments');
@@ -389,7 +398,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                   .name ??
                               'Tournament',
                       onTap: () => context.push(
-                        AppRoutes.competitionDetail(bundle.match.competitionId),
+                        AppRoutes.competitionDetail(
+                          bundle.match.competitionId,
+                          tab: (statsByCompId[bundle.match.competitionId]
+                                      ?.competition
+                                      .isQuickMatch ??
+                                  false)
+                              ? 1
+                              : 0,
+                        ),
                       ),
                     ),
                   ),
@@ -403,7 +420,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 }
 
-class _StarterOrActiveTournamentCard extends StatelessWidget {
+class _StarterOrActiveTournamentCard extends ConsumerWidget {
   const _StarterOrActiveTournamentCard({
     required this.stats,
     required this.onCreateTournament,
@@ -415,7 +432,7 @@ class _StarterOrActiveTournamentCard extends StatelessWidget {
   final ValueChanged<String> onOpenCompetition;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -423,7 +440,14 @@ class _StarterOrActiveTournamentCard extends StatelessWidget {
     final subInk = Colors.white.withValues(alpha: 0.86);
     final latest = stats.firstOrNull;
     final isTableOnly = latest?.competition.isPointsTableOnly ?? false;
-    final isTeam = latest?.competition.gameId == 'football_team';
+    final isTeam =
+        (latest == null
+            ? null
+            : ref
+                  .read(gameRegistryProvider)
+                  .findById(latest.competition.gameId)
+                  ?.isTeamGame) ??
+        false;
     final entrantWord = isTeam ? 'teams' : 'players';
 
     return TactileScale(
@@ -561,8 +585,11 @@ class _FeaturedRecentMatchCard extends ConsumerWidget {
           );
     }
 
-    final details = bundle.details is FootballMatchDetails
+    final footballDetails = bundle.details is FootballMatchDetails
         ? bundle.details as FootballMatchDetails
+        : null;
+    final cricketDetails = bundle.details is CricketMatchDetails
+        ? bundle.details as CricketMatchDetails
         : null;
     final mp1 = bundle.participants.where((p) => p.slot == 1).firstOrNull;
     final mp2 = bundle.participants.where((p) => p.slot == 2).firstOrNull;
@@ -587,13 +614,19 @@ class _FeaturedRecentMatchCard extends ConsumerWidget {
     final cardBg = isDark ? scheme.primaryContainer : scheme.primary;
     final subInk = Colors.white.withValues(alpha: 0.85);
 
-    final s1 = details?.side1Goals ?? 0;
-    final s2 = details?.side2Goals ?? 0;
-    final pen1 = details?.penaltiesSide1;
-    final pen2 = details?.penaltiesSide2;
+    final s1 = cricketDetails != null
+        ? cricketDetails.runsForSlot(1)
+        : (footballDetails?.side1Goals ?? 0);
+    final s2 = cricketDetails != null
+        ? cricketDetails.runsForSlot(2)
+        : (footballDetails?.side2Goals ?? 0);
+    final pen1 = footballDetails?.penaltiesSide1;
+    final pen2 = footballDetails?.penaltiesSide2;
     final penSuffix =
         (pen1 != null && pen2 != null) ? ' ($pen1-${pen2}p)' : '';
-    final shortScore = '$s1-$s2$penSuffix';
+    final shortScore = cricketDetails != null
+        ? CricketModule().formatScoreSummary(cricketDetails)
+        : '$s1-$s2$penSuffix';
 
     final statusLabel = isLive
         ? 'LIVE'
@@ -605,6 +638,14 @@ class _FeaturedRecentMatchCard extends ConsumerWidget {
         : (isCompleted ? StatusPillTone.primary : StatusPillTone.neutral);
 
     String matchResultLine() {
+      if (cricketDetails != null) {
+        return CricketModule.describeMatchResult(
+          details: cricketDetails,
+          team1Name: name1,
+          team2Name: name2,
+          isCompleted: isCompleted,
+        );
+      }
       if (!isLive && !isCompleted) {
         return bundle.match.matchLabel ?? bundle.match.stage.label;
       }
@@ -733,26 +774,75 @@ class _FeaturedRecentMatchCard extends ConsumerWidget {
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              AnimatedScoreDigit(
-                                score: s1,
-                                style: VarsityCobaltTypography.scoreLgMobile
-                                    .copyWith(color: Colors.white),
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
+                              if (cricketDetails != null) ...[
+                                Column(
+                                  children: [
+                                    Text(
+                                      '${cricketDetails.runsForSlot(1)}/${cricketDetails.wicketsForSlot(1)}',
+                                      style: VarsityCobaltTypography.titleMd
+                                          .copyWith(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.w800,
+                                            fontSize: 20,
+                                          ),
+                                    ),
+                                    Text(
+                                      '(${cricketDetails.inningsForSlot(1).oversText})',
+                                      style: VarsityCobaltTypography.monoSm
+                                          .copyWith(color: subInk, fontSize: 10),
+                                    ),
+                                  ],
                                 ),
-                                child: Text(
-                                  ':',
-                                  style: VarsityCobaltTypography.headlineMd
-                                      .copyWith(color: subInk),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                  ),
+                                  child: Text(
+                                    'vs',
+                                    style: VarsityCobaltTypography.labelSm
+                                        .copyWith(color: subInk),
+                                  ),
                                 ),
-                              ),
-                              AnimatedScoreDigit(
-                                score: s2,
-                                style: VarsityCobaltTypography.scoreLgMobile
-                                    .copyWith(color: Colors.white),
-                              ),
+                                Column(
+                                  children: [
+                                    Text(
+                                      '${cricketDetails.runsForSlot(2)}/${cricketDetails.wicketsForSlot(2)}',
+                                      style: VarsityCobaltTypography.titleMd
+                                          .copyWith(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.w800,
+                                            fontSize: 20,
+                                          ),
+                                    ),
+                                    Text(
+                                      '(${cricketDetails.inningsForSlot(2).oversText})',
+                                      style: VarsityCobaltTypography.monoSm
+                                          .copyWith(color: subInk, fontSize: 10),
+                                    ),
+                                  ],
+                                ),
+                              ] else ...[
+                                AnimatedScoreDigit(
+                                  score: s1,
+                                  style: VarsityCobaltTypography.scoreLgMobile
+                                      .copyWith(color: Colors.white),
+                                ),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                  ),
+                                  child: Text(
+                                    ':',
+                                    style: VarsityCobaltTypography.headlineMd
+                                        .copyWith(color: subInk),
+                                  ),
+                                ),
+                                AnimatedScoreDigit(
+                                  score: s2,
+                                  style: VarsityCobaltTypography.scoreLgMobile
+                                      .copyWith(color: Colors.white),
+                                ),
+                              ],
                             ],
                           ),
                           const SizedBox(height: 2),
@@ -909,7 +999,9 @@ class _TournamentSummaryCard extends ConsumerWidget {
     final comp = item.competition;
     final isTableOnly = comp.isPointsTableOnly;
     final isCompleted = comp.status == CompetitionStatus.completed;
-    final isTeam = comp.gameId == 'football_team';
+    final isTeam =
+        ref.read(gameRegistryProvider).findById(comp.gameId)?.isTeamGame ??
+        false;
     final entrantWord = isTeam ? 'teams' : 'players';
 
     final matches =
@@ -926,16 +1018,17 @@ class _TournamentSummaryCard extends ConsumerWidget {
         const <StandingRow>[];
     final profileById = {for (final p in profiles) p.participant.id: p};
 
-    final formatIcon = switch (comp.isPointsTableOnly
-        ? null
-        : comp.format) {
-      null => Symbols.playing_cards,
-      CompetitionFormat.knockout => Symbols.account_tree,
-      CompetitionFormat.groupsKnockout => Symbols.workspaces,
-      CompetitionFormat.league => Symbols.leaderboard,
-    };
-    final formatLabel =
-        isTableOnly ? 'Points Table' : comp.format.label;
+    final formatIcon = comp.isQuickMatch
+        ? Symbols.sports_cricket
+        : switch (comp.isPointsTableOnly ? null : comp.format) {
+            null => Symbols.playing_cards,
+            CompetitionFormat.knockout => Symbols.account_tree,
+            CompetitionFormat.groupsKnockout => Symbols.workspaces,
+            CompetitionFormat.league => Symbols.leaderboard,
+          };
+    final formatLabel = comp.isQuickMatch
+        ? 'Single Match'
+        : (isTableOnly ? 'Points Table' : comp.format.label);
     final progress =
         item.totalMatches > 0
             ? (item.completedMatches / item.totalMatches).clamp(0.0, 1.0)
@@ -1111,8 +1204,11 @@ class _CompactRecentMatchRow extends ConsumerWidget {
       for (final p in (profilesAsync.asData?.value ?? const <ParticipantProfile>[]))
         p.participant.id: p,
     };
-    final details = bundle.details is FootballMatchDetails
+    final footballDetails = bundle.details is FootballMatchDetails
         ? bundle.details as FootballMatchDetails
+        : null;
+    final cricketDetails = bundle.details is CricketMatchDetails
+        ? bundle.details as CricketMatchDetails
         : null;
     final mp1 = bundle.participants.where((p) => p.slot == 1).firstOrNull;
     final mp2 = bundle.participants.where((p) => p.slot == 2).firstOrNull;
@@ -1187,7 +1283,9 @@ class _CompactRecentMatchRow extends ConsumerWidget {
               borderRadius: BorderRadius.circular(VarsityCobaltRadii.full),
             ),
             child: Text(
-              '${details?.side1Goals ?? 0} - ${details?.side2Goals ?? 0}',
+              cricketDetails != null
+                  ? CricketModule().formatScoreSummary(cricketDetails)
+                  : '${footballDetails?.side1Goals ?? 0} - ${footballDetails?.side2Goals ?? 0}',
               style: VarsityCobaltTypography.monoSm.copyWith(
                 color: scheme.onSurface,
               ),

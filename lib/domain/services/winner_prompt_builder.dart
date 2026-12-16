@@ -1,3 +1,4 @@
+import '../../games/cricket/cricket_models.dart';
 import '../../games/football/football_models.dart';
 import '../games/game_module.dart';
 import '../models/competition.dart';
@@ -78,10 +79,12 @@ class WinnerPromptBuilder {
             profileById[mp1.competitionParticipantId]?.fullDisplayName ?? 'P1';
         final n2 =
             profileById[mp2.competitionParticipantId]?.fullDisplayName ?? 'P2';
-        final d = m.details is FootballMatchDetails
-            ? m.details as FootballMatchDetails
-            : null;
-        final score = d == null ? '' : ' (${d.side1Goals}-${d.side2Goals})';
+        final score = switch (m.details) {
+          FootballMatchDetails d => ' (${d.side1Goals}-${d.side2Goals})',
+          CricketMatchDetails d =>
+            ' (${d.inningsForSlot(1).shortScoreText} vs ${d.inningsForSlot(2).shortScoreText})',
+          _ => '',
+        };
         buffer.writeln(
           '- ${m.match.matchLabel ?? m.match.stage.label}: $n1 vs $n2$score',
         );
@@ -96,10 +99,17 @@ class WinnerPromptBuilder {
         final pts = row.points == row.points.roundToDouble()
             ? '${row.points.toInt()}'
             : row.points.toStringAsFixed(1);
-        final gd = (row.gameStats['gd'] ?? 0).toInt();
-        buffer.writeln(
-          '- #${row.rank} $name — $pts pts (GD ${gd > 0 ? '+$gd' : gd})',
-        );
+        if (competition.gameId == 'cricket') {
+          final nrr = (row.gameStats['nrr'] ?? 0).toDouble();
+          buffer.writeln(
+            '- #${row.rank} $name — $pts pts (NRR ${formatNetRunRate(nrr)})',
+          );
+        } else {
+          final gd = (row.gameStats['gd'] ?? 0).toInt();
+          buffer.writeln(
+            '- #${row.rank} $name — $pts pts (GD ${gd > 0 ? '+$gd' : gd})',
+          );
+        }
       }
       buffer.writeln();
     }

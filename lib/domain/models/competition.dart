@@ -139,6 +139,9 @@ class Competition {
   /// True when lower cumulative points wins (e.g. Rummy, Points UNO).
   bool get isLowestScoreWins => scoringConfigJson['lowestWins'] == true;
 
+  /// True for standalone 1-match Cricket games created outside multi-team tournaments.
+  bool get isQuickMatch => scoringConfigJson['isQuickMatch'] == true;
+
   /// Hours after completion before score edits lock. Defaults to 12; null means never lock.
   int? get scoreLockHours {
     if (!scoringConfigJson.containsKey('scoreLockHours')) return 12;

@@ -1475,4 +1475,216 @@ void main() {
 
     await disposeApp(tester, db);
   });
+
+  testWidgets('Cricket supports Quick Match (simple/advanced, all-overs/ball-by-ball, extras, optional toss) and NRR Tournament', (
+    tester,
+  ) async {
+    final db = AppDatabase.inMemory();
+    await pumpMobileApp(tester, db);
+
+    // 1. Open Cricket from Home sport discovery grid & launch Quick Match.
+    await tester.dragUntilVisible(
+      find.text('Cricket'),
+      find.byType(ListView),
+      const Offset(0, -240),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cricket'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Quick Match'), findsOneWidget);
+    await tester.tap(find.text('Quick Match'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Match Title'),
+      'Sunday Turf T10',
+    );
+
+    // Add 2 Cricket teams without requiring pre-built squads.
+    final teamField = find.widgetWithText(TextField, 'Team Name');
+    final addTeamBtn = find.text('Add Team');
+    for (final team in ['Royal XI', 'Titans XI']) {
+      await tester.dragUntilVisible(
+        teamField,
+        find.byType(ListView),
+        const Offset(0, -180),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(teamField, team);
+      await tester.ensureVisible(addTeamBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(addTeamBtn);
+      await tester.pumpAndSettle();
+    }
+
+    final startMatchBtn = find.widgetWithText(
+      FilledButton,
+      'Start Cricket Match',
+    );
+    await tester.dragUntilVisible(
+      startMatchBtn,
+      find.byType(ListView),
+      const Offset(0, -240),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(startMatchBtn);
+    await tester.pumpAndSettle();
+
+    // Lands straight on Quick Match Scorecard with optional Toss & Simple/Advanced modes.
+    expect(find.text('Scorecard'), findsOneWidget);
+    expect(find.text('Simple (Score & Over)'), findsOneWidget);
+    expect(find.text('Advanced (Players)'), findsOneWidget);
+    expect(find.text('All Overs'), findsOneWidget);
+    expect(find.text('Per Over'), findsOneWidget);
+    expect(find.text('Ball by Ball'), findsOneWidget);
+
+    // Add 10 runs cleanly via quick chip in 1st innings.
+    await tester.ensureVisible(find.text('+10'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('+10'));
+    await tester.pumpAndSettle();
+
+    // Enable optional Extras ("All Together").
+    await tester.dragUntilVisible(
+      find.text('All Together'),
+      find.byType(ListView),
+      const Offset(0, -160),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('All Together'));
+    await tester.pumpAndSettle();
+
+    // Switch Batting & Fielding in Simple mode from whole team to Individual players.
+    await tester.dragUntilVisible(
+      find.text('By player').first,
+      find.byType(ListView),
+      const Offset(0, -160),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('By player').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Add batter name'), findsOneWidget);
+
+    // Save result -> shows Cricket margin & score on Home!
+    final saveBtn = find.widgetWithText(FilledButton, 'Save Result');
+    await tester.dragUntilVisible(
+      saveBtn,
+      find.byType(ListView),
+      const Offset(0, -240),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(saveBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Royal XI won by 10 runs'), findsWidgets);
+
+    await tester.tap(find.byTooltip('Back to all sports'));
+    await tester.pumpAndSettle();
+
+    // Returns to Cricket list showing Single Match status, then back to Home.
+    expect(find.text('Sunday Turf T10'), findsWidgets);
+    expect(find.text('Single Match'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sunday Turf T10'), findsWidgets);
+    expect(find.text('Royal XI won by 10 runs'), findsOneWidget);
+
+    await disposeApp(tester, db);
+  });
+
+  testWidgets('Cricket animated Coin Toss announces winner and sets batting order before match start', (
+    tester,
+  ) async {
+    final db = AppDatabase.inMemory();
+    await pumpMobileApp(tester, db);
+
+    await tester.dragUntilVisible(
+      find.text('Cricket'),
+      find.byType(ListView),
+      const Offset(0, -240),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cricket'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Quick Match'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Match Title'),
+      'Coin Toss Qualifier',
+    );
+    final teamField = find.widgetWithText(TextField, 'Team Name');
+    final addTeamBtn = find.text('Add Team');
+    for (final team in ['Mumbai Blue', 'Chennai Gold']) {
+      await tester.dragUntilVisible(
+        teamField,
+        find.byType(ListView),
+        const Offset(0, -180),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(teamField, team);
+      await tester.ensureVisible(addTeamBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(addTeamBtn);
+      await tester.pumpAndSettle();
+    }
+
+    // Enable Coin Toss when match starts (no winner pre-selected in setup!).
+    final tossSwitch = find.text('Use Coin Toss when match starts');
+    await tester.dragUntilVisible(
+      tossSwitch,
+      find.byType(ListView),
+      const Offset(0, 180),
+    );
+    await Scrollable.ensureVisible(
+      tester.element(tossSwitch),
+      alignment: 0.45,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(tossSwitch);
+    await tester.pumpAndSettle();
+    expect(find.text('Mumbai Blue won toss'), findsNothing);
+
+    final startBtn = find.widgetWithText(FilledButton, 'Start Cricket Match');
+    await tester.dragUntilVisible(
+      startBtn,
+      find.byType(ListView),
+      const Offset(0, -240),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(startBtn);
+
+    // Let async DB creation, workspace transition, and Riverpod stream settle to auto-launch Toss.
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Cricket Coin Toss'), findsOneWidget);
+    expect(find.textContaining('Flipping coin between'), findsOneWidget);
+
+    await tester.pumpAndSettle();
+    expect(find.textContaining('won the toss!'), findsOneWidget);
+    expect(find.textContaining('choose?'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.textContaining('will bat first'),
+      ),
+      findsOneWidget,
+    );
+
+    // Winner can elect to Bowl first cleanly.
+    await tester.tap(find.text('Bowl first'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Start Play'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Scorecard'), findsOneWidget);
+    expect(find.text('Redo Coin Toss'), findsOneWidget);
+
+    await disposeApp(tester, db);
+  });
 }

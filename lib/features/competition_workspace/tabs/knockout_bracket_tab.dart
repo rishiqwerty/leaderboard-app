@@ -6,6 +6,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../../domain/games/game_module.dart';
 import '../../../domain/models/competition.dart';
 import '../../../domain/models/match_record.dart';
+import '../../../games/cricket/cricket_models.dart';
 import '../../../games/football/football_models.dart';
 import '../../../ui/theme/varsity_cobalt_tokens.dart';
 import '../../../ui/widgets/glass_app_bar.dart';
@@ -655,8 +656,11 @@ class _ChartMatchNode extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final details = bundle.details is FootballMatchDetails
+    final footballDetails = bundle.details is FootballMatchDetails
         ? bundle.details as FootballMatchDetails
+        : null;
+    final cricketDetails = bundle.details is CricketMatchDetails
+        ? bundle.details as CricketMatchDetails
         : null;
     final isCompleted = bundle.match.status == MatchStatus.completed;
     final isBye = bundle.match.status == MatchStatus.cancelled;
@@ -746,7 +750,11 @@ class _ChartMatchNode extends StatelessWidget {
               child: _ChartPlayerSlot(
                 profile: p1,
                 placeholder: 'TBD',
-                score: isCompleted ? '${details?.side1Goals ?? 0}' : '-',
+                score: isCompleted
+                    ? (cricketDetails != null
+                          ? '${cricketDetails.runsForSlot(1)}/${cricketDetails.wicketsForSlot(1)}'
+                          : '${footballDetails?.side1Goals ?? 0}')
+                    : '-',
                 isHighlighted:
                     mp1?.competitionParticipantId != null &&
                     mp1?.competitionParticipantId == highlightedParticipantId,
@@ -760,7 +768,11 @@ class _ChartMatchNode extends StatelessWidget {
               child: _ChartPlayerSlot(
                 profile: p2,
                 placeholder: isBye ? 'Auto-advances' : 'TBD',
-                score: isCompleted ? '${details?.side2Goals ?? 0}' : '-',
+                score: isCompleted
+                    ? (cricketDetails != null
+                          ? '${cricketDetails.runsForSlot(2)}/${cricketDetails.wicketsForSlot(2)}'
+                          : '${footballDetails?.side2Goals ?? 0}')
+                    : '-',
                 isHighlighted:
                     mp2?.competitionParticipantId != null &&
                     mp2?.competitionParticipantId == highlightedParticipantId,
@@ -857,8 +869,11 @@ class _BracketTieCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final details = bundle.details is FootballMatchDetails
+    final footballDetails = bundle.details is FootballMatchDetails
         ? bundle.details as FootballMatchDetails
+        : null;
+    final cricketDetails = bundle.details is CricketMatchDetails
+        ? bundle.details as CricketMatchDetails
         : null;
     final isCompleted = bundle.match.status == MatchStatus.completed;
     final isBye = bundle.match.status == MatchStatus.cancelled;
@@ -868,7 +883,11 @@ class _BracketTieCard extends StatelessWidget {
     final p1 = mp1 == null ? null : profileById[mp1.competitionParticipantId];
     final p2 = mp2 == null ? null : profileById[mp2.competitionParticipantId];
 
-    final winnerSlot = _resolveWinnerSlot(mp1, mp2, details, isCompleted);
+    final winnerSlot = _resolveWinnerSlot(
+      footballDetails,
+      cricketDetails,
+      isCompleted,
+    );
 
     return InkWell(
       onTap: onTap,
@@ -906,9 +925,11 @@ class _BracketTieCard extends StatelessWidget {
                   ),
                   Text(
                     isCompleted
-                        ? (details?.penaltiesSide1 != null
-                              ? 'FT · PENS (${details!.penaltiesSide1}-${details.penaltiesSide2})'
-                              : 'FT · ADVANCES')
+                        ? (cricketDetails?.superOverSide1Runs != null
+                              ? 'FT · SUPER OVER (${cricketDetails!.superOverSide1Runs}-${cricketDetails.superOverSide2Runs})'
+                              : (footballDetails?.penaltiesSide1 != null
+                                    ? 'FT · PENS (${footballDetails!.penaltiesSide1}-${footballDetails.penaltiesSide2})'
+                                    : 'FT · ADVANCES'))
                         : (isBye
                               ? 'AUTO-ADVANCES'
                               : (bundle.participants.length == 2
@@ -927,7 +948,9 @@ class _BracketTieCard extends StatelessWidget {
               profile: p1,
               placeholder: 'TBD',
               score: isCompleted
-                  ? '${details?.side1Goals ?? 0}'
+                  ? (cricketDetails != null
+                        ? cricketDetails.inningsForSlot(1).shortScoreText
+                        : '${footballDetails?.side1Goals ?? 0}')
                   : (isBye ? 'BYE' : '-'),
               isWinner: winnerSlot == 1 || isBye,
             ),
@@ -936,7 +959,11 @@ class _BracketTieCard extends StatelessWidget {
               _TieParticipantRow(
                 profile: p2,
                 placeholder: 'TBD',
-                score: isCompleted ? '${details?.side2Goals ?? 0}' : '-',
+                score: isCompleted
+                    ? (cricketDetails != null
+                          ? cricketDetails.inningsForSlot(2).shortScoreText
+                          : '${footballDetails?.side2Goals ?? 0}')
+                    : '-',
                 isWinner: winnerSlot == 2,
               ),
             ],
@@ -947,12 +974,24 @@ class _BracketTieCard extends StatelessWidget {
   }
 
   int? _resolveWinnerSlot(
-    MatchParticipant? mp1,
-    MatchParticipant? mp2,
     FootballMatchDetails? details,
+    CricketMatchDetails? cricketDetails,
     bool isCompleted,
   ) {
-    if (!isCompleted || details == null) return null;
+    if (!isCompleted) return null;
+    if (cricketDetails != null) {
+      final r1 = cricketDetails.runsForSlot(1);
+      final r2 = cricketDetails.runsForSlot(2);
+      if (r1 > r2) return 1;
+      if (r2 > r1) return 2;
+      final so1 = cricketDetails.superOverSide1Runs;
+      final so2 = cricketDetails.superOverSide2Runs;
+      if (so1 != null && so2 != null && so1 != so2) {
+        return so1 > so2 ? 1 : 2;
+      }
+      return null;
+    }
+    if (details == null) return null;
     if (details.side1Goals > details.side2Goals) return 1;
     if (details.side2Goals > details.side1Goals) return 2;
     if (details.penaltiesSide1 != null && details.penaltiesSide2 != null) {
@@ -1057,8 +1096,11 @@ class _FinalSpotlightCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final details = bundle.details is FootballMatchDetails
+    final footballDetails = bundle.details is FootballMatchDetails
         ? bundle.details as FootballMatchDetails
+        : null;
+    final cricketDetails = bundle.details is CricketMatchDetails
+        ? bundle.details as CricketMatchDetails
         : null;
     final isCompleted = bundle.match.status == MatchStatus.completed;
     final mp1 = bundle.participants.where((p) => p.slot == 1).firstOrNull;
@@ -1067,16 +1109,32 @@ class _FinalSpotlightCard extends StatelessWidget {
     final p2 = mp2 == null ? null : profileById[mp2.competitionParticipantId];
 
     String? championName;
-    if (isCompleted && details != null && p1 != null && p2 != null) {
-      if (details.side1Goals > details.side2Goals) {
-        championName = p1.primaryLabel;
-      } else if (details.side2Goals > details.side1Goals) {
-        championName = p2.primaryLabel;
-      } else if ((details.penaltiesSide1 ?? 0) >
-          (details.penaltiesSide2 ?? 0)) {
-        championName = p1.primaryLabel;
-      } else {
-        championName = p2.primaryLabel;
+    if (isCompleted && p1 != null && p2 != null) {
+      if (cricketDetails != null) {
+        final r1 = cricketDetails.runsForSlot(1);
+        final r2 = cricketDetails.runsForSlot(2);
+        if (r1 > r2) {
+          championName = p1.primaryLabel;
+        } else if (r2 > r1) {
+          championName = p2.primaryLabel;
+        } else {
+          championName =
+              (cricketDetails.superOverSide1Runs ?? 0) >
+                  (cricketDetails.superOverSide2Runs ?? 0)
+              ? p1.primaryLabel
+              : p2.primaryLabel;
+        }
+      } else if (footballDetails != null) {
+        if (footballDetails.side1Goals > footballDetails.side2Goals) {
+          championName = p1.primaryLabel;
+        } else if (footballDetails.side2Goals > footballDetails.side1Goals) {
+          championName = p2.primaryLabel;
+        } else if ((footballDetails.penaltiesSide1 ?? 0) >
+            (footballDetails.penaltiesSide2 ?? 0)) {
+          championName = p1.primaryLabel;
+        } else {
+          championName = p2.primaryLabel;
+        }
       }
     }
 
@@ -1133,13 +1191,17 @@ class _FinalSpotlightCard extends StatelessWidget {
               ),
             ),
           ],
-          if (isCompleted && details != null) ...[
+          if (isCompleted &&
+              (cricketDetails != null || footballDetails != null)) ...[
             const SizedBox(height: VarsityCobaltSpacing.gutterMd),
             Text(
-              '${details.side1Goals} - ${details.side2Goals}',
+              cricketDetails != null
+                  ? '${cricketDetails.inningsForSlot(1).shortScoreText} vs ${cricketDetails.inningsForSlot(2).shortScoreText}'
+                  : '${footballDetails!.side1Goals} - ${footballDetails.side2Goals}',
               style: VarsityCobaltTypography.scoreLgMobile.copyWith(
                 color: Colors.white,
               ),
+              textAlign: TextAlign.center,
             ),
             if (championName != null) ...[
               const SizedBox(height: VarsityCobaltSpacing.gutterSm),

@@ -1,5 +1,9 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 
+import '../../games/cricket/cricket_models.dart';
+import '../../games/cricket/cricket_module.dart';
 import '../../games/football/football_models.dart';
 import '../../games/football/football_module.dart';
 import 'app_database.dart';
@@ -77,6 +81,61 @@ class FootballLocalDetailsAdapter
       minuteMark: row.minuteMark,
       penaltiesSide1: row.penaltiesSide1,
       penaltiesSide2: row.penaltiesSide2,
+      updatedAt: DateTime.fromMillisecondsSinceEpoch(row.updatedAt, isUtc: true),
+    );
+  }
+}
+
+class CricketLocalDetailsAdapter
+    implements LocalGameDetailsAdapter<CricketMatchDetails> {
+  const CricketLocalDetailsAdapter({
+    this.gameId = CricketModule.gameSlug,
+  });
+
+  @override
+  final String gameId;
+
+  @override
+  Future<CricketMatchDetails?> loadDetails(AppDatabase db, String matchId) async {
+    final row = await (db.select(db.cricketMatchDetailsTable)
+          ..where((t) => t.matchId.equals(matchId)))
+        .getSingleOrNull();
+    return row == null ? null : _fromRow(row);
+  }
+
+  @override
+  Future<Map<String, CricketMatchDetails>> loadDetailsForMatches(
+    AppDatabase db,
+    Iterable<String> matchIds,
+  ) async {
+    final ids = matchIds.toList();
+    if (ids.isEmpty) return const {};
+    final rows = await (db.select(db.cricketMatchDetailsTable)
+          ..where((t) => t.matchId.isIn(ids)))
+        .get();
+    return {for (final r in rows) r.matchId: _fromRow(r)};
+  }
+
+  @override
+  Future<void> upsertDetails(
+    AppDatabase db,
+    String matchId,
+    CricketMatchDetails details,
+  ) async {
+    await db.into(db.cricketMatchDetailsTable).insertOnConflictUpdate(
+          CricketMatchDetailsTableCompanion(
+            matchId: Value(matchId),
+            payloadJson: Value(jsonEncode(details.toJson())),
+            updatedAt: Value(details.updatedAt.millisecondsSinceEpoch),
+          ),
+        );
+  }
+
+  CricketMatchDetails _fromRow(CricketMatchDetailRow row) {
+    final decoded = jsonDecode(row.payloadJson) as Map<String, dynamic>;
+    return CricketMatchDetails.fromJson(
+      row.matchId,
+      decoded,
       updatedAt: DateTime.fromMillisecondsSinceEpoch(row.updatedAt, isUtc: true),
     );
   }

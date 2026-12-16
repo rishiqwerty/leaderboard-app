@@ -238,7 +238,11 @@ class DriftCompetitionRepository implements CompetitionRepository {
         }
 
         if (gameModule != null && detailsAdapter != null) {
-          final defaultDetails = gameModule.createDefaultDetails(m.id, m.createdAt);
+          final defaultDetails = gameModule.createDefaultDetailsForCompetition(
+            competition,
+            m.id,
+            m.createdAt,
+          );
           await detailsAdapter.upsertDetails(_db, m.id, defaultDetails);
         }
       }

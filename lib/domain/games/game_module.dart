@@ -128,6 +128,14 @@ abstract class GameModule<TDetails> {
   /// Creates an initial empty/zeroed game-specific detail object for a newly scheduled match.
   TDetails createDefaultDetails(String matchId, DateTime now);
 
+  /// Creates initial match details tailored to [competition] settings (defaults to [createDefaultDetails]).
+  TDetails createDefaultDetailsForCompetition(
+    Competition competition,
+    String matchId,
+    DateTime now,
+  ) =>
+      createDefaultDetails(matchId, now);
+
   /// Validates and parses competition-level scoring configuration.
   ScoringConfig parseScoringConfig(Map<String, dynamic> json);
 

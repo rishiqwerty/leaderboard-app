@@ -81,6 +81,7 @@ GoRouter createAppRouter({Widget? homeBuilder}) {
           state: state,
           child: CreateCompetitionScreen(
             initialGameId: state.uri.queryParameters['gameId'],
+            initialQuickMatch: state.uri.queryParameters['mode'] == 'match',
           ),
         ),
       ),

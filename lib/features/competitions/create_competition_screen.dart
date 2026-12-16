@@ -6,12 +6,15 @@ import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../app/providers.dart';
+import '../../app/router.dart';
 import '../../domain/models/competition.dart';
 import '../../domain/models/football_events.dart';
 import '../../domain/models/game_definition.dart';
 import '../../domain/models/player.dart';
 import '../../domain/models/validation_result.dart';
 import '../../domain/services/schedule_generator.dart';
+import '../../games/cricket/cricket_models.dart';
+import '../../games/cricket/cricket_module.dart';
 import '../../games/football/football_models.dart';
 import '../../games/football/football_module.dart';
 import '../../ui/theme/varsity_cobalt_tokens.dart';
@@ -46,9 +49,14 @@ class _DraftParticipant {
 }
 
 class CreateCompetitionScreen extends ConsumerStatefulWidget {
-  const CreateCompetitionScreen({super.key, this.initialGameId});
+  const CreateCompetitionScreen({
+    super.key,
+    this.initialGameId,
+    this.initialQuickMatch = false,
+  });
 
   final String? initialGameId;
+  final bool initialQuickMatch;
 
   @override
   ConsumerState<CreateCompetitionScreen> createState() =>
@@ -71,6 +79,13 @@ class _CreateCompetitionScreenState
   String _selectedGameId = FootballModule.gameSlug;
   String _customScoreUnit = 'Points';
   CompetitionFormat _format = CompetitionFormat.league;
+  bool _cricketQuickMatch = false;
+  int? _cricketOversLimit = 10;
+  int _cricketWicketsLimit = 10;
+  CricketScoringMode _cricketScoringMode = CricketScoringMode.simple;
+  bool _cricketTossUsed = false;
+  int _cricketBattingFirstSlot = 1;
+  final _cricketCustomOversCtrl = TextEditingController();
   KnockoutNineStrategy _nineStrategy = KnockoutNineStrategy.playInForEighth;
   String? _playInPlayer1Id;
   String? _playInPlayer2Id;
@@ -97,12 +112,17 @@ class _CreateCompetitionScreenState
   String? _squadError;
   String? _participantsError;
 
-  bool get _isTeamSport => _selectedGameId == FootballTeamModule.gameSlug;
+  bool get _isCricket => _selectedGameId == CricketModule.gameSlug;
+
+  bool get _isCricketQuickMatch => _isCricket && _cricketQuickMatch;
+
+  bool get _isTeamSport =>
+      _selectedGameId == FootballTeamModule.gameSlug || _isCricket;
 
   bool get _isPointsTableOnly => _selectedGameId == CardGameModule.gameSlug;
 
   String get _entrantNounSingular => switch (_selectedGameId) {
-        FootballTeamModule.gameSlug => 'team',
+        FootballTeamModule.gameSlug || CricketModule.gameSlug => 'team',
         TekkenModule.gameSlug => 'fighter',
         WweModule.gameSlug => 'wrestler',
         _ => 'player',
@@ -147,6 +167,12 @@ class _CreateCompetitionScreenState
     if (widget.initialGameId != null) {
       _selectedGameId = widget.initialGameId!;
     }
+    _cricketQuickMatch = _isCricket && widget.initialQuickMatch;
+    if (_isCricket) {
+      _winPtsCtrl.text = '2';
+      _drawPtsCtrl.text = '1';
+      _lossPtsCtrl.text = '0';
+    }
   }
 
   @override
@@ -160,6 +186,7 @@ class _CreateCompetitionScreenState
     _drawPtsCtrl.dispose();
     _lossPtsCtrl.dispose();
     _cutoffCtrl.dispose();
+    _cricketCustomOversCtrl.dispose();
     _scrollCtrl.dispose();
     super.dispose();
   }
@@ -173,8 +200,12 @@ class _CreateCompetitionScreenState
     return Scaffold(
       extendBodyBehindAppBar: true,
       appBar: GlassAppBar(
-        title: 'Create tournament',
-        subtitle: 'Format, rules & players',
+        title: _isCricketQuickMatch
+            ? 'New cricket match'
+            : 'Create tournament',
+        subtitle: _isCricketQuickMatch
+            ? 'Overs, toss & teams'
+            : 'Format, rules & players',
         leading: GlassCircleButton(
           icon: Symbols.arrow_back,
           tooltip: 'Back',
@@ -243,9 +274,17 @@ class _CreateCompetitionScreenState
                 onChanged: (value) {
                   if (value != null && value != _selectedGameId) {
                     final wasTeam = _isTeamSport;
-                    final willBeTeam = value == FootballTeamModule.gameSlug;
+                    final willBeTeam = value == FootballTeamModule.gameSlug ||
+                        value == CricketModule.gameSlug;
                     setState(() {
                       _selectedGameId = value;
+                      if (value != CricketModule.gameSlug) {
+                        _cricketQuickMatch = false;
+                      } else {
+                        if (_winPtsCtrl.text.trim() == '3') {
+                          _winPtsCtrl.text = '2';
+                        }
+                      }
                       if (value == CardGameModule.gameSlug) {
                         _format = CompetitionFormat.league;
                         _hasConfirmedOddChoice = false;
@@ -269,6 +308,45 @@ class _CreateCompetitionScreenState
               );
             },
           ),
+          if (_isCricket) ...[
+            const SizedBox(height: VarsityCobaltSpacing.gutterMd),
+            Text(
+              'Play mode',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: VarsityCobaltSpacing.gutterXs),
+            SegmentedButton<bool>(
+              segments: const [
+                ButtonSegment(
+                  value: true,
+                  icon: Icon(Symbols.sports_cricket, size: 18),
+                  label: Text('Quick Match'),
+                ),
+                ButtonSegment(
+                  value: false,
+                  icon: Icon(Symbols.emoji_events, size: 18),
+                  label: Text('Tournament'),
+                ),
+              ],
+              selected: {_cricketQuickMatch},
+              onSelectionChanged: (sel) {
+                setState(() {
+                  _cricketQuickMatch = sel.first;
+                  _hasConfirmedOddChoice = false;
+                  _participantsError = null;
+                });
+              },
+            ),
+            const SizedBox(height: VarsityCobaltSpacing.gutterXs),
+            Text(
+              _cricketQuickMatch
+                  ? 'Single head-to-head match with overs, optional toss & scorecard.'
+                  : 'Full league, groups + knockout, or bracket tournament with NRR table.',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+            ),
+          ],
           if (_supportsCustomTitleAndUnit) ...[
             const SizedBox(height: VarsityCobaltSpacing.gutterMd),
             TextField(
@@ -382,8 +460,14 @@ class _CreateCompetitionScreenState
                     }
                   },
                   decoration: InputDecoration(
-                    labelText: 'Tournament Name',
-                    hintText: 'e.g. Weekend Champions Cup',
+                    labelText: _isCricketQuickMatch
+                        ? 'Match Title'
+                        : 'Tournament Name',
+                    hintText: _isCricketQuickMatch
+                        ? 'e.g. Sunday Turf T10'
+                        : (_isCricket
+                              ? 'e.g. Monsoon Box Cricket Cup'
+                              : 'e.g. Weekend Champions Cup'),
                     errorText: _nameError,
                     border: const OutlineInputBorder(),
                   ),
@@ -393,8 +477,15 @@ class _CreateCompetitionScreenState
           ),
           const SizedBox(height: VarsityCobaltSpacing.gutterLg),
 
+          if (_isCricket) ...[
+            _buildCricketOptionsCard(context, scheme),
+            const SizedBox(height: VarsityCobaltSpacing.gutterLg),
+          ],
+
           // Format Selector (League vs Groups+Knockout vs Knockout), or Points Table Only for Card Games
-          if (_isPointsTableOnly) ...[
+          if (_isCricketQuickMatch)
+            const SizedBox.shrink()
+          else if (_isPointsTableOnly) ...[
             Container(
               padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterMd),
               decoration: BoxDecoration(
@@ -478,7 +569,9 @@ class _CreateCompetitionScreenState
           ],
 
           // Scoring Config (when 1v1/team standings table applies)
-          if (!_isPointsTableOnly && _format.hasStandingsTable) ...[
+          if (!_isPointsTableOnly &&
+              !_isCricketQuickMatch &&
+              _format.hasStandingsTable) ...[
             Text(
               'Points & table rules',
               style: Theme.of(context).textTheme.titleMedium,
@@ -514,7 +607,7 @@ class _CreateCompetitionScreenState
                       }
                     },
                     decoration: InputDecoration(
-                      labelText: 'Draw pts',
+                      labelText: _isCricket ? 'Tie pts' : 'Draw pts',
                       errorText: _drawPtsError,
                       border: const OutlineInputBorder(),
                     ),
@@ -603,37 +696,39 @@ class _CreateCompetitionScreenState
           ],
 
           // Score lock after completion (default 12h)
-          Text(
-            'Lock scores after completion',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: VarsityCobaltSpacing.gutterXs),
-          Text(
-            'Prevents accidental score changes after tournament ends (name stays editable).',
-            style: Theme.of(context).textTheme.bodySmall
-                ?.copyWith(color: scheme.onSurfaceVariant),
-          ),
-          const SizedBox(height: VarsityCobaltSpacing.gutterSm),
-          Wrap(
-            spacing: VarsityCobaltSpacing.gutterSm,
-            runSpacing: VarsityCobaltSpacing.gutterXs,
-            children: [
-              for (final option in [
-                (hours: 1, label: '1 hour'),
-                (hours: 12, label: '12 hours'),
-                (hours: 24, label: '24 hours'),
-                (hours: 48, label: '48 hours'),
-                (hours: null, label: 'Never'),
-              ])
-                ChoiceChip(
-                  label: Text(option.label),
-                  selected: _scoreLockHours == option.hours,
-                  onSelected: (_) =>
-                      setState(() => _scoreLockHours = option.hours),
-                ),
-            ],
-          ),
-          const SizedBox(height: VarsityCobaltSpacing.gutterLg),
+          if (!_isCricketQuickMatch) ...[
+            Text(
+              'Lock scores after completion',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: VarsityCobaltSpacing.gutterXs),
+            Text(
+              'Prevents accidental score changes after tournament ends (name stays editable).',
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+            Wrap(
+              spacing: VarsityCobaltSpacing.gutterSm,
+              runSpacing: VarsityCobaltSpacing.gutterXs,
+              children: [
+                for (final option in [
+                  (hours: 1, label: '1 hour'),
+                  (hours: 12, label: '12 hours'),
+                  (hours: 24, label: '24 hours'),
+                  (hours: 48, label: '48 hours'),
+                  (hours: null, label: 'Never'),
+                ])
+                  ChoiceChip(
+                    label: Text(option.label),
+                    selected: _scoreLockHours == option.hours,
+                    onSelected: (_) =>
+                        setState(() => _scoreLockHours = option.hours),
+                  ),
+              ],
+            ),
+            const SizedBox(height: VarsityCobaltSpacing.gutterLg),
+          ],
 
           // Inline Player / Team Squad Entry
           Row(
@@ -834,7 +929,9 @@ class _CreateCompetitionScreenState
                     ),
                     subtitle: _isTeamSport
                         ? Text(
-                            '${item.squadMembers.length} players · $squadText',
+                            item.squadMembers.isEmpty
+                                ? 'Team total scoring (squad optional)'
+                                : '${item.squadMembers.length} players · $squadText',
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                           )
@@ -904,9 +1001,11 @@ class _CreateCompetitionScreenState
               child: Text(
                 _isSaving
                     ? 'Creating...'
-                    : (_isPointsTableOnly
-                          ? 'Create Card Game Table'
-                          : 'Create Tournament & Generate Fixtures'),
+                    : (_isCricketQuickMatch
+                          ? 'Start Cricket Match'
+                          : (_isPointsTableOnly
+                                ? 'Create Card Game Table'
+                                : 'Create Tournament & Generate Fixtures')),
               ),
             ),
           ),
@@ -982,16 +1081,18 @@ class _CreateCompetitionScreenState
     ColorScheme scheme,
     AsyncValue<List<Player>> existingPlayersAsync,
   ) {
-    return Container(
-      padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterMd),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLowest,
+    return Material(
+      color: scheme.surfaceContainerLowest,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
-        border: Border.all(color: scheme.outlineVariant),
+        side: BorderSide(color: scheme.outlineVariant),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterMd),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
           TextField(
             controller: _teamNameCtrl,
             textCapitalization: TextCapitalization.words,
@@ -1039,8 +1140,10 @@ class _CreateCompetitionScreenState
                     }
                   },
                   decoration: InputDecoration(
-                    labelText: 'Add squad player',
-                    hintText: 'e.g. Atul',
+                    labelText: _isCricket
+                        ? 'Add squad player (optional)'
+                        : 'Add squad player',
+                    hintText: _isCricket ? 'e.g. Virat' : 'e.g. Atul',
                     errorText: _inlinePlayerError,
                     border: const OutlineInputBorder(),
                   ),
@@ -1154,7 +1257,8 @@ class _CreateCompetitionScreenState
             icon: const Icon(Symbols.group_add, size: 18),
             label: const Text('Add Team'),
           ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1211,10 +1315,19 @@ class _CreateCompetitionScreenState
       });
       return;
     }
-    if (_draftSquad.isEmpty) {
+    if (_draftSquad.isEmpty && !_isCricket) {
       setState(() {
         _squadError = 'Add at least 1 squad player for $teamName.';
         _errorMessage = 'Add at least 1 squad player for $teamName.';
+      });
+      return;
+    }
+    if (_isCricketQuickMatch && _participants.length >= 2) {
+      setState(() {
+        _participantsError =
+            'Quick Match uses 2 teams. Switch to Tournament for 3+ teams.';
+        _errorMessage =
+            'Quick Match uses 2 teams. Switch to Tournament for 3+ teams.';
       });
       return;
     }
@@ -1228,17 +1341,36 @@ class _CreateCompetitionScreenState
       });
       return;
     }
-    final captain = _draftSquad.first;
-    final teamColorPlayer = captain.player.copyWith(
-      badgeColorKey: _inlineColor,
-    );
-    final updatedMembers = [
-      _DraftSquadMember(
-        player: captain.isNewPlayer ? teamColorPlayer : captain.player,
-        isNewPlayer: captain.isNewPlayer,
-      ),
-      ..._draftSquad.skip(1),
-    ];
+    final now = DateTime.now().toUtc();
+    final updatedMembers = <_DraftSquadMember>[];
+    Player teamRepPlayer;
+    bool teamRepIsNew;
+    if (_draftSquad.isNotEmpty) {
+      final captain = _draftSquad.first;
+      final teamColorPlayer = captain.player.copyWith(
+        badgeColorKey: _inlineColor,
+      );
+      updatedMembers.addAll([
+        _DraftSquadMember(
+          player: captain.isNewPlayer ? teamColorPlayer : captain.player,
+          isNewPlayer: captain.isNewPlayer,
+        ),
+        ..._draftSquad.skip(1),
+      ]);
+      teamRepPlayer = updatedMembers.first.player;
+      teamRepIsNew = updatedMembers.first.isNewPlayer;
+    } else {
+      teamRepPlayer = Player(
+        id: ref.read(uuidProvider).v4(),
+        displayName: teamName,
+        shortCode: Player.deriveShortCode(teamName),
+        badgeColorKey: _inlineColor,
+        isArchived: false,
+        createdAt: now,
+        updatedAt: now,
+      );
+      teamRepIsNew = true;
+    }
 
     setState(() {
       _errorMessage = null;
@@ -1248,8 +1380,8 @@ class _CreateCompetitionScreenState
       _participantsError = null;
       _participants.add(
         _DraftParticipant(
-          player: updatedMembers.first.player,
-          isNewPlayer: updatedMembers.first.isNewPlayer,
+          player: teamRepPlayer,
+          isNewPlayer: teamRepIsNew,
           displayAlias: teamName,
           groupLabel: _participants.length.isEven ? 'A' : 'B',
           squadMembers: updatedMembers,
@@ -1464,7 +1596,7 @@ class _CreateCompetitionScreenState
                           );
                           return;
                         }
-                        if (members.isEmpty) {
+                        if (members.isEmpty && !_isCricket) {
                           setSheetState(
                             () => playerError = 'Add at least 1 player.',
                           );
@@ -1485,10 +1617,18 @@ class _CreateCompetitionScreenState
 
     if (saved == true && mounted) {
       setState(() {
-        item.displayAlias = teamCtrl.text.trim();
+        final nextName = teamCtrl.text.trim();
+        item.displayAlias = nextName;
         item.squadMembers = members;
-        item.player = members.first.player;
-        item.isNewPlayer = members.first.isNewPlayer;
+        if (members.isNotEmpty) {
+          item.player = members.first.player;
+          item.isNewPlayer = members.first.isNewPlayer;
+        } else if (item.isNewPlayer) {
+          item.player = item.player.copyWith(
+            displayName: nextName,
+            shortCode: Player.deriveShortCode(nextName),
+          );
+        }
       });
     }
   }
@@ -1516,10 +1656,13 @@ class _CreateCompetitionScreenState
 
   Future<void> _submitCompetition() async {
     final name = _nameCtrl.text.trim();
-    final checkOutcomePts = !_isPointsTableOnly && _format.hasStandingsTable;
+    final effectiveFormat =
+        _isCricketQuickMatch ? CompetitionFormat.league : _format;
+    final checkOutcomePts =
+        !_isPointsTableOnly && !_isCricketQuickMatch && effectiveFormat.hasStandingsTable;
     final winPts = checkOutcomePts
         ? double.tryParse(_winPtsCtrl.text.trim())
-        : 3.0;
+        : (_isCricket ? 2.0 : 3.0);
     final drawPts = checkOutcomePts
         ? double.tryParse(_drawPtsCtrl.text.trim())
         : 1.0;
@@ -1530,13 +1673,16 @@ class _CreateCompetitionScreenState
     final parsedCutoff = rawCutoff.isEmpty ? null : int.tryParse(rawCutoff);
     final invalidCutoff =
         !_isPointsTableOnly &&
-        _format == CompetitionFormat.league &&
+        !_isCricketQuickMatch &&
+        effectiveFormat == CompetitionFormat.league &&
         rawCutoff.isNotEmpty &&
         (parsedCutoff == null || parsedCutoff < 1);
 
     String? firstError;
     if (name.isEmpty) {
-      firstError = 'Tournament name is required.';
+      firstError = _isCricketQuickMatch
+          ? 'Match title is required.'
+          : 'Tournament name is required.';
     } else if (checkOutcomePts &&
         (winPts == null || winPts < 0 || drawPts == null || drawPts < 0 || lossPts == null || lossPts < 0)) {
       firstError = 'Enter valid non-negative Win, Draw & Loss points.';
@@ -1546,6 +1692,8 @@ class _CreateCompetitionScreenState
       firstError = _isTeamSport
           ? 'Add at least 2 teams to start.'
           : 'Add at least 2 $_entrantNounPlural to start.';
+    } else if (_isCricketQuickMatch && _participants.length != 2) {
+      firstError = 'Quick Match plays exactly 2 teams.';
     }
 
     if (firstError != null) {
@@ -1565,7 +1713,9 @@ class _CreateCompetitionScreenState
             ? (_isTeamSport
                   ? 'Add at least 2 teams to create the tournament.'
                   : 'Add at least 2 $_entrantNounPlural to create the tournament.')
-            : null;
+            : (_isCricketQuickMatch && _participants.length != 2
+                  ? 'Quick Match plays exactly 2 teams.'
+                  : null);
         _errorMessage = firstError;
       });
       if ((name.isEmpty ||
@@ -1584,16 +1734,17 @@ class _CreateCompetitionScreenState
     }
 
     if (!_isPointsTableOnly &&
-        _format == CompetitionFormat.knockout &&
+        !_isCricketQuickMatch &&
+        effectiveFormat == CompetitionFormat.knockout &&
         _isNonPowerOfTwo(_participants.length) &&
         !_hasConfirmedOddChoice) {
       final proceed = await _promptOddKnockoutDecision(context);
       if (!proceed || !mounted) return;
     }
 
-    final cutoff = _isPointsTableOnly
+    final cutoff = (_isPointsTableOnly || _isCricketQuickMatch)
         ? null
-        : (_format == CompetitionFormat.groupsKnockout
+        : (effectiveFormat == CompetitionFormat.groupsKnockout
               ? (_groupsKoCutoff == 8 && _participants.length < 8
                     ? 4
                     : _groupsKoCutoff)
@@ -1615,20 +1766,41 @@ class _CreateCompetitionScreenState
       final customGameName = _supportsCustomTitleAndUnit
           ? _customGameCtrl.text.trim()
           : '';
-      final scoringConfig = FootballScoringConfig(
-        winPoints: winPts ?? 3,
-        drawPoints: drawPts ?? 1,
-        lossPoints: lossPts ?? 0,
-        customGameName: customGameName.isEmpty ? null : customGameName,
-        scoreUnit: _supportsCustomTitleAndUnit ? _customScoreUnit : null,
-      ).toJson()
-        ..['scoreLockHours'] = _scoreLockHours
-        ..addAll({
-          if (_isPointsTableOnly) 'scoreMode': 'points_table',
-          if (_isPointsTableOnly && _lowestScoreWins) 'lowestWins': true,
-          if (_selectedLogoKey != null) 'logoKey': _selectedLogoKey,
-          if (_customLogoPath != null) 'customLogoPath': _customLogoPath,
-        });
+      final scoringConfig = _isCricket
+          ? (CricketScoringConfig(
+              winPoints: winPts ?? 2,
+              drawPoints: drawPts ?? 1,
+              lossPoints: lossPts ?? 0,
+              defaultOversLimit: _cricketOversLimit,
+              defaultWicketsLimit: _cricketWicketsLimit,
+              defaultScoringMode: _cricketScoringMode,
+              isQuickMatch: _isCricketQuickMatch,
+            ).toJson()
+            ..['scoreLockHours'] = _isCricketQuickMatch ? null : _scoreLockHours
+            ..addAll({
+              if (_isCricketQuickMatch)
+                'quickMatchToss': {
+                  'tossUsed': _cricketTossUsed,
+                  if (_cricketTossUsed) 'pendingToss': true,
+                  'battingFirstSlot': _cricketTossUsed ? 1 : _cricketBattingFirstSlot,
+                },
+              if (_selectedLogoKey != null) 'logoKey': _selectedLogoKey,
+              if (_customLogoPath != null) 'customLogoPath': _customLogoPath,
+            }))
+          : (FootballScoringConfig(
+              winPoints: winPts ?? 3,
+              drawPoints: drawPts ?? 1,
+              lossPoints: lossPts ?? 0,
+              customGameName: customGameName.isEmpty ? null : customGameName,
+              scoreUnit: _supportsCustomTitleAndUnit ? _customScoreUnit : null,
+            ).toJson()
+            ..['scoreLockHours'] = _scoreLockHours
+            ..addAll({
+              if (_isPointsTableOnly) 'scoreMode': 'points_table',
+              if (_isPointsTableOnly && _lowestScoreWins) 'lowestWins': true,
+              if (_selectedLogoKey != null) 'logoKey': _selectedLogoKey,
+              if (_customLogoPath != null) 'customLogoPath': _customLogoPath,
+            }));
 
       final compParticipants = <CompetitionParticipant>[
         for (var i = 0; i < _participants.length; i++)
@@ -1637,7 +1809,7 @@ class _CreateCompetitionScreenState
             competitionId: compId,
             playerId: _participants[i].player.id,
             displayAlias: _participants[i].displayAlias,
-            groupLabel: _format == CompetitionFormat.groupsKnockout
+            groupLabel: effectiveFormat == CompetitionFormat.groupsKnockout
                 ? _participants[i].groupLabel
                 : null,
             seed: i + 1,
@@ -1671,7 +1843,8 @@ class _CreateCompetitionScreenState
         }
       }
 
-      if (_format == CompetitionFormat.knockout &&
+      if (! _isCricketQuickMatch &&
+          effectiveFormat == CompetitionFormat.knockout &&
           _isNonPowerOfTwo(compParticipants.length)) {
         final targetSize = ScheduleGenerator.lowerPowerOfTwo(
           compParticipants.length,
@@ -1711,9 +1884,12 @@ class _CreateCompetitionScreenState
         id: compId,
         gameId: _selectedGameId,
         name: name,
-        format: _format,
+        format: effectiveFormat,
         status: CompetitionStatus.active,
-        qualificationCutoff: _format.hasStandingsTable ? cutoff : null,
+        qualificationCutoff:
+            (_isCricketQuickMatch || !effectiveFormat.hasStandingsTable)
+                ? null
+                : cutoff,
         scoringConfigJson: scoringConfig,
         createdAt: now,
         updatedAt: now,
@@ -1747,13 +1923,19 @@ class _CreateCompetitionScreenState
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              _isPointsTableOnly
-                  ? 'Created "$name" points table for ${_participants.length} players.'
-                  : 'Created "$name" with ${generated.length} fixtures.',
+              _isCricketQuickMatch
+                  ? 'Created cricket match "$name".'
+                  : (_isPointsTableOnly
+                        ? 'Created "$name" points table for ${_participants.length} players.'
+                        : 'Created "$name" with ${generated.length} fixtures.'),
             ),
           ),
         );
-        context.pop();
+        if (_isCricketQuickMatch) {
+          context.pushReplacement(AppRoutes.competitionDetail(compId, tab: 1));
+        } else {
+          context.pop();
+        }
       }
     } on DomainValidationException catch (e) {
       setState(() => _errorMessage = e.message);
@@ -1762,6 +1944,186 @@ class _CreateCompetitionScreenState
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
+  }
+
+  Widget _buildCricketOptionsCard(BuildContext context, ColorScheme scheme) {
+    final textTheme = Theme.of(context).textTheme;
+    final team1Name = _participants.isNotEmpty
+        ? _participants[0].entryTitle
+        : 'Team 1';
+    final team2Name = _participants.length >= 2
+        ? _participants[1].entryTitle
+        : 'Team 2';
+
+    return Material(
+      color: scheme.surfaceContainerLowest,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(VarsityCobaltRadii.md),
+        side: BorderSide(color: scheme.outlineVariant),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterMd),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+          Text('Cricket match settings', style: textTheme.titleMedium),
+          const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+          Text(
+            'Overs per innings',
+            style: textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: VarsityCobaltSpacing.gutterXs),
+          Wrap(
+            spacing: VarsityCobaltSpacing.gutterXs,
+            runSpacing: VarsityCobaltSpacing.gutterXs,
+            children: [
+              for (final ov in [6, 8, 10, 15, 20, 50])
+                ChoiceChip(
+                  label: Text('$ov ov'),
+                  selected: _cricketOversLimit == ov,
+                  onSelected: (_) => setState(() {
+                    _cricketOversLimit = ov;
+                    _cricketCustomOversCtrl.clear();
+                  }),
+                ),
+              ChoiceChip(
+                label: const Text('Unlimited'),
+                selected: _cricketOversLimit == null,
+                onSelected: (_) => setState(() {
+                  _cricketOversLimit = null;
+                  _cricketCustomOversCtrl.clear();
+                }),
+              ),
+            ],
+          ),
+          const SizedBox(height: VarsityCobaltSpacing.gutterSm),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _cricketCustomOversCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Custom overs (optional)',
+                    hintText: 'e.g. 12',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                  onChanged: (val) {
+                    final parsed = int.tryParse(val.trim());
+                    if (parsed != null && parsed > 0) {
+                      setState(() => _cricketOversLimit = parsed);
+                    }
+                  },
+                ),
+              ),
+              const SizedBox(width: VarsityCobaltSpacing.gutterSm),
+              DropdownButton<int>(
+                value: _cricketWicketsLimit,
+                items: const [6, 8, 10]
+                    .map(
+                      (w) => DropdownMenuItem(
+                        value: w,
+                        child: Text('$w wkts'),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (w) {
+                  if (w != null) setState(() => _cricketWicketsLimit = w);
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: VarsityCobaltSpacing.gutterMd),
+          Text(
+            'Scoring mode',
+            style: textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: VarsityCobaltSpacing.gutterXs),
+          SegmentedButton<CricketScoringMode>(
+            segments: const [
+              ButtonSegment(
+                value: CricketScoringMode.simple,
+                label: Text('Simple (Score & Overs)'),
+              ),
+              ButtonSegment(
+                value: CricketScoringMode.advanced,
+                label: Text('Advanced (Players)'),
+              ),
+            ],
+            selected: {_cricketScoringMode},
+            onSelectionChanged: (sel) =>
+                setState(() => _cricketScoringMode = sel.first),
+          ),
+          if (_isCricketQuickMatch) ...[
+            const SizedBox(height: VarsityCobaltSpacing.gutterMd),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Use Coin Toss when match starts'),
+              subtitle: Text(
+                _cricketTossUsed
+                    ? 'App randomly flips coin at start and asks winner to Bat or Bowl'
+                    : 'Skipped · Pick who bats first directly',
+              ),
+              value: _cricketTossUsed,
+              onChanged: (v) => setState(() => _cricketTossUsed = v),
+            ),
+            if (_cricketTossUsed)
+              Container(
+                padding: const EdgeInsets.all(VarsityCobaltSpacing.gutterSm),
+                decoration: BoxDecoration(
+                  color: scheme.primaryContainer.withValues(alpha: 0.25),
+                  borderRadius: BorderRadius.circular(VarsityCobaltRadii.standard),
+                  border: Border.all(
+                    color: scheme.primary.withValues(alpha: 0.35),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Symbols.toll, size: 18, color: scheme.primary),
+                    const SizedBox(width: VarsityCobaltSpacing.gutterSm),
+                    Expanded(
+                      child: Text(
+                        'Coin toss runs automatically when the match begins — neither side is pre-selected.',
+                        style: textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurface,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else ...[
+              Text(
+                'Who bats first?',
+                style:
+                    textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+              const SizedBox(height: VarsityCobaltSpacing.gutterXs),
+              Wrap(
+                spacing: VarsityCobaltSpacing.gutterXs,
+                children: [
+                  ChoiceChip(
+                    label: Text('$team1Name bats 1st'),
+                    selected: _cricketBattingFirstSlot == 1,
+                    onSelected: (_) =>
+                        setState(() => _cricketBattingFirstSlot = 1),
+                  ),
+                  ChoiceChip(
+                    label: Text('$team2Name bats 1st'),
+                    selected: _cricketBattingFirstSlot == 2,
+                    onSelected: (_) =>
+                        setState(() => _cricketBattingFirstSlot = 2),
+                  ),
+                ],
+              ),
+            ],
+          ],
+          ],
+        ),
+      ),
+    );
   }
 
   bool _isNonPowerOfTwo(int n) =>

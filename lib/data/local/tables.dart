@@ -242,6 +242,21 @@ class FootballMatchDetailsTable extends Table {
   Set<Column> get primaryKey => {matchId};
 }
 
+/// Cricket module-specific match details (toss, innings, overs, balls, batting, bowling).
+@DataClassName('CricketMatchDetailRow')
+class CricketMatchDetailsTable extends Table {
+  @override
+  String get tableName => 'cricket_match_details';
+
+  TextColumn get matchId =>
+      text().references(Matches, #id, onDelete: KeyAction.cascade)();
+  TextColumn get payloadJson => text()();
+  IntColumn get updatedAt => integer()();
+
+  @override
+  Set<Column> get primaryKey => {matchId};
+}
+
 /// Auditable manual point adjustments.
 @DataClassName('PointAdjustmentRow')
 class PointAdjustments extends Table {

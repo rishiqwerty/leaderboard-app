@@ -62,15 +62,15 @@ class _CompetitionWorkspaceScreenState
     super.dispose();
   }
 
-  void _openScorekeeperForMatch(String? matchId) {
+  void _openScorekeeperForMatch(String? matchId, {int tabIndex = 2}) {
     setState(() {
       _selectedMatchId = matchId;
-      _currentTab = 2; // Matches / Scorekeeper tab
+      _currentTab = tabIndex;
       _isBracketChartMode = false;
     });
-    if (_pageController.hasClients && _pageController.page?.round() != 2) {
+    if (_pageController.hasClients && _pageController.page?.round() != tabIndex) {
       _pageController.animateToPage(
-        2,
+        tabIndex,
         duration: const Duration(milliseconds: 300),
         curve: Curves.easeOutCubic,
       );
@@ -359,10 +359,14 @@ class _CompetitionWorkspaceScreenState
         final sportName = module.displayTitleFor(competition);
         final sportIcon = iconForGameKey(module.definition.iconKey);
         final isTableOnly = competition.isPointsTableOnly;
-        final safeTabIndex = isTableOnly ? _currentTab.clamp(0, 1) : _currentTab;
+        final isQuickMatch = competition.isQuickMatch;
+        final twoTabOnly = isTableOnly || isQuickMatch;
+        final safeTabIndex = twoTabOnly ? _currentTab.clamp(0, 1) : _currentTab;
         final subtitle = switch (safeTabIndex) {
           0 => '$sportName · Overview',
-          1 => '$sportName · Points Table',
+          1 => isQuickMatch
+              ? '$sportName · Scorecard'
+              : '$sportName · Points Table',
           2 => '$sportName · Matches',
           _ => '$sportName · Bracket',
         };
@@ -420,7 +424,10 @@ class _CompetitionWorkspaceScreenState
                           standings: standings,
                         );
                       } else {
-                        _openScorekeeperForMatch(_selectedMatchId);
+                        _openScorekeeperForMatch(
+                          _selectedMatchId,
+                          tabIndex: isQuickMatch ? 1 : 2,
+                        );
                       }
                     },
                   ),
@@ -457,9 +464,12 @@ class _CompetitionWorkspaceScreenState
                       competition,
                       fallbackIcon: sportIcon,
                     ),
-                    onViewFullTable: () => _switchTab(1),
+                    onViewFullTable: () => _switchTab(isQuickMatch ? 0 : 1),
                     onViewBracket: () => _switchTab(3),
-                    onOpenMatch: _openScorekeeperForMatch,
+                    onOpenMatch: (id) => _openScorekeeperForMatch(
+                      id,
+                      tabIndex: isQuickMatch ? 1 : 2,
+                    ),
                     onLogRoundScores: isTableOnly
                         ? () => showLogCardRoundSheet(
                               context: context,
@@ -477,13 +487,7 @@ class _CompetitionWorkspaceScreenState
                             )
                         : null,
                   ),
-                  PointsTableTab(
-                    key: const ValueKey('table'),
-                    competition: competition,
-                    profiles: profiles,
-                    standings: standings,
-                  ),
-                  if (!isTableOnly) ...[
+                  if (isQuickMatch)
                     ScorekeeperTab(
                       key: const ValueKey('matches'),
                       competition: competition,
@@ -492,19 +496,37 @@ class _CompetitionWorkspaceScreenState
                       selectedMatchId: _selectedMatchId,
                       onSelectMatch: (id) =>
                           setState(() => _selectedMatchId = id),
-                    ),
-                    KnockoutBracketTab(
-                      key: const ValueKey('bracket'),
+                    )
+                  else ...[
+                    PointsTableTab(
+                      key: const ValueKey('table'),
                       competition: competition,
                       profiles: profiles,
-                      matches: matches,
-                      onOpenMatch: _openScorekeeperForMatch,
-                      onChartModeChanged: (isChart) {
-                        if (_isBracketChartMode != isChart) {
-                          setState(() => _isBracketChartMode = isChart);
-                        }
-                      },
+                      standings: standings,
                     ),
+                    if (!isTableOnly) ...[
+                      ScorekeeperTab(
+                        key: const ValueKey('matches'),
+                        competition: competition,
+                        profiles: profiles,
+                        matches: matches,
+                        selectedMatchId: _selectedMatchId,
+                        onSelectMatch: (id) =>
+                            setState(() => _selectedMatchId = id),
+                      ),
+                      KnockoutBracketTab(
+                        key: const ValueKey('bracket'),
+                        competition: competition,
+                        profiles: profiles,
+                        matches: matches,
+                        onOpenMatch: (id) => _openScorekeeperForMatch(id),
+                        onChartModeChanged: (isChart) {
+                          if (_isBracketChartMode != isChart) {
+                            setState(() => _isBracketChartMode = isChart);
+                          }
+                        },
+                      ),
+                    ],
                   ],
                 ],
                 ),
@@ -512,6 +534,7 @@ class _CompetitionWorkspaceScreenState
               bottomNavigationBar: _CompetitionBottomNav(
                 currentIndex: safeTabIndex,
                 pointsTableOnly: isTableOnly,
+                quickMatchMode: isQuickMatch,
                 onSelect: _switchTab,
                 scheme: scheme,
               ),
@@ -533,28 +556,35 @@ class _CompetitionBottomNav extends StatelessWidget {
   const _CompetitionBottomNav({
     required this.currentIndex,
     this.pointsTableOnly = false,
+    this.quickMatchMode = false,
     required this.onSelect,
     required this.scheme,
   });
 
   final int currentIndex;
   final bool pointsTableOnly;
+  final bool quickMatchMode;
   final ValueChanged<int> onSelect;
   final ColorScheme scheme;
 
   @override
   Widget build(BuildContext context) {
-    final items = pointsTableOnly
+    final items = quickMatchMode
         ? const [
             (icon: Symbols.home, label: 'Overview'),
-            (icon: Symbols.leaderboard, label: 'Points Table'),
+            (icon: Symbols.sports_cricket, label: 'Scorecard'),
           ]
-        : const [
-            (icon: Symbols.home, label: 'Overview'),
-            (icon: Symbols.leaderboard, label: 'Table'),
-            (icon: Symbols.scoreboard, label: 'Matches'),
-            (icon: Symbols.account_tree, label: 'Bracket'),
-          ];
+        : (pointsTableOnly
+              ? const [
+                  (icon: Symbols.home, label: 'Overview'),
+                  (icon: Symbols.leaderboard, label: 'Points Table'),
+                ]
+              : const [
+                  (icon: Symbols.home, label: 'Overview'),
+                  (icon: Symbols.leaderboard, label: 'Table'),
+                  (icon: Symbols.scoreboard, label: 'Matches'),
+                  (icon: Symbols.account_tree, label: 'Bracket'),
+                ]);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final appearance = AppAppearanceExtension.of(context);
     final sigma = appearance.blurSigma;

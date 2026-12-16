@@ -26,6 +26,7 @@ class DriftBackupRepository implements BackupRepository {
     final matches = await _db.select(_db.matches).get();
     final matchParticipants = await _db.select(_db.matchParticipants).get();
     final footballDetails = await _db.select(_db.footballMatchDetailsTable).get();
+    final cricketDetails = await _db.select(_db.cricketMatchDetailsTable).get();
     final matchGoalEvents = await _db.select(_db.matchGoalEvents).get();
     final adjustments = await _db.select(_db.pointAdjustments).get();
     final settings = await _db.select(_db.appSettingsTable).get();
@@ -124,6 +125,13 @@ class DriftBackupRepository implements BackupRepository {
                   'updatedAt': d.updatedAt,
                 })
             .toList(),
+        'cricketMatchDetails': cricketDetails
+            .map((d) => {
+                  'matchId': d.matchId,
+                  'payloadJson': d.payloadJson,
+                  'updatedAt': d.updatedAt,
+                })
+            .toList(),
         'matchGoalEvents': matchGoalEvents
             .map((e) => {
                   'id': e.id,
@@ -190,6 +198,8 @@ class DriftBackupRepository implements BackupRepository {
     final matches = _requireList(data, 'matches');
     final matchParticipants = _requireList(data, 'matchParticipants');
     final footballDetails = _requireList(data, 'footballMatchDetails');
+    final cricketDetails =
+        data['cricketMatchDetails'] is List ? _requireList(data, 'cricketMatchDetails') : const <Map<String, dynamic>>[];
     final squadMembers = _requireList(data, 'competitionSquadMembers');
     final matchGoalEvents = _requireList(data, 'matchGoalEvents');
     final adjustments = _requireList(data, 'pointAdjustments');
@@ -209,6 +219,7 @@ class DriftBackupRepository implements BackupRepository {
       await _db.delete(_db.standingsSnapshots).go();
       await _db.delete(_db.pointAdjustments).go();
       await _db.delete(_db.matchGoalEvents).go();
+      await _db.delete(_db.cricketMatchDetailsTable).go();
       await _db.delete(_db.footballMatchDetailsTable).go();
       await _db.delete(_db.matchParticipants).go();
       await _db.delete(_db.matches).go();
@@ -326,6 +337,16 @@ class DriftBackupRepository implements BackupRepository {
                 minuteMark: Value(d['minuteMark'] as int?),
                 penaltiesSide1: Value(d['penaltiesSide1'] as int?),
                 penaltiesSide2: Value(d['penaltiesSide2'] as int?),
+                updatedAt: Value(d['updatedAt'] as int),
+              ),
+            );
+      }
+
+      for (final d in cricketDetails) {
+        await _db.into(_db.cricketMatchDetailsTable).insert(
+              CricketMatchDetailsTableCompanion(
+                matchId: Value(d['matchId'] as String),
+                payloadJson: Value(d['payloadJson'] as String),
                 updatedAt: Value(d['updatedAt'] as int),
               ),
             );

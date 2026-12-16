@@ -8,6 +8,8 @@ import '../../../domain/models/competition.dart';
 import '../../../domain/models/football_events.dart';
 import '../../../domain/models/match_record.dart';
 import '../../../domain/models/validation_result.dart';
+import '../../../games/cricket/cricket_models.dart';
+import '../../../games/cricket/cricket_module.dart';
 import '../../../games/football/football_models.dart';
 import '../../../ui/theme/varsity_cobalt_tokens.dart';
 import '../../../ui/widgets/animated_entrance.dart';
@@ -15,6 +17,7 @@ import '../../../ui/widgets/glass_app_bar.dart';
 import '../../../ui/widgets/participant_avatar.dart';
 import '../../../ui/widgets/score_lock_countdown.dart';
 import '../../../ui/widgets/status_pill.dart';
+import '../widgets/cricket_scorekeeper_view.dart';
 
 class ScorekeeperTab extends ConsumerStatefulWidget {
   const ScorekeeperTab({
@@ -161,8 +164,9 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
         .read(gameRegistryProvider)
         .requireById(widget.competition.gameId);
     final isTeamGame = module.isTeamGame;
+    final isCricket = module.definition.id == CricketModule.gameSlug;
     final tiebreakerLabel = module.defaultTiebreakerLabel;
-    if (isTeamGame && active != null) {
+    if (isTeamGame && !isCricket && active != null) {
       final eventsAsync = ref.watch(matchGoalEventsProvider(active.match.id));
       final events = eventsAsync.asData?.value;
       if (events != null) {
@@ -265,20 +269,34 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
             ],
           ),
           const SizedBox(height: VarsityCobaltSpacing.gutterSm),
-          _buildScorekeeperCard(
-            context,
-            active,
-            profileById,
-            scheme,
-            textTheme,
-            isScoreLocked: isScoreLocked,
-            isTeamGame: isTeamGame,
-            tiebreakerLabel: tiebreakerLabel,
-          ),
-          const SizedBox(height: VarsityCobaltSpacing.section),
+          if (isCricket)
+            CricketScorekeeperCard(
+              competition: widget.competition,
+              bundle: active,
+              profileById: profileById,
+              isScoreLocked: isScoreLocked,
+              nextMatch: _findNextMatch(active),
+              onJumpToMatch: _jumpToMatch,
+              onSaved: (id) => widget.onSelectMatch(id),
+            )
+          else
+            _buildScorekeeperCard(
+              context,
+              active,
+              profileById,
+              scheme,
+              textTheme,
+              isScoreLocked: isScoreLocked,
+              isTeamGame: isTeamGame,
+              tiebreakerLabel: tiebreakerLabel,
+            ),
+          if (!widget.competition.isQuickMatch) ...[
+            const SizedBox(height: VarsityCobaltSpacing.section),
+          ],
         ],
 
-        // Fixtures List (exclude automatic Round-1 Bye placeholders)
+        if (!widget.competition.isQuickMatch) ...[
+          // Fixtures List (exclude automatic Round-1 Bye placeholders)
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -343,8 +361,11 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
                 ],
                 ...visibleMatches.map((bundle) {
                   final isSelected = active?.match.id == bundle.match.id;
-                  final details = bundle.details is FootballMatchDetails
+                  final footballDetails = bundle.details is FootballMatchDetails
                       ? bundle.details as FootballMatchDetails
+                      : null;
+                  final cricketDetails = bundle.details is CricketMatchDetails
+                      ? bundle.details as CricketMatchDetails
                       : null;
                   final mp1 =
                       bundle.participants.where((p) => p.slot == 1).firstOrNull;
@@ -435,7 +456,11 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
                             const SizedBox(width: VarsityCobaltSpacing.gutterSm),
                             Text(
                               bundle.participants.length == 2
-                                  ? '${details?.side1Goals ?? 0} - ${details?.side2Goals ?? 0}'
+                                  ? (cricketDetails != null
+                                        ? CricketModule().formatScoreSummary(
+                                            cricketDetails,
+                                          )
+                                        : '${footballDetails?.side1Goals ?? 0} - ${footballDetails?.side2Goals ?? 0}')
                                   : '-',
                               style: VarsityCobaltTypography.monoMd.copyWith(
                                 color: bundle.match.status ==
@@ -456,6 +481,7 @@ class _ScorekeeperTabState extends ConsumerState<ScorekeeperTab> {
             );
           },
         ),
+        ],
       ],
     );
   }
